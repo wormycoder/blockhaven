@@ -11,6 +11,13 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.61", date: "2026-12-11", title: "The spawn island, redone from the real one",
+    changes: [
+      "🧱 The made-up stepped hills are gone. The scenery now follows the real Build a Boat spawn: rocky cliffs between the plot rows and along the edges, a temple on a cliff, a pillar ringed by trees, and small sand islands with flowers out in the water.",
+      "🚩 Each team has a tall flagpole, the paths to the plots are cobblestone, and there's a forest, flowers and boulders on the open ground.",
+    ],
+  },
+  {
     v: "3.60", date: "2026-12-11", title: "A spawn island that isn't flat",
     changes: [
       "⛰️ The spawn island has real hills now: two big grassy hills with ramps up and trees on top, rocky ridges at the edges, little dunes you can run over between the plots, boulders and palm trees everywhere.",

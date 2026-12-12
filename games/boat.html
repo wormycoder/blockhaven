@@ -872,7 +872,7 @@ function buildWorld(){
   const pg=new THREE.PlaneGeometry(96,200);const pm=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({visible:false}));/* (no grid drawn: an invisible floor your clicks land on) */pm.rotation.set(-HPI,S.a,0,'YXZ');pm.position.copy(P).setY(1.012);pm.receiveShadow=true;scene.add(pm);plates.push(pm);
   // a brown path around it (not on the water side)
   const e=[[cx0-1.4,cz0-1.4,cx1+1.4,cz0],[cx0-1.4,cz1,cx1+1.4,cz1+1.4],[cx0-1.4,cz0,cx0,cz1],[cx1,cz0,cx1+1.4,cz1]];
-  for(const[a,b,c,d]of e){const mid=new V3((a+c)/2,0,(b+d)/2);if(Math.abs(mid.x)<21&&mid.z>LAGOON_Z0-3)continue;if(S.a!==0&&Math.abs(mid.x)<21)continue;if(S.a===0&&mid.z>S.z+99)continue;addBox(a,1,b,c,1.06,d,0x5b3a21,{mat:brown,noCollide:true});}
+  for(const[a,b,c,d]of e){const mid=new V3((a+c)/2,0,(b+d)/2);if(Math.abs(mid.x)<21&&mid.z>LAGOON_Z0-3)continue;if(S.a!==0&&Math.abs(mid.x)<21)continue;if(S.a===0&&mid.z>S.z+99)continue;addBox(a,1,b,c,1.06,d,0xa8a29e,{tex:'cobble',noCollide:true});}
   // team color: a glowing rim on the build area, a team tree where you spawn, and a banner
   const TC=TEAM_COLS[i],rm=plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.3}),rim=[];
   for(const[a,b,c,d]of[[-48.4,-100.4,48.4,-100],[-48.4,100,48.4,100.4],[-48.4,-100,-48,100],[48,-100,48.4,100]]){const m=part(SG.box,rm,c-a,.3,d-b,0,0,0);m.position.copy(L((a+c)/2,1.15,(b+d)/2));m.quaternion.copy(q);scene.add(m);rim.push(m);}
@@ -881,10 +881,8 @@ function buildWorld(){
   for(const[dx,rz]of[[-1,.6],[1,-.6]]){const br=part(SG.box,plainMat(0xfacc15),.5,3,.5,0,0,0,0,0,rz);br.position.copy(L(TX+dx*1,7,-110));br.rotation.set(0,S.a,rz);scene.add(br);
    const orb=part(SG.sph,plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.5}),1.1,1.1,1.1,0,0,0);orb.position.copy(L(TX+dx*1.9,8.6,-110));scene.add(orb);}
   const bn=textPlane(TC.n.toUpperCase()+' TEAM',9,2.4,'#14203a','#'+TC.c.toString(16).padStart(6,'0'));bn.position.copy(L(TX,11.5,-110));bn.rotation.y=S.a;scene.add(bn);
-  {const tc=new THREE.ConeGeometry(.5,1,4),tent=part(tc,plainMat(TC.c),9,6,9,0,0,0,0,Math.PI/4,0);tent.position.copy(L(-20,4,-112));scene.add(tent);
-   const door=part(SG.box,plainMat(0x1f2937),1.8,2.6,.2,0,0,0);door.position.copy(L(-20,2.3,-107.6));door.quaternion.copy(q);scene.add(door);
-   const pole=part(SG.box,plainMat(0xe5e7eb),.25,3,.25,0,0,0);pole.position.copy(L(-20,8.5,-112));scene.add(pole);
-   const flag=part(SG.box,plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.35}),1.8,1,.12,0,0,0);flag.position.copy(L(-19,9.6,-112));flag.quaternion.copy(q);scene.add(flag);}
+  {const pole=part(SG.box,plainMat(0xe5e7eb),.5,18,.5,0,0,0);pole.position.copy(L(-20,10,-112));scene.add(pole);
+   const flag=part(SG.box,plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.35}),4.2,2.4,.15,0,0,0);flag.position.copy(L(-17.8,17.2,-112));flag.quaternion.copy(q);scene.add(flag);}
   // flowing water for when you launch (hidden until then): it flows toward the lagoon, like the river
   const ww=96,wg=new THREE.PlaneGeometry(ww,200),wuv=wg.attributes.uv;for(let k=0;k<wuv.count;k++)wuv.setXY(k,wuv.getX(k)*ww/14,wuv.getY(k)*200/14);
   const wm=new THREE.Mesh(wg,THEMES[1].wm);wm.rotation.set(-HPI,S.a,0,'YXZ');wm.position.copy(P).setY(.04);wm.visible=false;scene.add(wm);WATERS.push(wm);}
@@ -909,23 +907,40 @@ function buildWorld(){
   if(!inHole(x,z,3))palm(x,z);}
  for(let i=0;i<10;i++){const side=i%2?1:-1,x=side*(24+R()*3),z=-60-R()*30,c=[0xef4444,0xfacc15,0x3b82f6,0xffffff][i%4];
   if(inHole(x,z,1))continue;scene.add(part(SG.cyl,plainMat(0xe5e7eb),.15,3,.15,x,2.5,z));scene.add(part(DG.cone,plainMat(c),4.2,1.3,4.2,x,4.3,z));}
- // ⛰️ the island isn't flat: big stepped hills with ramps up, little dunes between the plots, boulders and trees on top
- {const HC=[[0x5cb84a,0x4fa53f,0x6cc25a],[0x8f9aa3,0x7b8791,0x9aa6b2]];
-  // a hill: terraces getting smaller as they go up, each one h/steps high (every step is 1.5 blocks, an easy jump), with a ramp up the +z face of every terrace
-  const hill=(cx,cz,w,d,h,steps,pal,kind)=>{const col=HC[pal],st=h/steps,ins=Math.min(w,d)/(2*steps+2);
-   for(let k=0;k<steps;k++){const x0=cx-w/2+k*ins,x1=cx+w/2-k*ins,z0=cz-d/2+k*ins,z1=cz+d/2-k*ins,y0=k?1+st*k:-14,y1=1+st*(k+1);
-    addBox(x0,y0,z0,x1,y1,z1,col[k%3],{tex:kind});
-    if(k===steps-1)for(let i=0;i<3;i++){const bx=x0+(x1-x0)*(.25+.25*i);tree(bx,y1,cz+(i-1)*3,R);}
-    const rx=x0+(x1-x0)*(.3+R()*.4);addRamp(rx-3.5,1+st*k,z1,rx+3.5,y1,z1+ins-.3,'z',-1,col[(k+1)%3]);}   // (the ramp starts on the terrace below)
-   for(let i=0;i<6;i++){const a=R()*6.28,rr=.2+R()*.7,bx=cx+Math.cos(a)*w/2*rr,bz=cz+Math.sin(a)*d/2*rr;const lvl=Math.min(steps-1,Math.floor((1-rr)*steps*1.1)),top=1+st*(lvl+1),s=1.6+R()*2.4;
-    const rk=part(DG.rock,plainMat(0x8b8f94),s*1.4,s,s*1.2,bx,top+s*.35,bz,R(),R()*3,0);scene.add(rk);}};
-  hill(-150,-392,110,120,24,16,0,'grass');hill(150,-402,100,110,18,12,0,'grass');
-  hill(-232,-340,26,60,9,6,1,'cobble');hill(232,-340,26,60,9,6,1,'cobble');       // (rocky ridges at the far edges)
-  // dunes in the gaps between the plots: 3 blocks high, with ramps on both sides (you can run over them)
-  for(const gz of[-50,-170])for(const sx of[-1,1])for(const gx of[60,115,170]){const cx=sx*gx,hw=7;
-   addBox(cx-hw,-14,gz-5,cx+hw,3.5,gz+5,0x6cc25a,{tex:'grass'});addRamp(cx-hw-5,1,gz-5,cx-hw,3.5,gz+5,'x',1,0x5cb84a);addRamp(cx+hw,1,gz-5,cx+hw+5,3.5,gz+5,'x',-1,0x5cb84a);
-   if(R()<.6)palm(cx+(R()-.5)*8,gz+(R()-.5)*6,3.5);}
-  // little rocks scattered about
+ // ⛰️ scenery from Build a Boat's real spawn island: cliffs along the edges and between the plots, a temple on a cliff, a pillar ringed by trees,
+ // a small sand island with flowers out in the water, a forest behind, and boulders. (The plots themselves stay flat, like the real ones.)
+ {const rockC=[0x8b8f94,0x7b8791,0x9aa6b2,0x6f7a84];
+  const cap=(x0,x1,y,z0,z1)=>addBox(x0,y,z0,x1,y+.45,z1,0x5cb84a,{tex:'grass'});
+  // a cliff: a row of rock columns of different heights (the first few are low, so you can jump up). axis 'x' = the row runs along x
+  const cliff=(axis,a0,a1,c0,c1,hMin,hMax,plateau)=>{let t=a0,i=0;const tops=[];
+   while(t<a1){const w=5+R()*8,te=Math.min(a1,t+w);let h=hMin+R()*(hMax-hMin);const mid=(t+te)/2;
+    if(plateau&&mid>plateau[0]&&mid<plateau[1])h=plateau[2];
+    h*=Math.min(1,(i+1)/3,(Math.ceil((a1-t)/9))/3);h=Math.max(h,2.2);
+    const x0=axis==='x'?t:c0,x1=axis==='x'?te:c1,z0=axis==='x'?c0:t,z1=axis==='x'?c1:te;
+    addBox(x0,-14,z0,x1,1+h,z1,rockC[i%4],{tex:'cobble'});cap(x0,x1,1+h,z0,z1);tops.push([(x0+x1)/2,1+h+.45,(z0+z1)/2,x1-x0,z1-z0]);t=te;i++;}
+   return tops;};
+  const stone=plainMat(0xeceff3,{roughness:.6});
+  // 🏛️ a temple on the cliff between two teams (like the one between White and Red)
+  const temple=(cx,cz,y)=>{scene.add(part(SG.box,stone,30,1,13,cx,y+.5,cz));scene.add(part(SG.box,stone,26,.6,11,cx,y+1.3,cz));
+   for(const dx of[-11,-6.6,-2.2,2.2,6.6,11])for(const dz of[-4.2,4.2]){const c=part(SG.box,stone,1.5,8,1.5,dx+cx,y+5.6,cz+dz);scene.add(c);addBox(cx+dx-.75,y,cz+dz-.75,cx+dx+.75,y+9.6,cz+dz+.75,0xeceff3,{noMesh:true});}
+   scene.add(part(SG.box,stone,29,1.4,12,cx,y+10.3,cz));scene.add(part(SG.box,stone,24,1.2,9,cx,y+11.5,cz));scene.add(part(SG.box,plainMat(0xc2410c),20,1,7,cx,y+12.6,cz));};
+  // gaps between the plot rows: cliffs 14 wide, with the temple on one and a pillar with trees on the other
+  const gapCliffs=[[-50,1,[96,144,10]],[-50,-1,null],[-170,1,null],[-170,-1,[-132,-108,12]]];
+  for(const [gz,sx,pl] of gapCliffs){const x0=sx>0?36:-212,x1=sx>0?212:-36,tops=cliff('x',x0,x1,gz-7,gz+7,5,12,pl);
+   if(gz===-50&&sx>0)temple(120,gz,1+10+.45);
+   if(gz===-170&&sx<0){const px=-120,py=1+12+.45;scene.add(part(SG.box,stone,3,24,3,px,py+12,gz));addBox(px-1.5,py,gz-1.5,px+1.5,py+24,gz+1.5,0xeceff3,{noMesh:true});scene.add(part(SG.box,stone,4.4,1.2,4.4,px,py+24.4,gz));
+    for(let k=0;k<8;k++){const a=k/8*6.28;tree(px+Math.cos(a)*6,py,gz+Math.sin(a)*3.5,R);}}
+   for(const [tx,ty,tz,tw] of tops)if(R()<.25&&!(pl&&tx>pl[0]-4&&tx<pl[1]+4))tree(tx,ty,tz,R);}
+  // the big cliffs along the far east and west edges (like the real "left cliff"), and along the south shore behind the last plot
+  cliff('z',-480,52,-246,-236,8,18,null);cliff('z',-480,52,236,246,8,18,null);
+  cliff('x',-246,-62,-486,-474,6,13,null);cliff('x',62,246,-486,-474,6,13,null);
+  // a forest in the open ground to the south
+  for(let i=0;i<70;i++){const x=(R()<.5?-1:1)*(62+R()*165),z=-300-R()*165;if(inHole(x,z,5))continue;if(R()<.35)palm(x,z);else tree(x,1,z,R);}
+  // 🏝️ small sand islands with a palm and flowers, out in the water
+  for(const [ix,iz] of[[-150,90],[170,100],[-60,110],[70,84]]){addBox(ix-8,-14,iz-8,ix+8,1.2,iz+8,0xe3cf8f,{tex:'sand'});palm(ix+2,iz-2,1.2);
+   for(let k=0;k<9;k++)scene.add(part(SG.box,plainMat([0xf472b6,0xfacc15,0xffffff,0xa78bfa][k%4]),.4,.5,.4,ix+(R()-.5)*11,1.45,iz+(R()-.5)*11));}
+  // flowers beside the trees on the grass, and scattered rocks
+  for(let i=0;i<160;i++){const x=(R()-.5)*(IX*2-24),z=IZ0+12+R()*(58-IZ0-24);if(inHole(x,z,5))continue;scene.add(part(SG.box,plainMat([0xf472b6,0xfacc15,0xffffff,0xa78bfa][i%4]),.4,.55,.4,x,1.25,z));}
   for(let i=0;i<70;i++){const x=(R()-.5)*(IX*2-20),z=IZ0+10+R()*(58-IZ0-20);if(inHole(x,z,6))continue;const s=.8+R()*1.8;scene.add(part(DG.rock,plainMat([0x8b8f94,0x9aa6b2,0x6b7280][i%3]),s*1.5,s,s*1.2,x,1+s*.3,z,R(),R()*3,0));}}
  {const sunM=new THREE.Mesh(new THREE.SphereGeometry(70,24,16),new THREE.MeshBasicMaterial({color:0xfff2b8,fog:false}));sunM.position.copy(SUN_OFF).normalize().multiplyScalar(1400);sunM.renderOrder=-9;scene.add(sunM);
   const halo=new THREE.Mesh(new THREE.SphereGeometry(120,24,16),new THREE.MeshBasicMaterial({color:0xfff2b8,transparent:true,opacity:.22,fog:false,depthWrite:false}));halo.position.copy(sunM.position);halo.renderOrder=-9;scene.add(halo);}

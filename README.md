@@ -593,6 +593,12 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.61: the spawn island, redone from the real one
+
+- Replaced 3.60's stepped hills (they were invented). The scenery block in `games/boat.html` (next to the palm code) now builds `cliff()` rows of rock columns, a `temple()`, a pillar with trees, sand islands, a forest and flowers, following what the Build A Boat For Treasure wiki says about the spawn area.
+- Plots stay flat, like the real ones. Cliff columns start low so you can jump up them.
+- `database.rules.json` did not change.
+
 ## v3.60: a spawn island that isn't flat
 
 - `hill()` in `games/boat.html` (next to the palm code) builds a stepped hill: terraces that shrink as they rise, a ramp up each one, trees and boulders on top. Hills sit in the free ground south of the plots; the dunes (`addBox` + two `addRamp`) sit in the gaps between plot rows. Keep new terrain away from the plots, the lagoon and the spawn spots at the outer end of each plot.
