@@ -81,9 +81,12 @@
 #bb #teamPrompt{position:fixed;top:112px;left:50%;transform:translateX(-50%);z-index:25;display:flex;flex-direction:column;gap:8px}
 #bb .tp{background:var(--ui);border:1px solid var(--acc);border-radius:14px;padding:9px 12px;display:flex;gap:10px;align-items:center;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 #bb .bgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-#bb .bcard{background:var(--ui2);border:2px solid transparent;border-radius:12px;padding:6px 4px;text-align:center;cursor:pointer;font-size:12px}
-#bb .bcard:hover{background:rgba(255,255,255,.12)}
-#bb .bcard.on{border-color:var(--acc)}
+#bb .bcard{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:6px 3px 7px;text-align:center;cursor:pointer;font-size:12px;transition:transform .08s,background .12s}
+#bb .bcard img{width:54px;height:54px;display:block;margin:0 auto 2px;pointer-events:none;filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
+#bb .bcard .nm{font-weight:600;font-size:10.5px;letter-spacing:-.2px;line-height:1.15;min-height:2.3em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;word-break:normal}
+#bb .bcard .bc{position:absolute;top:4px;right:4px;font-size:10px;font-weight:700;color:#fff;background:rgba(0,0,0,.5);border-radius:6px;padding:0 5px;line-height:15px}
+#bb .bcard:hover{background:rgba(255,255,255,.14);transform:translateY(-1px)}
+#bb .bcard.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc),0 0 12px rgba(255,210,63,.25);background:rgba(255,210,63,.1)}
 #bb .bcard.none{opacity:.45}
 #bb .sw{width:30px;height:30px;border-radius:8px;margin:0 auto 4px;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25),inset 0 0 0 1px rgba(255,255,255,.2)}
 #bb .bc{color:var(--mut);font-size:11px}
@@ -419,25 +422,34 @@ const PR=0.35, STAND_H=2.05, CROUCH_H=.95, STEP_UP=0.62, JUMP_V=13.7, JET_UP=22,
 
 const BLOCKS={
  wood:{name:'Wood',color:0xa0703f,dens:0.45,hp:1,price:2,desc:'Floats well. Cheap.'},
- plastic:{name:'Plastic',color:0xf0f0f0,dens:0.2,hp:1,price:4,desc:'Super floaty but weak.'},
- stone:{name:'Stone',color:0x8b8f94,dens:0.75,hp:4,price:3,desc:'Heavy and tough. Floats low.'},
- metal:{name:'Metal',color:0x9aa6b2,dens:0.85,hp:8,price:8,metal:1,desc:'The toughest armor.'},
+ plastic:{name:'Plastic',color:0xf0f0f0,dens:0.12,hp:1,price:4,desc:'Almost weightless and super floaty, but weak.'},
+ stone:{name:'Stone',color:0x8b8f94,dens:0.75,hp:2,price:3,desc:'Heavy, a bit tougher than wood. Floats low.'},
+ metal:{name:'Metal',color:0x9aa6b2,dens:0.85,hp:4,price:8,metal:1,desc:'Good all-round armor.'},
  glass:{name:'Glass',color:0x9be3ff,dens:0.6,hp:1,price:5,glass:1,desc:'See-through, fragile.'},
- neon:{name:'Neon',color:0x39ff9a,dens:0.5,hp:2,price:10,neon:1,desc:'It glows!'},
- gold:{name:'Gold',color:0xffc93c,dens:0.9,hp:12,price:60,metal:1,desc:'Fancy. Very heavy.'},
+ neon:{name:'Neon',color:0x39ff9a,dens:0.5,hp:5,price:10,neon:1,desc:'It glows! Pretty tough, too.'},
+ gold:{name:'Gold',color:0xffc93c,dens:0.9,hp:9,price:60,metal:1,desc:'The strongest material. Very heavy.'},
  seat:{seat:1,name:'Seat',color:0x2f6fe0,dens:0.5,hp:3,price:40,fixed:1,special:1,icon:'💺',desc:'Sit to drive with WASD.'},
  motor:{name:'Motor',color:0xff9f1c,dens:0.7,hp:3,price:45,fixed:1,special:1,motor:1,pow:1,icon:'⚙️',desc:'Pushes the way it faces while driving.'},
  cannon:{name:'Cannon',color:0x2b2b2b,dens:0.8,hp:3,price:70,fixed:1,special:1,icon:'💣',desc:'Fires cannonballs.'},
  balloon:{name:'Balloon',color:0xffffff,dens:0.3,hp:1,price:20,fixed:1,fsize:1/3,scal:1,special:1,icon:'🎈',desc:'Click it to let a balloon out (F in a seat = all of them). Each one out lifts 3 weight. Make it bigger with the Scale tool to lift more.'},
  tnt:{name:'TNT',color:0xd8352f,dens:0.6,hp:1,price:15,fixed:1,special:1,icon:'🧨',desc:'Explodes when broken.'},
  // ---- new blocks (from the old Build a Boat) ----
- ice:{name:'Ice',color:0xbdf0ff,dens:0.3,hp:2,price:6,glass:1,ice:1,desc:'Light and floaty, but cracks easily.'},
- rubber:{name:'Rubber',color:0xf472b6,dens:0.4,hp:5,price:12,soft:1,desc:'Bouncy! Takes half damage from hits.'},
+ ice:{name:'Ice',color:0xbdf0ff,dens:0.3,hp:3,price:6,glass:1,ice:1,slip:1,desc:'Light and floaty. Slippery: you slide when you walk on it.'},
+ rubber:{name:'Bouncy',color:0xf472b6,dens:0.4,hp:3,price:12,bouncy:1,desc:'Bouncy! Land on it and you bounce back up.'},
  pontoon:{name:'Pontoon',color:0xfde047,dens:0.08,hp:3,price:18,desc:'Floats like crazy. Holds up heavy boats.'},
  spike:{name:'Spike',color:0x9ca3af,dens:0.8,hp:8,price:55,fixed:1,special:1,ram:4,icon:'🔱',desc:'Points forward. Rams rocks and boats 4× harder.'},
- obsidian:{name:'Obsidian',color:0x3b0764,dens:0.95,hp:25,price:90,desc:'Super tough armor. Very heavy.'},
+ obsidian:{name:'Obsidian',color:0x2a1d3d,dens:0.95,hp:8,price:45,desc:'Tough, dense armor. Very heavy.'},
  turbo:{name:'Turbo',color:0xf97316,dens:0.75,hp:4,price:120,fixed:1,special:1,motor:1,pow:2.2,icon:'🚀',desc:'A motor with 2.2× the push.'},
- diamond:{name:'Diamond',color:0x67e8f9,dens:0.9,hp:40,price:250,glass:1,gem:1,desc:'The toughest block there is.'},
+ diamond:{name:'Titanium',color:0xc9ced6,dens:0.7,hp:7,price:40,metal:1,desc:'Strong and lighter than gold. Great armor.'},   // (was "Diamond": the real game has Titanium)
+ brick:{name:'Brick',color:0xa34a3a,dens:0.8,hp:5,price:7,desc:'Classic walls. Tough.'},
+ concrete:{name:'Concrete',color:0x9a9a95,dens:0.85,hp:5,price:7,desc:'Roads and platforms. Tough and heavy.'},
+ coal:{name:'Coal',color:0x2b2b2b,dens:0.7,hp:5,price:7,desc:'Dark and sturdy.'},
+ marble:{name:'Marble',color:0xe8e6e1,dens:0.85,hp:6,price:14,desc:'Polished and strong.'},
+ sand:{name:'Sand',color:0xd9c48f,dens:1.15,hp:2,price:3,desc:'Very heavy for its strength: a good counterweight.'},
+ grass:{name:'Grass',color:0x4f8a3e,dens:0.5,hp:1,price:3,desc:'Decoration. Weak.'},
+ fabric:{name:'Fabric',color:0xc0392b,dens:0.3,hp:1,price:3,desc:'Soft cloth: good for seats and sails. Weak.'},
+ rusted:{name:'Rusted Metal',color:0x8a4b2a,dens:0.85,hp:3,price:5,metal:1,desc:'Old metal with lots of grip.'},
+ toy:{name:'Toy Block',color:0xe53935,dens:0.25,hp:1,price:3,toy:1,desc:'A bright plastic toy brick.'},
  // ---- the Roblox Build a Boat vehicle blocks ----
  jet:{name:'Jet Engine',color:0x9ca3af,dens:0.8,hp:5,price:200,fixed:1,special:1,eng:1,pow:4,icon:'✈️',desc:'Pushes harder than any motor while you hold W. Only a Pilot Seat can steer it in the air.'},
  superjet:{name:'Super Jet Engine',color:0x1f2937,dens:0.85,hp:6,price:500,fixed:1,special:1,eng:1,pow:7,icon:'🛩️',desc:'A jet engine with almost twice the push.'},
@@ -451,12 +463,19 @@ const BLOCKS={
  servo:{name:'Servo',color:0x6b7280,dens:0.7,hp:5,price:80,fixed:1,special:1,joint:1,pin:1,servo:1,icon:'⚙️',desc:'Blocks on its black plate turn with A / D from any seat, up to its max turn. Put wheels on it to steer!'},
  susp:{name:'Suspension',color:0x374151,dens:0.6,hp:4,price:50,fixed:1,fsize:.5,special:1,joint:1,susp:1,icon:'🌀',desc:'A spring. Place the bottom end, then click again to place the top end. The spring pushes the two sides apart.'},
  suspTop:{name:'Suspension top',color:0x374151,dens:0.6,hp:4,price:0,fixed:1,fsize:.5,special:1,joint:1,susp:1,hide:1,icon:'🌀',desc:'The top end of a suspension.'},
+ portal:{name:'Portal',color:0x7c3aed,dens:0.6,hp:10,price:150,fixed:1,fsize:2,special:1,ghost:1,icon:'🌀',desc:'Walk or sail into it and you come out of the other portal of the SAME color. Paint portals to pair them up. Anchor them (Screwdriver) so they stay put in the river.'},
+ button:{name:'Button',color:0xdc2626,dens:0.5,hp:3,price:75,fixed:1,special:1,input:1,btn:1,icon:'🔴',desc:'Click it (Hand tool, or from a seat) to fire the blocks linked to it with the 🔗 Bind tool, for as long as you hold it.'},
+ switch:{name:'Switch',color:0x374151,dens:0.5,hp:3,price:75,fixed:1,special:1,input:1,sw:1,icon:'🎚️',desc:'Click it to turn the blocks linked to it on, and again to turn them off (🔗 Bind tool).'},
+ lamp:{name:'Lamp',color:0xfde68a,dens:0.4,hp:2,price:30,fixed:1,special:1,lamp:1,icon:'💡',desc:'A glowing lamp. Click to turn it on or off, or bind it to a key, Button or Switch.'},
+ shield:{name:'Shield Generator',color:0x38bdf8,dens:0.7,hp:5,price:150,fixed:1,special:1,shield:1,icon:'🛡️',desc:'Click it (or bind it) to make a big bubble that smashes obstacles it touches. It wears out after a few, then recharges.'},
+ flag:{name:'Flag',color:0xdc2626,dens:0.4,hp:2,price:25,fixed:1,special:1,deco:1,icon:'🚩',desc:'A tall flag on a pole. Paint it any color.'},
+ chair:{name:'Chair',color:0x8b5a2b,dens:0.4,hp:2,price:20,fixed:1,special:1,deco:1,icon:'🪑',desc:'A wooden chair, for decoration.'},
  pilotseat:{name:'Pilot Seat',color:0x0f766e,dens:0.5,hp:3,price:80,fixed:1,special:1,seat:1,pilot:1,icon:'🕹️',desc:'Steers anywhere, even in the air: A/D turn, E nose up, Q nose down. Made for engines and thrusters.'},
 };
 const _e2=new V3(),_e3=new V3();
 const isSeat=b=>!!(b&&BLOCKS[b.type]&&BLOCKS[b.type].seat);   // (seat, car seat, pilot seat)
 // which picture each block gets (js/media.js draws them: the block's color shows through)
-const MAT_TEX={wood:'wood',plastic:'plastic',stone:'cobble',metal:'metal',gold:'foil',ice:'ice',rubber:'smooth',pontoon:'plastic',obsidian:'slate',seat:'fabric'};
+const MAT_TEX={wood:'wood',plastic:'plastic',stone:'cobble',metal:'metal',gold:'foil',ice:'ice',rubber:'smooth',pontoon:'plastic',obsidian:'slate',seat:'fabric',diamond:'plate',brick:'brick',concrete:'concrete',coal:'slate',marble:'marble',sand:'sand',grass:'grass',fabric:'fabric',rusted:'plate',toy:'smooth'};
 // 🌊 the river's 10 stages: walls, grass on top, river bed, water, rocks, scenery, fog, and the textures
 const THEME_LIST=[null,
  {n:'Meadow Creek',ob:['bush','rock'],wall:0x8a7458,wt:'cobble',top:0x5aae48,tt:'grass',bed:0xc9b27a,water:0x3196d6,rock:0x6f6a64,deco:'trees'},
@@ -485,7 +504,11 @@ const renderer=new THREE.WebGLRenderer({antialias:ANTIALIAS});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(VW(),VH());
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=shadowType(THREE);
-tuneRenderer(renderer);   // Settings -> Graphics: resolution, frame rate, FPS counter (js/gfx.js)
+tuneRenderer(renderer);
+const ENVMAP=(()=>{const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,128);
+ gr.addColorStop(0,'#7fb8f0');gr.addColorStop(.46,'#e6f2ff');gr.addColorStop(.54,'#7d9a6a');gr.addColorStop(1,'#2c4428');g.fillStyle=gr;g.fillRect(0,0,256,128);
+ g.fillStyle='rgba(255,250,220,.95)';g.beginPath();g.arc(70,26,9,0,7);g.fill();   // (a sun spot for a highlight)
+ const t=new THREE.CanvasTexture(c);t.mapping=THREE.EquirectangularReflectionMapping;t.colorSpace=THREE.SRGBColorSpace;const pm=new THREE.PMREMGenerator(renderer),e=pm.fromEquirectangular(t).texture;pm.dispose();e.userData.src=t;return e;})();   // Settings -> Graphics: resolution, frame rate, FPS counter (js/gfx.js)
 $('game').appendChild(renderer.domElement);
 const canvas=renderer.domElement; canvas.tabIndex=0;
 const scene=new THREE.Scene();
@@ -564,7 +587,15 @@ function uvBox(ux,uy,uz){const k=ux.toFixed(2)+','+uy.toFixed(2)+','+uz.toFixed(
  for(let f=0;f<6;f++)for(let j=0;j<4;j++){const i=f*4+j;uv.setXY(i,uv.getX(i)*R[f][0],uv.getY(i)*R[f][1]);}uvCache.set(k,g);return g;}
 const texCache=new Map();
 function texMat(color,kind,o){const k=color+'|'+kind+(o?JSON.stringify(o):'');let m=texCache.get(k);if(!m){m=new THREE.MeshStandardMaterial(Object.assign({color,map:materialTexture(THREE,kind),roughness:.88},o||{}));texCache.set(k,m);}return m;}
-function blockMat(type,color){const k=type+'|'+color;let m=matCache.get(k);if(m)return m;const d=BLOCKS[type]||{};const tk=MAT_TEX[type];
+// r = roughness, m = metalness, e = how much it reflects the sky
+const MATLOOK={wood:{r:.82},plastic:{r:.42,e:.25},stone:{r:.92},metal:{r:.3,m:.55,e:.9},gold:{r:.24,m:.6,e:.9},glass:{r:.04,e:1.1},ice:{r:.1,e:1},neon:{r:.55},obsidian:{r:.16,m:.25,e:.8},
+ diamond:{r:.26,m:.6,e:.9},brick:{r:.9},concrete:{r:.96},coal:{r:.9,e:.15},marble:{r:.22,e:.55},sand:{r:1},grass:{r:.95},fabric:{r:1},rusted:{r:.8,m:.45,e:.35},toy:{r:.3,e:.35},rubber:{r:.55,e:.2},pontoon:{r:.45,e:.25}};
+let TOY_TEX=null;
+function blockMat(type,color){const k=type+'|'+color;let m=matCache.get(k);if(m)return m;const d=BLOCKS[type]||{};const tk=MAT_TEX[type],L=MATLOOK[type];
+ if(L){if(type==='toy'&&!TOY_TEX){TOY_TEX=canvasTex(64,64,g=>{g.fillStyle='#fff';g.fillRect(0,0,64,64);const gr=g.createRadialGradient(28,28,2,32,32,20);gr.addColorStop(0,'#ffffff');gr.addColorStop(.7,'#e9e9e9');gr.addColorStop(1,'#bdbdbd');
+   g.fillStyle='rgba(0,0,0,.22)';g.beginPath();g.arc(34,35,19,0,7);g.fill();g.fillStyle=gr;g.beginPath();g.arc(32,32,18,0,7);g.fill();g.strokeStyle="rgba(0,0,0,.12)";g.lineWidth=2;g.strokeRect(1,1,62,62);},true);TOY_TEX.repeat.set(2,2);}
+  m=new THREE.MeshStandardMaterial({color,map:type==='toy'?TOY_TEX:tk?materialTexture(THREE,tk):null,roughness:L.r,metalness:L.m||0,envMap:L.e?ENVMAP:null,envMapIntensity:L.e||0,
+   transparent:!!d.glass,opacity:d.ice?.74:d.glass?.42:1,emissive:d.neon?color:0x000000,emissiveIntensity:d.neon?.9:0});matCache.set(k,m);return m;}
  m=new THREE.MeshStandardMaterial({color,map:tk?materialTexture(THREE,tk):null,roughness:d.metal?.38:d.gem?.05:d.glass?.08:d.soft?.55:.78,metalness:d.metal?.55:d.gem?.25:0,
   transparent:!!d.glass,opacity:d.gem?.78:d.ice?.72:d.glass?.45:1,emissive:d.neon||d.gem?color:0x000000,emissiveIntensity:d.neon?.85:d.gem?.22:0});matCache.set(k,m);return m;}
 const plainCache=new Map();
@@ -586,8 +617,22 @@ function mergeSpecial(g,type,color){
  if(!c)return g;
  const out=new THREE.Group();for(const e of c){const m=new THREE.Mesh(e.geo,e.mat);m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=false;out.add(m);}out.userData.merged=1;return out;}
 function makeSpecial(type,color){return mergeSpecial(makeSpecialRaw(type,color),type,color);}
+let _portalTex=null;
 function makeSpecialRaw(type,color){
  const g=new THREE.Group();
+ if(type==='portal'){const fm=blockMat('metal',color);for(const[sx,sy,x,y]of[[2,.26,0,.87],[2,.26,0,-.87],[.26,2,.87,0],[.26,2,-.87,0]])g.add(part(SG.box,fm,sx,sy,.45,x,y,0));
+  if(!_portalTex)_portalTex=canvasTex(256,256,c=>{c.translate(128,128);for(let i=0;i<6;i++){c.rotate(Math.PI/3);c.beginPath();for(let t=0;t<1;t+=.01){const a=t*Math.PI*2.4,rr=t*124;c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=10;c.stroke();}});
+  const col=new THREE.Color(color).lerp(new THREE.Color(0xffffff),.25),disc=new THREE.Mesh(new THREE.CircleGeometry(.78,40),new THREE.MeshBasicMaterial({map:_portalTex,color:col,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false}));
+  disc.raycast=noop;g.add(disc,part(SG.box,plainMat(color,{emissive:color,emissiveIntensity:.6}),1.5,1.5,.05,0,0,0));g.userData.spin=disc;return g;}
+ if(type==='button'){g.add(part(SG.box,plainMat(0x4b5563),1,.3,1,0,-.35,0));const cap=part(SG.cyl,plainMat(color,{emissive:color,emissiveIntensity:.25}),.62,.3,.62,0,-.05,0);g.add(cap);g.userData.cap=cap;return g;}
+ if(type==='switch'){g.add(part(SG.box,plainMat(color),1,.3,1,0,-.35,0));const lt=part(SG.box,plainMat(0xdc2626,{emissive:0xdc2626,emissiveIntensity:.6}),.6,.06,.6,0,-.18,0);lt.material=lt.material.clone();g.add(lt);
+  const lv=new THREE.Group();lv.position.y=-.2;lv.add(part(SG.box,plainMat(0xd1d5db),.12,.6,.12,0,.3,0),part(SG.sph,plainMat(0x111111),.24,.24,.24,0,.6,0));lv.rotation.x=-.5;g.add(lv);g.userData.lever=lv;g.userData.light=lt;return g;}
+ if(type==='lamp'){g.add(part(SG.box,plainMat(0x374151),.6,.15,.6,0,-.42,0),part(SG.cyl,plainMat(0x374151),.12,.55,.12,0,-.1,0));const bm=new THREE.MeshStandardMaterial({color:0xfff3c4,emissive:color,emissiveIntensity:1.6,roughness:.3});
+  const bulb=new THREE.Mesh(SG.sph,bm);bulb.scale.setScalar(.5);bulb.position.y=.3;bulb.castShadow=false;g.add(bulb,part(SG.cyl,plainMat(0x374151),.4,.08,.4,0,.52,0));g.userData.bulb=bulb;g.userData.lit=true;return g;}
+ if(type==='shield'){g.add(part(SG.box,plainMat(0x334155),1,.5,1,0,-.25,0),part(SG.cyl,plainMat(0x475569),.7,.2,.7,0,.08,0),part(SG.sph,plainMat(color,{emissive:color,emissiveIntensity:.8}),.5,.5,.5,0,.25,0));
+  const bub=new THREE.Mesh(new THREE.SphereGeometry(9,32,18),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}));bub.raycast=noop;bub.visible=false;g.add(bub);g.userData.bubble=bub;return g;}
+ if(type==='flag'){g.add(part(SG.box,plainMat(0x4b5563),.8,.2,.8,0,-.4,0),part(SG.cyl,plainMat(0xd1d5db),.12,6,.12,0,2.6,0),part(SG.sph,plainMat(0xfacc15),.25,.25,.25,0,5.65,0),part(SG.box,blockMat('fabric',color),.05,1.4,2.2,0,4.75,-1.12));return g;}
+ if(type==='chair'){const w=blockMat('wood',color);g.add(part(SG.box,w,.9,.12,.9,0,-.05,0),part(SG.box,w,.9,.9,.12,0,.4,.39));for(const[x,z]of[[-.38,-.38],[.38,-.38],[-.38,.38],[.38,.38]])g.add(part(SG.box,w,.1,.45,.1,x,-.33,z));return g;}
  if(type==='hinge'){const s=1/3;g.add(part(SG.box,blockMat('metal',color),s,s*.62,s,0,-s*.19,0));
   const t=new THREE.Group();t.add(part(SG.cyl,plainMat(0x374151,{metalness:.6,roughness:.35}),.15,s*.38,.15,0,s*.31,0),part(SG.box,plainMat(0xfacc15),.03,.03,.07,0,s*.5,.04));g.add(t);g.userData.turn=t;return g;}
  if(type==='servo'){g.add(part(SG.box,blockMat('metal',color),1,.6,1,0,-.2,0),part(SG.cyl,plainMat(0x1f2937),.7,.12,.7,0,.16,0));
@@ -691,6 +736,7 @@ function createBlockObject(b){
  if(b.x)applyLook(obj,b);obj.position.copy(b.pos);obj.quaternion.copy(b.quat);obj.userData.block=b;
  if(!d.special){obj.updateMatrix();obj.matrixAutoUpdate=false;for(const c of obj.children){c.updateMatrix();c.matrixAutoUpdate=false;}}
  else if(obj.userData.merged){obj.updateMatrix();obj.matrixAutoUpdate=false;}
+ if(b.type==='switch'&&obj.userData.lever&&b.swOn){obj.userData.lever.rotation.x=.5;obj.userData.light.material.color.set(0x22c55e);obj.userData.light.material.emissive.set(0x22c55e);}
  return obj;
 }
 
@@ -1145,10 +1191,10 @@ class Structure{
    if(f>0){_f.y+=b.vol*f*G*(bx&&bx.bu!=null?(bx.bu<.001?0:bx.bu):1);_v.crossVectors(this.angVel,_r).add(this.vel);_v.x-=_w.fx;_v.z-=_w.fz;const A=b.area*f,sp=Math.hypot(_v.x,_v.z);
     _f.x-=A*(.35*_v.x+.035*_v.x*sp);_f.z-=A*(.35*_v.z+.035*_v.z*sp);_f.y-=A*(2.2*_v.y+.12*_v.y*Math.abs(_v.y));sub+=f*b.vol;}
    if(balF&&b.type==='balloon'&&b.on)_f.y+=balF*balPow(b);/* (a bigger balloon pulls harder) */
-   const md=BLOCKS[b.type];if(thr>0&&md.eng){let wx=0,wy=0;if(md.wob){const sd=((b.nid||0)%97)*1.37;wx=(Math.sin(tNow*2.3+sd)+.6*Math.sin(tNow*5.7+sd*2.1))*md.wob;wy=(Math.sin(tNow*1.9+sd*3.3)+.6*Math.sin(tNow*4.9+sd*.7))*md.wob;}
-    _d.set(wx,wy,-1).normalize().applyQuaternion(b.quat).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*thr);F.add(_d);_t.crossVectors(_r,_d);T.addScaledVector(_t,.35);engines++;}   /* (an engine off-centre only turns the boat a little, so it stays drivable) */
+   const md=BLOCKS[b.type],bt=bx&&(bx.key||bx.src)?(b.act?1:0):thr;if(bt>0&&md.eng){let wx=0,wy=0;if(md.wob){const sd=((b.nid||0)%97)*1.37;wx=(Math.sin(tNow*2.3+sd)+.6*Math.sin(tNow*5.7+sd*2.1))*md.wob;wy=(Math.sin(tNow*1.9+sd*3.3)+.6*Math.sin(tNow*4.9+sd*.7))*md.wob;}
+    _d.set(wx,wy,-1).normalize().applyQuaternion(b.quat).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*bt);F.add(_d);_t.crossVectors(_r,_d);T.addScaledVector(_t,.35);engines++;}   /* (an engine off-centre only turns the boat a little, so it stays drivable) */
    if(md.wheel){wheelForce(this,b,md,_r,q,_f);if(b.wGr)wg++;}
-   if(thr!==0&&md.motor){_d.copy(b.fwd).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*thr);_f.add(_d);motors++;}
+   if(bt!==0&&md.motor){_d.copy(b.fwd).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*bt);_f.add(_d);motors++;}
    if(_f.x||_f.y||_f.z){F.add(_f);_t.crossVectors(_r,_f);T.add(_t);}
   }
   if(drive&&this.driverSeat){const inW=sub>.001;_d.copy(this.driverSeat.fwd).applyQuaternion(q);
@@ -1172,7 +1218,7 @@ class Structure{
  staticContacts(){
   const r=this.radius+.5,p=this.pos;gatherStatics(p.x-r,p.z-r,p.x+r,p.z+r,p.y-r,p.y+r,_near);if(!_near.length)return;
   const cands=[];
-  for(const b of this.blocks){if(b.x&&b.x.nc)continue;this.localToWorld(b.pos,_c);const br=b.hlen+.05;cands.length=0;
+  for(const b of this.blocks){if(b.x&&b.x.nc||BLOCKS[b.type].ghost)continue;this.localToWorld(b.pos,_c);const br=b.hlen+.05;cands.length=0;
    for(const s of _near)if(_c.x+br>s.min.x&&_c.x-br<s.max.x&&_c.y+br>s.min.y&&_c.y-br<s.max.y&&_c.z+br>s.min.z&&_c.z-br<s.max.z)cands.push(s);
    if(!cands.length)continue;
    for(const sp of b.samples){this.localToWorld(sp,_p);for(const s of cands)if(pointInStatic(s,_p,_res)){resolveContact(this,null,_p,_res.n,_res.d,b,null);if(s.hurts&&!this.invulnerable)rockTouch(s,b);break;}}}
@@ -1320,9 +1366,9 @@ function resolveContact(A,B,p,n,depth,ba,bb){
 }
 const _pl=new V3(),_nl=new V3();
 function pairContacts(A,B){
- for(const a of A.blocks){if(a.x&&a.x.nc)continue;A.localToWorld(a.pos,_c);if(_c.distanceTo(B.pos)>B.radius+a.hlen+.1)continue;
+ for(const a of A.blocks){if(a.x&&a.x.nc||BLOCKS[a.type].ghost)continue;A.localToWorld(a.pos,_c);if(_c.distanceTo(B.pos)>B.radius+a.hlen+.1)continue;
   for(const sp of a.samples){A.localToWorld(sp,_p);B.worldToLocal(_p,_pl);if(_pl.x<B.lmin.x||_pl.y<B.lmin.y||_pl.z<B.lmin.z||_pl.x>B.lmax.x||_pl.y>B.lmax.y||_pl.z>B.lmax.z)continue;
-   for(const b of B.blocks){if(b.x&&b.x.nc)continue;const dx=_pl.x-b.pos.x,dy=_pl.y-b.pos.y,dz=_pl.z-b.pos.z,ox=b.half.x-Math.abs(dx),oy=b.half.y-Math.abs(dy),oz=b.half.z-Math.abs(dz);
+   for(const b of B.blocks){if(b.x&&b.x.nc||BLOCKS[b.type].ghost)continue;const dx=_pl.x-b.pos.x,dy=_pl.y-b.pos.y,dz=_pl.z-b.pos.z,ox=b.half.x-Math.abs(dx),oy=b.half.y-Math.abs(dy),oz=b.half.z-Math.abs(dz);
     if(ox<=0||oy<=0||oz<=0)continue;
     if(ox<oy&&ox<oz)_nl.set(Math.sign(dx)||1,0,0);else if(oy<oz)_nl.set(0,Math.sign(dy)||1,0);else _nl.set(0,0,Math.sign(dz)||1);
     _nl.applyQuaternion(B.quat);resolveContact(A,B,_p,_nl,Math.min(ox,oy,oz),a,b);break;}}}
@@ -1553,7 +1599,7 @@ function playerStep(h){
  const y=cam.yaw;let mx=-Math.sin(y)*f+Math.cos(y)*r,mz=-Math.cos(y)*f-Math.sin(y)*r;const ml=Math.hypot(mx,mz);if(ml>0){mx/=ml;mz/=ml;}
  crouchUpdate(mx,mz,ml,h);waterInfo(P.pos.x,P.pos.z,_w);const depth=_w.level-P.pos.y;P.inWater=depth>.95;
  const speed=(P.inWater?6:10)*(P.crouch?.6:1),tx=mx*speed+(P.inWater?_w.fx:0),tz=mz*speed+(P.inWater?_w.fz:0);
- const k=Math.min(1,(P.onGround?18:P.inWater?5:3.5)*h);P.vel.x+=(tx-P.vel.x)*k;P.vel.z+=(tz-P.vel.z)*k;
+ const slip=P.onGround&&P.gndBlock&&BLOCKS[P.gndBlock.type]&&BLOCKS[P.gndBlock.type].slip;const k=Math.min(1,(P.onGround?(slip?1.6:18):P.inWater?5:3.5)*h);P.vel.x+=(tx-P.vel.x)*k;P.vel.z+=(tz-P.vel.z)*k;
  if(cam.fp||slOn)P.face=cam.yaw;else if(ml>0)P.face=Math.atan2(-mx,-mz);
  if(P.inWater){const b=2*G*clamp((depth-.9)/.8,0,3);P.vel.y+=(b-G)*h;P.vel.y*=1/(1+3*h);}else P.vel.y-=G*h;
  if(keys.has('Space')){
@@ -1575,7 +1621,7 @@ function blockedRange(x,z,y0,y1){const P=player;
  for(const s of _near){if(s.slope)continue;if(x+PR>s.min.x&&x-PR<s.max.x&&z+PR>s.min.z&&z-PR<s.max.z&&s.max.y>y0+.01&&s.min.y<y1-.01)return true;}
  for(const s of structures){if(s.hidden||s.removed||!s.blocks.length)continue;if(s.pos.distanceToSquared(P.pos)>(s.radius+4)**2)continue;
   _mv.set(x,P.pos.y,z);s.worldToLocal(_mv,_lp);const a=_lp.y+(y0-P.pos.y),c=_lp.y+(y1-P.pos.y);
-  for(const b of blocksNear(s,_lp,PR+1)){if(b.x&&b.x.nc)continue;if(_lp.x+PR>b.pos.x-b.half.x&&_lp.x-PR<b.pos.x+b.half.x&&_lp.z+PR>b.pos.z-b.half.z&&_lp.z-PR<b.pos.z+b.half.z&&b.pos.y+b.half.y>a+.01&&b.pos.y-b.half.y<c-.01)return true;}}
+  for(const b of blocksNear(s,_lp,PR+1)){if(b.x&&b.x.nc||BLOCKS[b.type].ghost)continue;if(_lp.x+PR>b.pos.x-b.half.x&&_lp.x-PR<b.pos.x+b.half.x&&_lp.z+PR>b.pos.z-b.half.z&&_lp.z-PR<b.pos.z+b.half.z&&b.pos.y+b.half.y>a+.01&&b.pos.y-b.half.y<c-.01)return true;}}
  return false;}
 function crouchUpdate(mx,mz,ml,h){const P=player;let c=keys.has('KeyC');
  if(P.onGround&&!P.inWater){
@@ -1624,14 +1670,14 @@ function resolvePlayer(){
    moved=true;}
   for(const s of structures){if(s.hidden||s.removed||!s.blocks.length)continue;if(s.pos.distanceToSquared(P.pos)>(s.radius+3)**2)continue;
    s.worldToLocal(P.pos,_lp);
-   for(const b of s.blocks){if(b.x&&b.x.nc)continue;
+   for(const b of s.blocks){if(b.x&&b.x.nc||BLOCKS[b.type].ghost)continue;
     const ox1=_lp.x+PR-(b.pos.x-b.half.x),ox2=(b.pos.x+b.half.x)-(_lp.x-PR),oz1=_lp.z+PR-(b.pos.z-b.half.z),oz2=(b.pos.z+b.half.z)-(_lp.z-PR),oyUp=(b.pos.y+b.half.y)-_lp.y,oyDn=_lp.y+PH-(b.pos.y-b.half.y);
     if(ox1<=0||ox2<=0||oz1<=0||oz2<=0||oyUp<=0||oyDn<=0)continue;
     const ox=Math.min(ox1,ox2),oz=Math.min(oz1,oz2);_mv.set(0,0,0);
     if(oyUp<STEP_UP&&P.vel.y<=4)_mv.y=oyUp;
     else{const m=Math.min(ox,oz,oyUp,oyDn);if(m===oyUp)_mv.y=oyUp;else if(m===oyDn)_mv.y=-oyDn;else if(m===ox)_mv.x=ox1<ox2?-ox:ox;else _mv.z=oz1<oz2?-oz:oz;}
     _lp.add(_mv);_mv.applyQuaternion(s.quat);const ml=_mv.length();
-    if(ml>0){_d.copy(_mv).divideScalar(ml);if(_d.y>.6){P.onGround=true;gnd=s;P.gndBlock=b;if(P.vel.y<0)P.vel.y=0;}else{const vn=P.vel.dot(_d);if(vn<0)P.vel.addScaledVector(_d,-vn);}}
+    if(ml>0){_d.copy(_mv).divideScalar(ml);if(_d.y>.6){P.onGround=true;gnd=s;P.gndBlock=b;if(P.vel.y<0){if(BLOCKS[b.type].bouncy&&P.vel.y<-4){P.vel.y=Math.min(26,-P.vel.y*.9+2);P.onGround=false;}else P.vel.y=0;}}else{const vn=P.vel.dot(_d);if(vn<0)P.vel.addScaledVector(_d,-vn);}}
     moved=true;}
    s.localToWorld(_lp,P.pos);}
   if(!moved)break;}
@@ -1781,9 +1827,9 @@ function aimPoint(excl){setRay();const objs=[...terrainMeshes.filter(m=>m.visibl
  waterInfo(camera.position.x,camera.position.z,_w);const pt=new V3();if(raycaster.ray.intersectPlane(new THREE.Plane(UP,-_w.level),pt)&&pt.distanceTo(camera.position)<400)return pt;return raycaster.ray.at(200,pt);}
 function useTool(shift){
  if(player.dead||!started)return;updateHover();
- if(player.seat||mode!=='build'||tool==='hand'){const pi=pickInteract();if(pi&&pi.block&&pi.block.type==='balloon'&&!pi.block.dead){const s=pi.block.struct;
+ if(player.seat||mode!=='build'||tool==='hand'){const pi=pickInteract();if(pi&&pi.block&&!pi.block.dead&&clickBlock(pi.block))return;if(pi&&pi.block&&pi.block.type==='balloon'&&!pi.block.dead){const s=pi.block.struct;
   if(s===run.boat||s===plot){toggleOne(pi.block);return;}if(s.remote&&s.rp&&s.rp.uid===NET.leader){toast('Only the captain can let balloons out (or press F).',1600);return;}}}
- if(player.seat){const s=player.seat.struct;if(!s.dynamic&&!s.remote)return;const cans=s.blocks.filter(b=>b.type==='cannon');if(!cans.length){toast('No cannons on this build!');return;}
+ if(player.seat){const s=player.seat.struct;if(!s.dynamic&&!s.remote)return;const cans=s.blocks.filter(b=>b.type==='cannon'&&!(b.x&&(b.x.key||b.x.src)));if(!cans.length){toast(s.blocks.some(b=>b.type==='cannon')?'Your cannons are bound to keys or buttons (🔗 Bind tool).':'No cannons on this build!');return;}
   const now=performance.now();if(now-(s.lastFire||0)<900)return;s.lastFire=now;const ap=aimPoint(s);for(const c of cans)fireCannon(c,ap);return;}
  if(mode==='build'&&tool!=='hand'){
   // Scale, Screwdriver and Trowel work on a selection: click picks one, Shift+Click adds or removes, clicking empty space clears it
@@ -1809,7 +1855,7 @@ function useTool(shift){
 }
 function afterEdit(){plot.recompute();plot.dirty=false;persist();renderBlocksPanel();}
 // ================= SELECTING + EDITING MANY BLOCKS (Scale, Screwdriver, Trowel, box select) =================
-const sel=new Set();const SEL_TOOLS=new Set(['scale','props','trowel','vertex']),BOX_TOOLS=new Set(['scale','props','trowel','paint','delete']);
+const sel=new Set();const SEL_TOOLS=new Set(['scale','props','trowel','vertex','bind']),BOX_TOOLS=new Set(['scale','props','trowel','paint','delete','bind']);
 let altDown=false,pickColor=false,boxMode=false,moveStep=1,freeMove=false,trowelMode='move',rotStep=15;   // (freeMove: Trowel's "Snap to grid" is off)
 const mine=b=>!inTeam()||b.o===PID;   // (in a team you can only change your own blocks)
 const selMat=new THREE.LineBasicMaterial({color:0x2ec4ff,depthTest:false,transparent:true});
@@ -1999,9 +2045,58 @@ function vtxMove(){const g=vdrag;if(!g)return;setRay();const p=new V3();if(!rayc
  const v=b.v?b.v.slice():new Array(24).fill(0);[['x',0],['y',1],['z',2]].forEach(([ax,k])=>{const w=Math.round(l[ax]/st)*st,u=clamp(w/b.size[ax],-1.5,1.5);v[g.i*3+k]=r4(u-c[ax]);});
  const nv=v.some(x=>Math.abs(x)>1e-6)?v:null;if(JSON.stringify(nv)===JSON.stringify(b.v))return;b.v=nv;plot.refreshBlock(b);g.moved=true;}
 function vtxEnd(){const g=vdrag;vdrag=null;if(!g||!g.moved)return;netBatch({[g.b.bid]:blockData(g.b)});afterEdit();snd('click',.25);}
+// 🔗 binds: x.key = a key (works while you sit on that boat), x.src = the id of a Button/Switch (x.id) that drives it
+let bindWait=false,mouseHeld=false,btnUntil=0,btnId=0,btnBlock=null,scanT=0;const INS=new Map(),PL={portals:[],bound:[],shields:[],lamps:[]};
+const keyName=c=>String(c||'').replace(/^Key|^Digit/,'').replace(/^Arrow/,'↑ ').replace('Space','Space');
+const isBindable=b=>{const d=BLOCKS[b.type];return !!(d&&(d.eng||d.motor||['cannon','balloon','lamp','shield'].includes(b.type)));};
+const xset=(b,k,v)=>{const x={...(b.x||{})};if(v==null||v===0)delete x[k];else x[k]=v;b.x=Object.keys(x).length?x:null;};
+addEventListener('keydown',e=>{if(!bindWait)return;e.preventDefault();e.stopImmediatePropagation();bindWait=false;
+ if(e.code!=='Escape'){const B=[...sel].filter(isBindable);editBlocks(B,b=>xset(b,'key',e.code));toast(`⌨ ${B.length} block${B.length===1?'':'s'} bound to ${keyName(e.code)}`,1600);}renderToolPanel();},true);
+addEventListener('mousedown',()=>{mouseHeld=true;},true);addEventListener('mouseup',()=>{mouseHeld=false;});addEventListener('pointerup',()=>{mouseHeld=false;});
+function scanSpecial(){for(const k in PL)PL[k].length=0;for(const s of structures){if(s.removed||s.remote)continue;for(const b of s.blocks){const t=b.type;
+ if(t==='portal')PL.portals.push(b);else if(t==='shield')PL.shields.push(b);else if(t==='lamp')PL.lamps.push(b);if(b.x&&(b.x.key||b.x.src))PL.bound.push(b);}}}
+// what happens when you click a block (Hand tool, from a seat, or while sailing). true = handled
+function clickBlock(b){const d=BLOCKS[b.type];if(!d)return false;
+ if(d.btn){const id=b.x&&b.x.id;if(!id)toast('This Button isn\'t linked to anything yet (🔗 Bind tool).',2000);else{INS.set(id,true);btnId=id;btnUntil=performance.now()+300;}btnBlock=b;const u=b.obj&&b.obj.userData;if(u&&u.cap)u.cap.position.y=-.15;snd('click',.35);return true;}
+ if(d.sw){const id=b.x&&b.x.id,on=!b.swOn;if(!id)toast('This Switch isn\'t linked to anything yet (🔗 Bind tool).',2000);
+  for(const s of structures)for(const o of s.blocks)if(o.type==='switch'&&(o===b||(id&&o.x&&o.x.id===id))){o.swOn=on;const u=o.obj&&o.obj.userData;if(u&&u.lever){u.lever.rotation.x=on?.5:-.5;u.light.material.color.set(on?0x22c55e:0xdc2626);u.light.material.emissive.set(on?0x22c55e:0xdc2626);}}
+  if(id)INS.set(id,on);snd('click',.45);return true;}
+ if(d.lamp&&!(b.x&&(b.x.key||b.x.src))){b.on=!(b.on!==false);snd('click',.3);return true;}
+ if(d.shield&&!(b.x&&(b.x.key||b.x.src))){shieldToggle(b);return true;}
+ return false;}
+function bindStep(dt){scanT-=dt;if(scanT<=0){scanT=.4;scanSpecial();}const now=performance.now();
+ if(btnId&&!mouseHeld&&now>btnUntil){INS.set(btnId,false);btnId=0;const u=btnBlock&&btnBlock.obj&&btnBlock.obj.userData;if(u&&u.cap)u.cap.position.y=-.05;btnBlock=null;}
+ const seatF=player.seat?(player.seat.struct.fam||player.seat.struct):null;for(const s of structures)s._bAct=false;
+ for(const b of PL.bound){const s=b.struct;if(!s||s.removed||b.dead||!b.x)continue;const x=b.x;let a=false;
+  if(x.src&&INS.get(x.src))a=true;if(x.key&&seatF&&(s.fam||s)===seatF&&keys.has(x.key))a=true;
+  const rise=a&&!b.act;b.act=a;if(a)s._bAct=true;
+  if(b.type==='cannon'&&a&&now>=(b.cdT||0)){b.cdT=now+900;fireCannon(b,seatF&&seatF===(s.fam||s)?aimPoint(s):null);}
+  else if(rise&&b.type==='balloon')toggleOne(b);else if(rise&&b.type==='shield')shieldToggle(b);}
+ for(const b of PL.lamps){const on=b.x&&(b.x.key||b.x.src)?!!b.act:b.on!==false,u=b.obj&&b.obj.userData;if(u&&u.bulb&&u.lit!==on){u.lit=on;u.bulb.material.emissiveIntensity=on?1.6:0;u.bulb.material.color.set(on?0xfff3c4:0x6b6458);}}
+ portalStep(dt);shieldStep(dt);}
+// 🌀 portals: step into one (or sail a boat into it) and come out of the next portal of the same color, facing out of its front
+const _pw=new V3(),_pf=new V3(),_pd=new V3(),_qp=new V3(),_qf=new V3();
+function portalAt(b,pos,fw){b.struct.localToWorld(b.pos,pos);fw.copy(b.fwd).applyQuaternion(b.struct.quat).normalize();}
+function partnerOf(p){const L=PL.portals,i=L.indexOf(p);for(let k=1;k<L.length;k++){const q=L[(i+k)%L.length];if(q!==p&&q.color===p.color&&!q.dead&&!q.struct.removed)return q;}return null;}
+function portalStep(dt){for(const p of PL.portals){const u=p.obj&&p.obj.userData;if(u&&u.spin)u.spin.rotation.z+=dt*2.5;}if(PL.portals.length<2)return;const now=performance.now();
+ for(const p of PL.portals){if(p.dead||p.struct.removed)continue;portalAt(p,_pw,_pf);
+  if(!player.seat&&!player.dead&&now>(player.ptT||0)&&_c.copy(player.pos).setY(player.pos.y+1).distanceTo(_pw)<1.3){const q=partnerOf(p);
+   if(q){portalAt(q,_qp,_qf);const sp=Math.max(4,Math.hypot(player.vel.x,player.vel.z));player.pos.copy(_qp).addScaledVector(_qf,1.9);player.pos.y=_qp.y-1;player.vel.set(_qf.x*sp,Math.max(0,player.vel.y),_qf.z*sp);player.ptT=now+900;snd('pop',.45);}}
+  for(const s of structures){if(!s.dynamic||s.remote||s.removed||s.hidden||(s.fam&&s.fam!==s)||s===p.struct||(p.struct.fam&&p.struct.fam===s)||now<(s.ptT||0))continue;if(s.pos.distanceTo(_pw)>s.radius+1.6)continue;
+   s.worldToLocal(_pw,_lp);let hit=false;for(const b of blocksNear(s,_lp,1.6))if(Math.abs(_lp.x-b.pos.x)<b.half.x+.6&&Math.abs(_lp.y-b.pos.y)<b.half.y+.8&&Math.abs(_lp.z-b.pos.z)<b.half.z+.6){hit=true;break;}if(!hit)continue;
+   const q=partnerOf(p);if(!q)continue;portalAt(q,_qp,_qf);const fam=[s];if(s.subs)for(const k of s.subs)if(!k.removed)fam.push(k);
+   const sp=Math.max(2,s.vel.length());_pd.copy(_qp).sub(_pw).addScaledVector(_qf,s.radius*.6+2);
+   for(const m of fam){m.pos.add(_pd);m.updateMat();m.vel.copy(_qf).multiplyScalar(sp);}
+   if(player.ground&&fam.includes(player.ground))player.pos.add(_pd);s.ptT=now+1500;snd('pop',.45);}}}
+// 🛡️ shield generators: a bubble that smashes obstacles it touches. Each one breaks up to 6, then switches off and recharges
+function shieldToggle(b){if(!b.shOn&&(b.shHp??6)<1){toast('🛡 The shield is still recharging',1500);return;}b.shOn=!b.shOn;const u=b.obj&&b.obj.userData;if(u&&u.bubble)u.bubble.visible=!!b.shOn;snd(b.shOn?'pop':'click',.4);}
+function shieldStep(dt){for(const b of PL.shields){if(b.shHp==null)b.shHp=6;if(!b.shOn){b.shHp=Math.min(6,b.shHp+dt*.4);continue;}if(b.dead||b.struct.removed)continue;b.struct.localToWorld(b.pos,_pw);const R=9;
+ gatherStatics(_pw.x-R,_pw.z-R,_pw.x+R,_pw.z+R,_pw.y-R,_pw.y+R,_near);
+ for(const st of _near){if(!st.rock||st.disabled)continue;const cx=clamp(_pw.x,st.min.x,st.max.x),cy=clamp(_pw.y,st.min.y,st.max.y),cz=clamp(_pw.z,st.min.z,st.max.z);if(Math.hypot(cx-_pw.x,cy-_pw.y,cz-_pw.z)<R){hitRock(st,999,true);b.shHp-=1;}}
+ if(b.shHp<=0){b.shOn=false;const u=b.obj&&b.obj.userData;if(u&&u.bubble)u.bubble.visible=false;toast('🛡 Shield used up: it recharges in a bit',1800);}}}
 function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode==='build'&&(SEL_TOOLS.has(tool)||tool==='paint'||tool==='pixel');el.classList.toggle('open',show);if(!show)return;
  const L=[...sel],f=L[0],x=(f&&f.x)||{},n=L.length;
- const head={scale:'📐 Scale',props:'🪛 Screwdriver',trowel:'🛠️ Trowel',paint:'🎨 Paint',vertex:'🔺 Vertex',pixel:'🖌️ Pixel paint'}[tool];
+ const head={bind:'🔗 Bind',scale:'📐 Scale',props:'🪛 Screwdriver',trowel:'🛠️ Trowel',paint:'🎨 Paint',vertex:'🔺 Vertex',pixel:'🖌️ Pixel paint'}[tool];
  const info=SEL_TOOLS.has(tool)?`<div class="tpInfo">${n?`${n} block${n===1?'':'s'} selected${tool==='scale'?` (using ${L.reduce((a,b)=>a+costOf(b),0)})`:''}`:'Click a block to select it. Shift+Click adds more, or drag a box across the screen (hold Shift to add another box).'}</div>`:'';
  let h=`<h3><span>${head}</span></h3>${info}`;
  const snapUI=`<div class="tpRow"><label>${tool==='scale'?'Stretch':'Move'} by<input type="number" step="any" min="0.01" id="trStep" value="${moveStep}"></label>${tool==='trowel'&&trowelMode==='rotate'?`<label>Turn by (°)<input type="number" step="any" min="1" max="180" id="trRot" value="${rotStep}"></label>`:''}</div>
@@ -2036,10 +2131,21 @@ function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode
   <div class="tpRow"><span style="font-size:12px;color:var(--mut)">Pixels per side</span>${[4,8,16,32].map(n=>`<button class="btn small${pxRes===n?' primary':''}" data-a="pr${n}">${n}</button>`).join('')}</div>
   <div class="tpRow"><button class="btn small" data-a="pxAll">Copy side to all 6</button><button class="btn small danger" data-a="pxClr">Clear block</button></div>
   <div class="tpNote">"Pixels per side" sets the quality for new blocks and the last block you painted. Works on plain cube blocks.</div>`;}
- if(tool==='paint')h+=`<div class="tpRow"><span class="tpSw" style="background:${hex(paintColor)}"></span><button class="btn small" data-a="pick">💧 Copy a color</button></div><div class="tpNote">Pick colors in 🧱 Blocks. Drag a box to paint lots at once.</div>`;
+ if(tool==='bind'){const B=L.filter(isBindable),I=L.filter(b=>BLOCKS[b.type].input),kb=B.find(b=>b.x&&b.x.key),lk=B.filter(b=>b.x&&b.x.src).length;
+  h+=`<div class="tpNote" style="margin:0 0 6px">You can bind cannons, motors, engines and thrusters, balloons, lamps and shield generators. Buttons and Switches are inputs.</div>
+  <div class="tpLine">Key: <b>${bindWait?'press any key… (Esc cancels)':kb?keyName(kb.x.key):'none'}</b>${lk?` · ${lk} linked to a button/switch`:''}</div>
+  <div class="tpRow"><button class="btn small primary" data-b="key" ${B.length?'':'disabled'}>⌨ Set key</button><button class="btn small" data-b="unkey" ${kb?'':'disabled'}>Clear key</button></div>
+  <div class="tpRow"><button class="btn small primary" data-b="link" ${I.length===1&&B.length?'':'disabled'}>🔗 Link to ${I.length===1?BLOCKS[I[0].type].name:'Button / Switch'}</button><button class="btn small" data-b="unlink" ${lk?'':'disabled'}>Unlink</button></div>
+  <div class="tpNote">Keys work while you sit in a seat on that boat. To link: select ONE Button or Switch plus the blocks it should control, then press Link. Bound blocks only run from their key or button (W won't run a bound engine).</div>`;}
+ if(tool==='paint')h+=`<div class="tpRow"><span class="tpSw\" style="background:${hex(paintColor)}"></span><button class="btn small" data-a="pick">💧 Copy a color</button></div><div class="tpNote">Pick colors in 🧱 Blocks. Drag a box to paint lots at once.</div>`;
  if(SEL_TOOLS.has(tool)||tool==='paint')h+=`<div class="tpRow">${SEL_TOOLS.has(tool)?'<button class="btn small" data-a="all">Select all</button><button class="btn small" data-a="none">Clear</button>':''}${document.body.classList.contains('touch')?`<button class="btn small${boxMode?' primary':''}" data-a="boxm">▭ Box</button>`:''}</div>`;
  el.innerHTML=h;
  const num=id=>{const v=parseFloat($(id).value);return Number.isFinite(v)?v:NaN;};
+ el.querySelectorAll('[data-b]').forEach(bt=>bt.onclick=()=>{const a=bt.dataset.b,L2=[...sel],B=L2.filter(isBindable),I=L2.filter(b=>BLOCKS[b.type].input);
+  if(a==='key'){bindWait=true;renderToolPanel();}
+  else if(a==='unkey'){editBlocks(B,b=>xset(b,'key',null));toast('Key cleared',1000);renderToolPanel();}
+  else if(a==='link'){const inp=I[0];let id=inp.x&&inp.x.id;if(!id){id=1+Math.floor(Math.random()*2e9);editBlocks([inp],b=>xset(b,'id',id));}editBlocks(B,b=>xset(b,'src',id));toast(`🔗 Linked ${B.length} block${B.length===1?'':'s'} to the ${BLOCKS[inp.type].name}`,1800);renderToolPanel();}
+  else if(a==='unlink'){editBlocks(B,b=>xset(b,'src',null));toast('Unlinked',1000);renderToolPanel();}});
  el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a,st=moveStep||1;
   if(a==='scApply')scaleSel({x:num('scx'),y:num('scy'),z:num('scz')});else if(a==='sc2')scaleSel({mul:2});else if(a==='sch')scaleSel({mul:.5});
   else if(a[0]==='m'&&a.length===3)moveSel(a[1]==='x'?(a[2]==='+'?st:-st):0,a[1]==='y'?(a[2]==='+'?st:-st):0,a[1]==='z'?(a[2]==='+'?st:-st):0);
@@ -2312,7 +2418,7 @@ function setZoom(d){if(cam.fp&&d>cam.dist){cam.fp=false;cam.dist=2.5;if(locked&&
 addEventListener('keydown',e=>{if(isTyping(e))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
  if(e.code==='Escape'){closeAll();return;}if(!started)return;
 const first=!keys.has(e.code);keys.add(e.code);if(!first||e.repeat)return;
- if(e.code.startsWith('Digit')){const i=+e.code.slice(5)-1;if(TOOLS[i])setTool(TOOLS[i].id);}
+ if(e.code.startsWith('Digit')){const i=e.code==='Digit0'?9:+e.code.slice(5)-1;if(TOOLS[i])setTool(TOOLS[i].id);}
  else if(e.code==='KeyB')togglePanel('blocksPanel');
  else if(tool==='trowel'&&sel.size&&['KeyR','KeyT','KeyY'].includes(e.code))rotSel({KeyR:'y',KeyT:'x',KeyY:'z'}[e.code]);
  else if(e.code==='KeyD'&&(e.ctrlKey||e.metaKey)&&tool==='trowel'){e.preventDefault();dupSel();}
@@ -2370,13 +2476,13 @@ function updateCamera(dt){
 }
 
 // ================= UI =================
-const TOOLS=[{id:'build',icon:'🧱',name:'Build'},{id:'paint',icon:'🎨',name:'Paint'},{id:'pixel',icon:'🖌️',name:'Pixel'},{id:'scale',icon:'📐',name:'Scale'},{id:'props',icon:'🪛',name:'Screw'},{id:'trowel',icon:'🛠️',name:'Trowel'},{id:'vertex',icon:'🔺',name:'Vertex'},{id:'delete',icon:'🗑️',name:'Delete'},{id:'hand',icon:'✋',name:'Hand'}];
-function buildHotbar(){const hb=$('hotbar');hb.innerHTML='';TOOLS.forEach((t,i)=>{const d=document.createElement('div');d.className='slot';d.dataset.tool=t.id;d.innerHTML=`<span class="k">${i+1}</span>${t.icon}<span class="n">${t.name}</span>`;d.onclick=()=>setTool(t.id);hb.appendChild(d);});}
+const TOOLS=[{id:'build',icon:'🧱',name:'Build'},{id:'paint',icon:'🎨',name:'Paint'},{id:'pixel',icon:'🖌️',name:'Pixel'},{id:'scale',icon:'📐',name:'Scale'},{id:'props',icon:'🪛',name:'Screw'},{id:'trowel',icon:'🛠️',name:'Trowel'},{id:'vertex',icon:'🔺',name:'Vertex'},{id:'delete',icon:'🗑️',name:'Delete'},{id:'hand',icon:'✋',name:'Hand'},{id:'bind',icon:'🔗',name:'Bind'}];
+function buildHotbar(){const hb=$('hotbar');hb.innerHTML='';TOOLS.forEach((t,i)=>{const d=document.createElement('div');d.className='slot';d.dataset.tool=t.id;d.innerHTML=`<span class="k">${(i+1)%10}</span>${t.icon}<span class="n">${t.name}</span>`;d.onclick=()=>setTool(t.id);hb.appendChild(d);});}
 function setTool(id){if(mode!=='build'&&id!=='hand'){toast('Return to your plot to build.',1500);id='hand';}const prev=tool;tool=id;
  if(mode==='build'){if(id==='build'&&prev!=='build')openBlocks();else if(id!=='build')$('blocksPanel').classList.remove('open');}else $('blocksPanel').classList.remove('open');if(!SEL_TOOLS.has(tool)&&sel.size){sel.clear();drawSel();}renderToolPanel();document.querySelectorAll('.slot').forEach(s=>{s.classList.toggle('on',s.dataset.tool===tool);s.classList.toggle('off',mode!=='build'&&s.dataset.tool!=='hand');});updateHint();}
 function updateHint(){let t='';
  if(player.seat){t=player.seat.struct.dynamic?'🛞 Driving: W/S throttle · A/D steer · F balloons · Click to fire cannons · drag to look · Space to hop out':'Sitting · Space to stand up';}
- else if(mode==='build'){const n=BLOCKS[curType].name;t={build:`${suspTopNext()?'🌀 Now click where the TOP end goes · ':''}Click to place ${n}${blockCost(curType,curSize())>1?` (uses ${blockCost(curType,curSize())})`:''} (${profile.inv[curType]} left) · R/T/Y rotate · B block menu`,scale:'Click a block, then drag its balls to stretch it · Shift+Click or drag a box to pick more',paint:'Click to paint · drag a box to paint lots · Alt+Click copies a color',props:'Click blocks to change their properties · Shift+Click or drag a box for more',trowel:'Select blocks, then drag the arrows (or rings in Rotate) · R/T/Y turn · Ctrl+D copy',delete:'Click a block to remove it · drag a box to remove lots',vertex:'Click a block, click a corner dot, then drag the arrows to move it',pixel:'Click and drag on any side of a block to paint pixels',hand:'Drag to look around · click a seat to sit · click balloons to let them out · click to fire cannons'}[tool];}
+ else if(mode==='build'){const n=BLOCKS[curType].name;t={build:`${suspTopNext()?'🌀 Now click where the TOP end goes · ':''}Click to place ${n}${blockCost(curType,curSize())>1?` (uses ${blockCost(curType,curSize())})`:''} (${profile.inv[curType]} left) · R/T/Y rotate · B block menu`,scale:'Click a block, then drag its balls to stretch it · Shift+Click or drag a box to pick more',paint:'Click to paint · drag a box to paint lots · Alt+Click copies a color',props:'Click blocks to change their properties · Shift+Click or drag a box for more',bind:'Select blocks to give them a key, or a Button / Switch plus the blocks it controls · Shift+Click or drag a box for more',trowel:'Select blocks, then drag the arrows (or rings in Rotate) · R/T/Y turn · Ctrl+D copy',delete:'Click a block to remove it · drag a box to remove lots',vertex:'Click a block, click a corner dot, then drag the arrows to move it',pixel:'Click and drag on any side of a block to paint pixels',hand:'Drag to look around · click a seat to sit · click balloons to let them out · click to fire cannons'}[tool];}
  else t='Stand on a seat to sit · Click cannons to fire'+(mode!=='river'?' · F flips your boat':'');
  $('hint').textContent=t;}
 function updateHP(){const p=player.hp/100;$('hpFill').style.width=(p*100)+'%';$('hpFill').style.background=p>.5?'linear-gradient(90deg,#4ade80,#a3e635)':p>.25?'linear-gradient(90deg,#ffd23f,#ff9f1c)':'linear-gradient(90deg,#ff5a5f,#ff2e63)';}
@@ -2387,11 +2493,24 @@ function refreshModeUI(){$('goldTxt').textContent=profile.gold;const b=mode==='b
  const st=$('statusTxt');if(mode==='river'){st.style.display='';st.textContent=`Stage ${Math.max(1,run.stageMax)} / ${STAGES}`;}else if(mode==='battle'){st.style.display='';const al=run.bots.filter(x=>x.alive).length;st.textContent=run.wave?`Wave ${run.wave} · ${al} raider${al===1?'':'s'} left`:'Get ready…';}else if(mode==='pvp'){st.style.display='';let n=0;for(const r of NET.remotes.values())if(PVP.has(r.mode))n++;st.textContent=n?`${n} rival${n===1?'':'s'} in the arena`:'Waiting for rivals…';}else st.style.display='none';
  setTool(tool);}
 let toasts=0;function toast(msg,ms=2200,big=false){const d=document.createElement('div');d.className='t'+(big?' big':'');d.textContent=msg;$('toast').appendChild(d);while($('toast').children.length>4)$('toast').firstChild.remove();setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),400);},ms);}
+const THUMBS=new Map();let thumbR=null;
+function blockThumb(k){if(THUMBS.has(k))return THUMBS.get(k);const d=BLOCKS[k];if(!d)return'';
+ try{if(!thumbR){const R=new THREE.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});R.setSize(112,112);R.setPixelRatio(1);R.outputColorSpace=THREE.SRGBColorSpace;R.toneMapping=renderer.toneMapping;
+   const S=new THREE.Scene();S.add(new THREE.HemisphereLight(0xeaf4ff,0x55604a,1.5));const L=new THREE.DirectionalLight(0xfff1d6,2.4);L.position.set(3,5,4);S.add(L);
+   const C=new THREE.PerspectiveCamera(30,1,.1,100),pm=new THREE.PMREMGenerator(R),env=pm.fromEquirectangular(ENVMAP.userData.src).texture;pm.dispose();thumbR={R,S,C,env};}
+  const{R,S,C}=thumbR;let o;
+  if(d.special)o=makeSpecial(k,d.color);else{o=new THREE.Mesh(uvBox(.5,.5,.5),blockMat(k,d.color));const e=new THREE.LineSegments(EDGES.block,edgeMat);o.add(e);}
+  if(k==='balloon'&&o.userData.balG)o.userData.balG.visible=true;
+  o.updateMatrixWorld(true);const bx=new THREE.Box3();o.traverse(m=>{if(!m.isMesh)return;for(let q=m;q;q=q.parent)if(!q.visible)return;bx.expandByObject(m,false);});   // (only the parts you can see: not hidden flames or bubbles)
+  const sz=bx.getSize(new V3()),c=bx.getCenter(new V3()),f=1.25/Math.max(sz.x,sz.y,sz.z);
+  const w=new THREE.Group();o.position.sub(c);w.add(o);w.scale.setScalar(f);w.rotation.y=-.62;S.add(w);C.position.set(0,1.25,4.1);C.lookAt(0,0,0);
+  const sw=[];o.traverse(m=>{const ms=m.material?(Array.isArray(m.material)?m.material:[m.material]):[];for(const mt of ms)if(mt.envMap===ENVMAP){sw.push(mt);mt.envMap=thumbR.env;}});   // (each WebGL canvas needs its own copy of the reflections)
+  R.render(S,C);for(const mt of sw)mt.envMap=ENVMAP;const url=R.domElement.toDataURL('image/png');S.remove(w);THUMBS.set(k,url);return url;}catch(err){THUMBS.set(k,'');return'';}}
 function renderBlocksPanel(){
  {const n=plot.nBal||0,w=plot.blocks.length?plot.mass:0,L=Math.round((plot.liftAll??n)*BALLOON_CAP);$('weightTxt').textContent=`Boat weight ${w.toFixed(0)} · ${n} balloon${n===1?'':'s'} lift ${L}`+(w>0&&n>0?(L>=w?' ✓ can fly':` · need ${Math.ceil((w-L)/BALLOON_CAP)} more balloon${Math.ceil((w-L)/BALLOON_CAP)===1?'':'s'}' worth to fly`):'');}
  const g=$('blockGrid');g.innerHTML='';
  for(const k of ORDER){const d=BLOCKS[k];if(d.hide)continue;const el=document.createElement('div');el.className='bcard'+(k===curType?' on':'')+(profile.inv[k]<=0?' none':'');el.title=d.desc;
-  el.innerHTML=`<div class="sw" style="background:${hex(d.color)}">${d.icon||''}</div><div>${d.name}</div><div class="bc">×${profile.inv[k]}</div>`;el.onclick=()=>{curType=k;suspPend=null;if(mode==='build')setTool('build');renderBlocksPanel();};g.appendChild(el);}
+  const th=blockThumb(k);el.innerHTML=`${th?`<img src="${th}" alt="">`:`<div class="sw" style="background:${hex(d.color)}">${d.icon||''}</div>`}<div class="nm"></div><div class="bc">${profile.inv[k]}</div>`;el.querySelector('.nm').textContent=d.name;el.onclick=()=>{curType=k;suspPend=null;if(mode==='build')setTool('build');renderBlocksPanel();};g.appendChild(el);}
  const ss=$('shapeSeg');ss.innerHTML='';const fixed=BLOCKS[curType].fixed;for(const s of SHAPES){const b=document.createElement('button');b.textContent=s.n;b.className=curShape===s.id&&!fixed?'on':'';b.disabled=!!fixed;b.onclick=()=>{curShape=s.id;renderBlocksPanel();};ss.appendChild(b);}
  const gs=$('gridSeg');gs.innerHTML='';for(const v of[1,.5,.25]){const b=document.createElement('button');b.textContent=v===1?'1 block':v===.5?'½ block':'¼ block';b.className=gridStep===v?'on':'';b.onclick=()=>{gridStep=v;renderBlocksPanel();};gs.appendChild(b);}
  for(const ax of['X','Y','Z']){$('sz'+ax).disabled=!!fixed;}
@@ -2429,7 +2548,7 @@ function renderShop(){renderGear();const l=$('shopList');l.innerHTML='';for(cons
  const b=document.createElement('button');b.className='btn small primary';b.innerHTML=`${c.price} 🪙`;b.disabled=profile.gold<c.price;b.onclick=()=>buyChest(c);r.appendChild(b);l.appendChild(r);}
  // buying blocks one at a time (price per block from BLOCKS)
  const bl=$('buyList');bl.innerHTML='';for(const k of ORDER){const d=BLOCKS[k];if(d.hide)continue;const r=document.createElement('div');r.className='shopRow';
-  r.innerHTML=`<div class="sw" style="background:${hex(d.color)}">${d.icon||''}</div><div class="nm"><b></b><span class="m"></span></div>`;
+  r.innerHTML=`${blockThumb(k)?`<img class="sw" src="${blockThumb(k)}" alt="" style="background:none">`:`<div class="sw" style="background:${hex(d.color)}">${d.icon||''}</div>`}<div class="nm"><b></b><span class="m"></span></div>`;
   r.querySelector('b').textContent=`${d.name} · ${d.price} 🪙`;r.querySelector('.m').textContent=`${d.desc} You have ${profile.inv[k]||0}.`;
   const bx=document.createElement('div');bx.className='buyBtns';for(const n of[1,10]){const b=document.createElement('button');b.className='btn small'+(n===10?' primary':'');b.textContent=`Buy ${n}`;b.title=`${d.price*n} gold`;b.disabled=profile.gold<d.price*n;b.onclick=()=>buyBlocks(k,n);bx.appendChild(b);}
   r.appendChild(bx);bl.appendChild(r);}}
@@ -2735,10 +2854,10 @@ function frame(t){requestAnimationFrame(frame);let dt=Math.min(.1,(t-last)/1000)
  if(!player.seat){const g=player.char.g;g.position.copy(player.pos);if(player.dead){g.rotation.x=Math.min(HPI,g.rotation.x+dt*4);}else{g.rotation.x=0;let d=player.face-g.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));g.rotation.y+=d*Math.min(1,dt*14);}poseChar(player.char,player.state,dt,player.speed);}
  drawSprings();for(const j of joints){const u=j.jb.obj&&j.jb.obj.userData;if(u&&u.turn)u.turn.rotation.y=j.jb.sAng||0;}
  for(const s of structures){if(!s.dynamic||!s.nWheel)continue;for(const b of s.blocks){const u=b.obj&&b.obj.userData;if(!u||!u.spinG)continue;u.spinG.rotation.x-=(b.wV||0)/(.5*(BLOCKS[b.type].fsize||1))*dt;u.steerG.rotation.y=b.wSt||0;}}
- for(const s of structures){const FS=s.fam||s,on=s.dynamic&&!!FS.driver&&FS.throttle>0;if(!on&&!s.flamesOn)continue;s.flamesOn=on;for(const b of s.blocks){const f=b.obj&&b.obj.userData.flame;if(f){f.visible=on;if(on)f.scale.set(1,1,.75+Math.random()*.5);}}}
+ for(const s of structures){const FS=s.fam||s,on=s.dynamic&&!!FS.driver&&FS.throttle>0,ba=s.dynamic&&!!s._bAct;if(!on&&!ba&&!s.flamesOn)continue;s.flamesOn=on||ba;for(const b of s.blocks){const f=b.obj&&b.obj.userData.flame;if(f){const v=s.dynamic&&(b.x&&(b.x.key||b.x.src)?!!b.act:on);f.visible=v;if(v)f.scale.set(1,1,.75+Math.random()*.5);}}}
  for(const s of structures){if(!s.dynamic||!s.driver||!s.throttle)continue;for(const b of s.blocks)if(BLOCKS[b.type].motor&&b.obj.userData.prop)b.obj.userData.prop.rotation.z+=dt*30*s.throttle*BLOCKS[b.type].pow;}
  netFrame(dt);
- waterTex.offset.x+=dt*.004;waterTex.offset.y+=dt*.006;riverTex.offset.y+=dt*.22;waterNrm.offset.x-=dt*.012;waterNrm.offset.y+=dt*.009;riverNrm.offset.y+=dt*.22;fx.step(dt);updateGizmo();updateVtx();isoCheck(dt);treasureStep(dt);flashStep(dt);batchStep();hazardsStep(Math.min(dt,.1));
+ waterTex.offset.x+=dt*.004;waterTex.offset.y+=dt*.006;riverTex.offset.y+=dt*.22;waterNrm.offset.x-=dt*.012;waterNrm.offset.y+=dt*.009;riverNrm.offset.y+=dt*.22;fx.step(dt);updateGizmo();updateVtx();isoCheck(dt);treasureStep(dt);flashStep(dt);batchStep();bindStep(dt);hazardsStep(Math.min(dt,.1));
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){scene.remove(p.m);parts.splice(i,1);continue;}p.v.y-=G*p.g*dt;p.m.position.addScaledVector(p.v,dt);p.m.scale.setScalar(p.s*Math.min(1,p.life/p.max*1.5));p.m.rotation.x+=dt*5;}
  for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];f.life-=dt;if(f.life<=0){scene.remove(f.m);flashes.splice(i,1);continue;}const k=1-f.life/f.max;f.m.scale.setScalar(.5+f.r*k);f.m.material.opacity=.9*(1-k);}
  updateCamera(dt);updateHover();perf.update();renderer.render(scene,camera);}
@@ -2800,7 +2919,7 @@ if(matchMedia('(pointer:coarse)').matches||'ontouchstart' in window){document.bo
   if(!p.moved&&performance.now()-p.t<400&&!tp.size){setNDC(p.sx,p.sy);updateHover();useTool(SEL_TOOLS.has(tool));}};
  canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',e=>tp.delete(e.pointerId));
 }
-if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))window.__bb={TR,openTreasure,reportHit,flashing,renderer,rebuildBatch,get vSel(){return vSel},slots,pxDecode,vtxStart,vtxMove,vtxEnd,setTool,get tool(){return tool},HZ,vtxG,hazardsStep,sel,drawSel,ROCKS,hitRock,useTool,setPlotSlot,camera,canvas,gizmo,get gdrag(){return gdrag},get profile(){return profile;},plot,player,run,launch,endRun,THEMES,BLOCKS,structures,cam,NET,get mode(){return mode;},ACCD,flushAcc,placeDesign,clearPlot,joints,get suspPend(){return suspPend},setCur:k=>{curType=k;},get hover(){return hover},get started(){return started},pickBuild,updateHover,renderToolPanel,deleteBlocks};
+if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))window.__bb={clickBlock,PL,INS,get bindWait(){return bindWait},TR,openTreasure,reportHit,flashing,renderer,rebuildBatch,get vSel(){return vSel},slots,pxDecode,vtxStart,vtxMove,vtxEnd,setTool,get tool(){return tool},HZ,vtxG,hazardsStep,sel,drawSel,ROCKS,hitRock,useTool,setPlotSlot,camera,canvas,gizmo,get gdrag(){return gdrag},get profile(){return profile;},plot,player,run,launch,endRun,THEMES,BLOCKS,structures,cam,NET,get mode(){return mode;},ACCD,flushAcc,placeDesign,clearPlot,joints,get suspPend(){return suspPend},setCur:k=>{curType=k;},get hover(){return hover},get started(){return started},pickBuild,updateHover,renderToolPanel,deleteBlocks};
 </script>
 <noscript>This game needs JavaScript.</noscript>
 </body>

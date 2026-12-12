@@ -593,6 +593,16 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.73: real blocks, portals and the Bind tool
+
+- Researched the real game (fandom wiki, bloxodes, buildaboatfortreasure.online). Material `hp` values now match its hitpoints; keys are unchanged so old saves load (`diamond` is shown as Titanium, `rubber` as Bouncy).
+- New `BLOCKS`: brick, concrete, coal, marble, sand, grass, fabric, rusted, toy, portal (`ghost`: no collision), button / switch (`input`), lamp, shield, flag, chair.
+- Bind tool (`tool === 'bind'`, key 0): `x.key` = a key code (works while seated on that boat), inputs get `x.id`, outputs get `x.src`. `bindStep()` sets `b.act`; the force loop uses it for bound engines and motors; cannons refire every 0.9 s while active; balloons and shields toggle on the rising edge. `clickBlock()` handles clicks on buttons, switches, lamps and shields.
+- `portalStep()` teleports players and boats to the next portal of the same color, out of its front. `shieldStep()` breaks obstacles within 9 blocks (6 per charge).
+- Looks: `ENVMAP` (a small sky/ground reflection map) and `MATLOOK` per-material roughness, metalness and reflection. `blockThumb()` renders each block once in a separate tiny renderer (with its own copy of the reflection map) for the menu and shop.
+- Not done yet from the real game: Piston, Magnet, Harpoon, Delay, Gate, Display, Sensor, Remote Controller, Mega and Ultra Thrusters, Big Cannon, Mini Gun, Parachute, Window, Mast, Sign, rods, trusses and the other decorations.
+- `database.rules.json` did not change.
+
 ## v3.71: real-looking spawn pads
 
 - Pads are instanced: `padH` (pale circle), `padC` (sandy middle) and 8 flat `tile<team>` tiles (2.7 x 1.9, 0.14 thick) each; the build loop gives any `tile<n>` kind the team's color from `TEAM_COLS`.

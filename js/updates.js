@@ -11,6 +11,17 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.73", date: "2026-12-11", title: "Build a Boat: real blocks, portals and the Bind tool",
+    changes: [
+      "🧱 Every material now has the real game's strength: Gold 9, Obsidian 8, Titanium 7, Marble 6, Brick, Coal, Concrete and Neon 5, Metal 4, Bouncy, Ice and Rusted Metal 3, Sand and Stone 2, and Wood, Plastic, Glass, Grass and Fabric 1.",
+      "➕ New materials: Brick, Concrete, Coal, Marble, Sand (a heavy counterweight), Grass, Fabric, Rusted Metal and Toy Block. Diamond is now Titanium, and Rubber is now the Bouncy block (you bounce on it). Ice is slippery to walk on.",
+      "🌀 Portals: walk or sail into one and come out of the other portal of the same color. Paint them to pair them up.",
+      "🔗 New Bind tool (key 0): give cannons, motors, engines, thrusters, balloons, lamps and shield generators a key, or link them to a new Button (works while you hold it) or Switch (on/off).",
+      "💡 New blocks: Lamp, Shield Generator (a bubble that smashes obstacles), Flag and Chair.",
+      "✨ Blocks look better: metals, gold and glass shine, and each material has its own finish. The block menu shows a real 3D picture of every block.",
+    ],
+  },
+  {
     v: "3.72", date: "2026-12-11", title: "Spawn pad tiles fixed",
     changes: [
       "🟦 Each spawn pad now has 8 bigger, flatter tiles in your team's color instead of 12 small raised ones, like the real game.",
