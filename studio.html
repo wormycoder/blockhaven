@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Blockhaven Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='9' y='3' width='14' height='12' rx='3' fill='%237da2ff'/%3E%3Crect x='3' y='15' width='26' height='14' rx='3.5' fill='%234f7cff'/%3E%3C/svg%3E">
+<link rel="help" type="text/plain" href="ai-guide.txt" title="Guide for AI assistants: how to make Blockhaven Studio game files and scripts">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/studio.css">
+<script src="js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body class="studio">
+<header class="st-bar">
+  <a class="st-home" href="index.html" title="Back to the site"><span id="st-logo"></span><b>Studio</b></a>
+  <div class="st-mode"><a class="on" href="studio.html">Beginner</a><a href="studio-advanced.html">Advanced</a><a href="studio-code.html" id="st-codelink" hidden>Blockhaven's games</a></div>
+  <input id="st-title" class="st-title" maxlength="50" placeholder="Untitled game" aria-label="Game title">
+  <span class="st-status" id="st-status"></span>
+  <a class="st-btn st-ai" href="ai-guide.txt" target="_blank" title="Send this link to an AI (ChatGPT, Claude, Gemini…) so it knows how to make Blockhaven game files and Lua scripts">🤖 AI guide</a>
+  <div class="st-actions">
+    <div class="st-people" id="st-people"></div>
+    <button class="st-btn" id="st-open">← Experiences</button>
+    <button class="st-btn" id="st-share">👥 Share</button>
+    <button class="st-btn" id="st-undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button class="st-btn" id="st-redo" title="Redo (Ctrl+Y)">Redo</button>
+    <button class="st-btn" id="st-bb" title="Download this game as a Blockbench model (.bbmodel)">🧊 Blockbench</button>
+    <button class="st-btn" id="st-save">Save</button>
+    <button class="st-btn st-test" id="st-test">▶ Test</button>
+    <button class="st-btn st-pub" id="st-publish">Publish</button>
+  </div>
+</header>
+<div class="st-main">
+  <aside class="st-left">
+    <h3>Insert</h3>
+    <div class="st-insert" id="st-insert"></div>
+    <h3>Ready-made</h3>
+    <button class="st-btn st-tbbtn" id="st-toolbox">🧰 Open the Toolbox</button>
+    <h3>My uploads</h3>
+    <label class="st-btn st-tbbtn st-upbtn">⬆ Upload files<input type="file" id="st-upload" accept=".png,.jpg,.jpeg,.webp,.gif,.glb,.gltf,.obj,.bbmodel" multiple hidden></label>
+    <button class="st-btn st-tbbtn st-meshbtn" id="st-newmesh" title="Make your own 3D model out of points and faces">🔷 Make mesh art</button>
+    <div class="st-uploads" id="st-uploads"></div>
+    <h3>Parts <span class="muted" id="st-count"></span></h3>
+    <div class="st-explorer" id="st-explorer"></div>
+  </aside>
+  <section class="st-view" id="st-view">
+    <canvas id="st-canvas"></canvas>
+    <div class="st-help">Drag a part to slide it onto other parts · 2 Move arrows · 3 Scale balls · 4 Rotate rings · T Toolbox · Q / E raise or lower · Drag empty space or right-drag to look · Shift-drag to pan · Scroll to zoom · Del deletes · Ctrl+D duplicates</div>
+    <div class="st-snap">Snap <select id="st-snap"><option value="0.25">0.25</option><option value="0.5" selected>0.5</option><option value="1">1</option><option value="2">2</option></select></div>
+  </section>
+  <aside class="st-right" id="st-props"></aside>
+</div>
+<div class="st-test-layer" id="st-test-layer" hidden>
+  <div class="st-test-bar"><b>Testing</b><span id="st-test-info"></span><button class="st-btn" id="st-stop">■ Stop</button></div>
+  <div class="st-test-world" id="st-test-world"></div>
+</div>
+<div class="modal-back" id="modal-back"><div class="modal" id="modal"></div></div>
+<div class="toast-wrap" id="toasts"></div>
+<div class="loading-overlay" id="loading" style="position:fixed">Opening Studio…
+  <p class="ai-note">Making a game with an AI assistant? Send it <a href="ai-guide.txt">ai-guide.txt</a>: it explains the .blockhaven.json game file (upload it in My Games), .bhmodel.json objects and .lua scripts (Advanced → Insert file), and which Roblox Lua features work.</p></div>
+<script type="module" src="js/studio.js"></script>
+</body>
+</html>

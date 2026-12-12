@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Blitz Arena Lobby</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  .lb-card { position: absolute; top: 56px; left: 12px; z-index: 6; width: 250px; background: rgba(12,13,18,.82); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 10px 12px; }
+  .lb-card .lvl { display: flex; align-items: center; gap: 10px; }
+  .lb-card .lvl .badge { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-weight: 900; font-size: 20px; background: linear-gradient(135deg, #2563eb, #7c3aed); box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  .lb-card .lvl b { display: block; font-size: 15px; }
+  .lb-card .lvl small { color: var(--muted); font-weight: 700; font-size: 12px; }
+  .xpbar { height: 9px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; margin-top: 8px; }
+  .xpbar i { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #a3e635); }
+  .rankrow { display: flex; justify-content: space-between; align-items: center; margin-top: 9px; font-weight: 800; font-size: 13px; }
+  .rankrow .rk { padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.08); }
+  .lb-btns { display: flex; gap: 6px; margin-top: 10px; }
+  .lb-btns .btn { flex: 1; padding: 7px 6px; font-size: 13px; }
+
+  .lb-side { position: absolute; top: 56px; right: 12px; z-index: 6; width: 250px; max-height: calc(100% - 150px); overflow: auto; background: rgba(12,13,18,.82); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 10px 12px; }
+  .lb-side h3 { margin: 4px 0 6px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .lb-side h3 small { color: var(--muted); font-weight: 700; }
+  .pl { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.05); margin-bottom: 5px; font-weight: 800; font-size: 13px; }
+  .pl .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl .nm small { display: block; color: var(--muted); font-weight: 700; font-size: 11px; }
+  .pl .lv { font-size: 11px; background: #312e81; border-radius: 6px; padding: 2px 6px; }
+  .pl button { font-size: 12px; padding: 4px 9px; }
+  .pl.me { outline: 2px solid rgba(96,165,250,.6); }
+  #spec-list .pl a.btn { background: #4f46e5; color: #fff; text-decoration: none; }
+  #spec-list .pl a.btn:hover { background: #6366f1; }
+  .lb-empty { color: var(--muted); font-size: 12px; font-weight: 700; padding: 4px 2px 8px; }
+
+  .invites { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); z-index: 9; display: flex; flex-direction: column; gap: 6px; }
+  .invite { background: rgba(20,21,30,.96); border: 2px solid #60a5fa; border-radius: 12px; padding: 9px 12px; font-weight: 800; display: flex; gap: 10px; align-items: center; animation: pop .25s; }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } }
+
+  .qbar { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 7; min-width: 300px; text-align: center; background: rgba(12,13,18,.86); border: 2px solid rgba(255,255,255,.15); border-radius: 14px; padding: 9px 16px; font-weight: 900; font-size: 16px; }
+  .qbar small { display: block; color: var(--muted); font-size: 12px; font-weight: 700; margin-top: 2px; }
+  .qbar.q { border-color: #facc15; }
+  .qbar.go { border-color: #22c55e; background: rgba(21,128,61,.9); }
+  .qbar .spin { display: inline-block; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .lo-modal { position: absolute; z-index: 20; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(980px, calc(100% - 20px)); max-height: calc(100% - 70px); overflow: auto; background: linear-gradient(180deg, rgba(22,27,46,.98), rgba(12,14,24,.98)); border: 1px solid rgba(255,255,255,.15); border-radius: 16px; padding: 14px 16px; }
+  .lo-modal[hidden] { display: none; }
+  .lo-modal h2 { margin: 0 0 4px; display: flex; justify-content: space-between; align-items: center; }
+  .lo-modal h4 { margin: 12px 0 6px; color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .05em; }
+  .wgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; }
+  .wcard { text-align: left; background: rgba(255,255,255,.05); border: 2px solid transparent; border-radius: 11px; padding: 8px 9px; color: inherit; cursor: pointer; font: inherit; position: relative; }
+  .wcard:hover { background: rgba(255,255,255,.09); }
+  .wcard.on { border-color: #22c55e; background: rgba(34,197,94,.12); }
+  .wcard.locked { opacity: .5; cursor: not-allowed; }
+  .wcard b { display: block; font-size: 14px; }
+  .wcard small { display: block; color: var(--muted); font-size: 11px; font-weight: 700; min-height: 26px; }
+  .wcard .tag { position: absolute; top: 6px; right: 7px; font-size: 10px; font-weight: 900; border-radius: 6px; padding: 1px 6px; background: #16a34a; }
+  .wcard.locked .tag { background: #374151; color: #fde047; }
+  .sbar { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; color: var(--muted); margin-top: 3px; }
+  .sbar span { width: 34px; }
+  .sbar i { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+  .sbar i::before { content: ""; display: block; height: 100%; width: var(--v); background: var(--c, #60a5fa); }
+  .unlocks { display: flex; flex-wrap: wrap; gap: 5px; }
+  .unlocks span { font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 8px; background: rgba(255,255,255,.06); }
+  .unlocks span.got { background: rgba(34,197,94,.18); color: #86efac; }
+
+  .lb-help { position: absolute; bottom: 86px; left: 50%; transform: translateX(-50%); z-index: 5; background: rgba(10,11,14,.7); border-radius: 10px; padding: 6px 12px; font-weight: 800; font-size: 12px; color: #cfd2db; white-space: nowrap; pointer-events: none; }
+  .toggle-side { display: none; position: absolute; top: 56px; right: 12px; z-index: 7; }
+  @media (max-width: 760px) {
+    .lb-card { width: 190px; padding: 8px; } .lb-card .lb-btns { flex-direction: column; }
+    .lb-side { display: none; top: 100px; } .lb-side.open { display: block; } .toggle-side { display: block; }
+    .lb-help { display: none; } .qbar { min-width: 0; width: calc(100% - 40px); bottom: 200px; }
+  }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <div id="world" class="world-host"></div>
+
+  <div class="lb-card">
+    <div class="lvl"><div class="badge" id="lvl-n">1</div><div><b id="me-name">You</b><small id="lvl-xp">0 / 100 XP</small></div></div>
+    <div class="xpbar"><i id="xp-bar" style="width:0%"></i></div>
+    <div class="rankrow"><span class="rk" id="rank">🥉 Bronze · 1000</span><span id="record" class="muted">0W 0L</span></div>
+    <div class="lb-btns"><button class="btn btn-green" id="btn-loadout">🎒 Loadout</button><button class="btn btn-ghost" id="btn-unlocks">🔓 Unlocks</button></div>
+    <div class="lb-btns"><button class="btn" id="btn-spec" style="background:#4f46e5;color:#fff">📺 Spectate friends</button></div>
+  </div>
+
+  <button class="btn btn-ghost btn-sm toggle-side" id="toggle-side">👥 Party</button>
+  <div class="lb-side" id="side">
+    <h3>👥 Your party <small id="party-n">1/5</small></h3>
+    <div id="party"></div>
+    <div id="party-btns"></div>
+    <h3 style="margin-top:12px">🌐 In the lobby <small id="lobby-n">0</small></h3>
+    <div id="lobby"></div>
+  </div>
+
+  <div class="invites" id="invites"></div>
+  <div class="lb-help">Walk onto a glowing pad to queue · Step off to cancel · L loadout · 📺 board = watch friends · Invite people from the list on the right</div>
+  <div class="qbar" id="qbar">Walk onto a pad to queue<small>Duels in front · Ranked at the back · Party modes on the sides</small></div>
+
+  <div class="lo-modal" id="loadout" hidden></div>
+  <div class="loading-overlay" id="loading">Opening the lobby…</div>
+</div>
+<script type="module">
+// Blitz Arena lobby (like the Rivals lobby): you walk around, form a party and step on a pad to queue.
+//
+// How it works (everything lives in the Realtime Database under arenaLobby/):
+// - players/{uid}  = { n: name, lvl, rk: ranked rating, party: leader's uid, pid: party code, q: pad you're queuing on, t }
+//   Everyone's row says whose party they're in. Your party = every row with the same leader (and party code).
+// - invites/{them}/{you} = an invite. When they press Accept, they set their party to your leader.
+// - queue/{pad}/{leader} = { u: [uids], n: [names], s: size, t: time, rk: rating }  (only the party leader queues)
+// - go/{uid} = { id, mode, tm, r, n }: "your match is ready". The leader who has waited longest in a queue does the
+//   matchmaking: after 5 seconds (or as soon as the teams are full) it splits the queued parties into teams, writes a
+//   go/ message for every player and removes them from the queue. Each player opens arena.html?match=ID&mode=...
+//   Any empty spots in the match get filled with bots by the match itself.
+import * as THREE from "three";
+import { startGame, G, toast, esc, loadSave } from "../js/game-common.js";
+import { startWorld } from "../js/engine.js";
+import { createFx, sfx } from "../js/fx.js";
+import { db, ref, set, get, update, remove, onValue, onDisconnect, serverTimestamp } from "../js/firebase.js";
+import { W, CHOICES, SLOT_NAMES, DEFAULT_LOADOUT, UNLOCK, unlockLevel, levelOf, rankOf, RATING_START, PADS, MAP_LIST } from "../js/arena-data.js";
+import { createLoadout } from "../js/arena-loadout.js";
+import { PS } from "../js/servers.js";
+
+const $ = id => document.getElementById(id);
+const PARAMS = new URLSearchParams(location.search);
+const AS = PARAMS.get("as");                 // only used by the test tools
+const LB = PS ? `arenaLobby/ps/${PS}` : "arenaLobby";   // private servers have their own lobby (see js/servers.js)
+const MAX_PARTY = 5, QUEUE_WAIT = 5000, STALE = 15000;
+let offset = 0;
+onValue(ref(db, ".info/serverTimeOffset"), s => { offset = s.val() || 0; });
+const now = () => Date.now() + offset;
+
+// ---------------- the lobby map ----------------
+// Pads: duels in a row in front of the spawn, ranked at the back, the party modes down both sides.
+const PAD_AT = {
+  duel1: [-28, -10], duel2: [-14, -10], duel3: [0, -10], duel4: [14, -10], duel5: [28, -10],
+  ranked1: [-10, -32], ranked2: [10, -32],
+  ffa: [-40, -4], tdm: [-40, 10], gungame: [-40, 24],
+  snipers: [40, -4], shotguns: [40, 10], melee: [40, 24],
+};
+const padColor = p => p.ranked ? "#f59e0b" : p.m.startsWith("duel") ? "#3b82f6" : "#a855f7";
+function lobbyParts() {
+  const P = [];
+  const b = (x, y0, z, w, h, d, c, ex = {}) => P.push({ t: "normal", x, y: y0 + h / 2, z, w, h, d, c, ...ex });
+  b(0, -1, 0, 112, 1, 112, "#2a2f3a");                                                     // floor
+  for (let i = -48; i <= 48; i += 16) { b(i, 0, 0, 0.3, 0.02, 108, "#353b48", { nc: true }); b(0, 0, i, 108, 0.02, 0.3, "#353b48", { nc: true }); }
+  for (const [x, z, w, d] of [[0, 56, 112, 2], [0, -56, 112, 2], [56, 0, 2, 112], [-56, 0, 2, 112]]) {
+    b(x, 0, z, w, 8, d, "#1e2230"); b(x, 8, z, w + 0.2, 0.4, d + 0.2, "#38bdf8", { neon: true });
+  }
+  b(0, 0, 28, 6, 0.2, 6, "#9ca3af", { t: "spawn" });                                       // spawn
+  // the middle: a trophy on a stand
+  b(0, 0, 10, 7, 1.2, 7, "#334155", { shape: "cylinder" }); b(0, 1.2, 10, 5, 0.6, 5, "#475569", { shape: "cylinder" });
+  b(0, 1.8, 10, 1.2, 3, 1.2, "#facc15", { neon: true }); b(0, 4.8, 10, 3.2, 3.2, 3.2, "#facc15", { shape: "ball", neon: true });
+  // ranked platform with gold pillars
+  b(0, 0, -32, 40, 0.15, 14, "#3b2f12");
+  for (const x of [-20, 20]) for (const z of [-38, -26]) { b(x, 0, z, 1.4, 7, 1.4, "#92400e"); b(x, 7, z, 2, 0.6, 2, "#facc15", { neon: true }); }
+  // pads (no collision: you stand inside them, and the engine tells us when you touch one)
+  for (const p of PADS) {
+    const [x, z] = PAD_AT[p.m];
+    b(x, -0.02, z, 9, 0.06, 9, "#111827", { nc: true });
+    b(x, 0, z, 8, 0.25, 8, padColor(p), { id: "pad:" + p.m, neon: true, nc: true, tr: 0.25 });
+    for (const [dx, dz] of [[-4.2, -4.2], [4.2, -4.2], [-4.2, 4.2], [4.2, 4.2]]) b(x + dx, 0, z + dz, 0.5, 3, 0.5, padColor(p), { neon: true });
+  }
+  // the loadout kiosk
+  b(14, 0, 30, 4, 1, 2, "#0f172a"); b(14, 1, 30, 3.4, 2.4, 0.5, "#22c55e", { neon: true });
+  b(14, 0, 28.4, 4, 0.2, 2.6, "#16a34a", { id: "kiosk", neon: true, nc: true, tr: 0.3 });
+  // 📺 the spectate board: a big screen on two posts, with a glowing pad in front (step on it to watch friends)
+  b(-14, 0, 31.5, 0.5, 5.5, 0.5, "#334155"); b(-6, 0, 31.5, 0.5, 5.5, 0.5, "#334155");
+  b(-10, 3, 31.5, 9, 4.6, 0.4, "#111827"); b(-10, 3.25, 31.25, 8.2, 3.9, 0.12, "#4f46e5", { neon: true, nc: true });
+  b(-10, 7.6, 31.5, 9.4, 0.3, 0.6, "#818cf8", { neon: true });
+  b(-10, 0, 28.6, 5, 0.2, 3, "#6366f1", { id: "specboard", neon: true, nc: true, tr: 0.3 });
+  // a few crates and trees to make it feel alive
+  for (const [x, z] of [[-24, 34], [24, 34], [-28, 44], [28, 44], [-50, -48], [50, -48], [-50, 46], [50, 46]]) {
+    b(x, 0, z, 0.8, 3, 0.8, "#78350f"); b(x, 3, z, 3.4, 3.4, 3.4, "#15803d", { shape: "ball" });
+  }
+  for (const [x, z] of [[-18, 10], [18, 10], [-30, 44], [30, 44]]) { b(x, 0, z, 2.2, 2.2, 2.2, "#a16207"); b(x + 0.4, 2.2, z - 0.3, 1.6, 1.6, 1.6, "#92400e", { ry: 20 }); }
+  // the camera starts out looking the other way, so turn the map around to put the pads in front of you
+  for (const p of P) { p.z = -p.z; p.x = -p.x; }
+  return P;
+}
+
+// floating labels over the pads (a canvas drawn into a sprite)
+function makeLabel(scene, x, y, z, w = 7) {
+  const cv = document.createElement("canvas"); cv.width = 512; cv.height = 200;
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sp.scale.set(w, w * 200 / 512, 1); sp.position.set(x, y, z); scene.add(sp);
+  let last = "";
+  return {
+    sp,
+    draw(title, sub, color) {
+      const sig = title + "|" + sub + "|" + color; if (sig === last) return; last = sig;
+      const c = cv.getContext("2d"); c.clearRect(0, 0, 512, 200);
+      c.fillStyle = "rgba(10,12,20,.78)"; c.beginPath(); c.roundRect(6, 6, 500, 188, 30); c.fill();
+      c.strokeStyle = color; c.lineWidth = 8; c.stroke();
+      // shrink the text until it fits inside the sign (long names like "Team Deathmatch" used to run off the edges)
+      const fit = (text, weight, size, min) => { do { c.font = `${weight} ${size}px system-ui, sans-serif`; } while (c.measureText(text).width > 462 && (size -= 2) > min); };
+      c.textAlign = "center"; c.fillStyle = "#fff"; fit(title, 900, 76, 34); c.fillText(title, 256, 96, 470);
+      c.fillStyle = "#cbd5e1"; fit(sub, 800, 38, 22); c.fillText(sub, 256, 160, 470);
+      tex.needsUpdate = true;
+    },
+  };
+}
+
+// ---------------- state ----------------
+let uid = null, myName = "You", myRef = null, world = null, fx = null;
+let prog = { xp: 0, rating: RATING_START, rw: 0, rl: 0 };
+let players = {};            // everyone in the lobby (arenaLobby/players)
+let queues = {};             // arenaLobby/queue
+let myLeader = null, myPid = "";  // the party you're in (null = your own)
+let myQueue = null;          // { m } while your party is queuing
+let onPad = null, goTo = null;
+let loadout = (() => { try { const l = JSON.parse(localStorage.getItem("arena-loadout")); if (Array.isArray(l) && l.length === 4 && l.every((k, i) => CHOICES[i].includes(k))) return l; } catch {} return DEFAULT_LOADOUT.slice(); })();
+const labels = {};
+const level = () => levelOf(prog.xp).lvl;
+const newPid = () => Math.random().toString(36).slice(2, 8);
+
+// ---------------- party ----------------
+const alive = (id, p) => p && (id === uid || now() - (p.t || 0) < STALE);
+const leader = () => myLeader || uid;
+const isLeader = () => leader() === uid;
+/** The uids in a party: the leader plus everyone who joined with the leader's current party code. */
+function partyOf(lead) {
+  const L = players[lead]; if (!alive(lead, L)) return [];
+  return [lead, ...Object.entries(players).filter(([id, p]) => id !== lead && alive(id, p) && p.party === lead && p.pid === L.pid).map(([id]) => id)];
+}
+const myParty = () => { const p = partyOf(leader()); return p.length ? p : [uid]; };
+function setParty(lead, pid) {
+  myLeader = lead === uid ? null : lead;
+  myPid = lead === uid ? newPid() : pid;
+  cancelQueue();
+  if (myRef) update(myRef, { party: leader(), pid: myPid }).catch(() => {});
+  drawSide();
+}
+function checkParty() {
+  // your leader left, joined someone else or disbanded the party: you're on your own again
+  if (!myLeader) return;
+  const L = players[myLeader];
+  if (!alive(myLeader, L) || L.party !== myLeader || L.pid !== myPid) { setParty(uid); toast("Your party was disbanded."); }
+}
+function invite(to) {
+  if (myParty().length >= MAX_PARTY) return toast("Your party is full (5 players max).", "err");
+  set(ref(db, `${LB}/invites/${to}/${uid}`), { n: myName, l: leader(), pid: players[leader()]?.pid || myPid, t: serverTimestamp() }).catch(() => {});
+  toast(`Invite sent to ${players[to]?.n || "them"}!`); sfx("pop");
+}
+async function acceptInvite(from, inv) {
+  remove(ref(db, `${LB}/invites/${uid}/${from}`)).catch(() => {});
+  const L = players[inv.l];
+  if (!alive(inv.l, L)) return toast("That party doesn't exist any more.", "err");
+  if (partyOf(inv.l).length >= MAX_PARTY) return toast("That party is full.", "err");
+  setParty(inv.l, L.pid || inv.pid);
+  toast(`You joined ${L.n}'s party!`); sfx("ding");
+}
+
+// ---------------- queue + matchmaking ----------------
+const padOf = m => PADS.find(p => p.m === m);
+function startQueue(m) {
+  const pad = padOf(m); if (!pad) return;
+  if (!isLeader()) { toast(`Only your party leader (${players[leader()]?.n || "?"}) can queue.`); return; }
+  const party = myParty();
+  if (!pad.ffa && party.length > pad.size) { toast(`Your party has ${party.length} players: too many for ${pad.n}.`, "err"); return; }
+  if (pad.ranked && pad.size === 1 && party.length > 1) { toast("Ranked 1v1 is solo only.", "err"); return; }
+  myQueue = { m };
+  writeQueue();
+  onDisconnect(ref(db, `${LB}/queue/${m}/${uid}`)).remove();
+  update(myRef, { q: m }).catch(() => {});
+  sfx("beep");
+}
+function writeQueue() {
+  if (!myQueue) return;
+  const party = myParty();
+  const rk = Math.round(party.reduce((a, id) => a + (players[id]?.rk ?? RATING_START), 0) / party.length);
+  set(ref(db, `${LB}/queue/${myQueue.m}/${uid}`), { u: party, n: party.map(id => players[id]?.n || "?"), s: party.length, rk, t: serverTimestamp() }).catch(() => {});
+  myQueue.sig = party.join(",");
+}
+function cancelQueue() {
+  if (!myQueue) return;
+  remove(ref(db, `${LB}/queue/${myQueue.m}/${uid}`)).catch(() => {});
+  onDisconnect(ref(db, `${LB}/queue/${myQueue.m}/${uid}`)).cancel?.();
+  myQueue = null;
+  if (myRef) update(myRef, { q: null }).catch(() => {});
+}
+/** The leader who has waited the longest in a queue builds the match. */
+function matchmake() {
+  if (!myQueue || goTo) return;
+  const m = myQueue.m, pad = padOf(m);
+  const list = Object.entries(queues[m] || {}).filter(([l, e]) => e && e.t && Array.isArray(e.u) && now() - e.t < 120000)
+    .sort((a, b) => a[1].t - b[1].t || (a[0] < b[0] ? -1 : 1));
+  if (!list.length || list[0][0] !== uid) return;
+  const waited = now() - list[0][1].t, myRk = list[0][1].rk ?? RATING_START;
+  // ranked: only match people with a similar rating (the range grows the longer you wait)
+  const ok = e => !pad.ranked || Math.abs((e.rk ?? RATING_START) - myRk) <= 150 + waited / 40;
+  const pick = [];                     // [leader, entry, team]
+  if (pad.ffa) {
+    let n = 0;
+    for (const [l, e] of list) if (n + e.s <= pad.size && ok(e)) { pick.push([l, e, -1]); n += e.s; }
+    if (n < pad.size && waited < QUEUE_WAIT) return;
+  } else {
+    const cnt = [0, 0];
+    for (const [l, e] of list) {
+      if (!ok(e)) continue;
+      const t = cnt[0] <= cnt[1] ? 0 : 1;                       // the emptier team first (parties stay together)
+      if (cnt[t] + e.s <= pad.size) { pick.push([l, e, t]); cnt[t] += e.s; }
+      else if (cnt[1 - t] + e.s <= pad.size) { pick.push([l, e, 1 - t]); cnt[1 - t] += e.s; }
+    }
+    if ((cnt[0] < pad.size || cnt[1] < pad.size) && waited < QUEUE_WAIT) return;
+  }
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const humans = pick.reduce((a, [, e]) => a + e.s, 0);
+  const map = MAP_LIST[Math.floor(Math.random() * MAP_LIST.length)].k;     // a random map for this match
+  const upd = {};
+  for (const [l, e, t] of pick) {
+    upd[`queue/${m}/${l}`] = null;
+    for (const u of e.u) upd[`go/${u}`] = { id, mode: pad.mode || m, pn: pad.n, map, tm: t, r: pad.ranked ? 1 : 0, n: humans, t: serverTimestamp() };
+  }
+  update(ref(db, LB), upd).catch(e => console.warn(e));
+}
+function openMatch(g) {
+  if (goTo) return;
+  goTo = g;
+  remove(ref(db, `${LB}/go/${uid}`)).catch(() => {});
+  myQueue = null;
+  sfx("go");
+  drawQueue();
+  const q = new URLSearchParams({ match: g.id, mode: g.mode, tm: g.tm, ranked: g.r ? 1 : 0, n: g.n || 1, map: g.map || "crossroads" });
+  if (AS) q.set("as", AS);
+  if (PS) q.set("ps", PS);   // come back to this private server's lobby afterwards
+  setTimeout(() => { if (myRef) remove(myRef).catch(() => {}); location.href = "arena.html?" + q; }, 900);
+}
+
+// ---------------- HUD ----------------
+function drawCard() {
+  const L = levelOf(prog.xp), r = rankOf(prog.rating);
+  $("lvl-n").textContent = L.lvl; $("me-name").textContent = myName;
+  $("lvl-xp").textContent = `Level ${L.lvl} · ${L.into} / ${L.need} XP`;
+  $("xp-bar").style.width = Math.round(100 * L.into / L.need) + "%";
+  $("rank").innerHTML = `${r.e} ${r.n} · ${prog.rating}`; $("rank").style.color = r.c;
+  $("record").textContent = `Ranked ${prog.rw}W ${prog.rl}L`;
+}
+let sideSig = "";
+function drawSide() {
+  const party = myParty(), lead = leader();
+  const list = Object.entries(players).filter(([id, p]) => alive(id, p));
+  const sig = JSON.stringify([party, lead, list.map(([id, p]) => [id, p.n, p.lvl, p.rk, p.party, p.pid, p.q])]);
+  if (sig === sideSig) return; sideSig = sig;
+  $("party-n").textContent = `${party.length}/${MAX_PARTY}`;
+  $("party").innerHTML = party.map(id => { const p = players[id] || { n: myName, lvl: level() }; return `<div class="pl ${id === uid ? "me" : ""}">${id === lead ? "👑" : "🙂"}<span class="nm">${esc(p.n)}${id === uid ? " (you)" : ""}<small>${rankOf(p.rk).e} ${rankOf(p.rk).n}</small></span><span class="lv">Lv ${p.lvl || 1}</span></div>`; }).join("");
+  $("party-btns").innerHTML = party.length > 1 ? `<button class="btn btn-ghost btn-sm" id="leave-party" style="width:100%">${isLeader() ? "Disband party" : "Leave party"}</button>` : `<div class="lb-empty">Invite people below to play together. Up to 5 in a party.</div>`;
+  const others = list.filter(([id]) => !party.includes(id));
+  $("lobby-n").textContent = list.length;
+  $("lobby").innerHTML = others.length ? others.map(([id, p]) => {
+    const theirs = partyOf(p.party || id).length;
+    return `<div class="pl"><span class="nm">${esc(p.n)}<small>${rankOf(p.rk).e} ${rankOf(p.rk).n}${theirs > 1 ? ` · party of ${theirs}` : ""}${p.q ? " · queuing" : ""}</small></span><span class="lv">Lv ${p.lvl || 1}</span><button class="btn btn-green" data-inv="${esc(id)}">Invite</button></div>`;
+  }).join("") : `<div class="lb-empty">Nobody else is here right now. Queue anyway: bots fill the empty spots!</div>`;
+}
+$("side").addEventListener("click", e => {
+  const b = e.target.closest("[data-inv]"); if (b) return invite(b.dataset.inv);
+  if (e.target.id === "leave-party") { const msg = isLeader() ? "Party disbanded." : "You left the party."; setParty(uid); toast(msg); }
+});
+$("toggle-side").onclick = () => $("side").classList.toggle("open");
+
+let invSig = "";
+function drawInvites(inv) {
+  const list = Object.entries(inv || {}).filter(([, v]) => v && now() - (v.t || 0) < 30000);
+  const sig = JSON.stringify(list); if (sig === invSig) return; invSig = sig;
+  $("invites").innerHTML = list.map(([from, v]) => `<div class="invite">📨 ${esc(v.n)} invited you to their party <button class="btn btn-green btn-sm" data-acc="${esc(from)}">Accept</button><button class="btn btn-ghost btn-sm" data-dec="${esc(from)}">✕</button></div>`).join("");
+  if (list.length) sfx("bell");
+  $("invites").onclick = e => {
+    const a = e.target.closest("[data-acc]"), d = e.target.closest("[data-dec]");
+    if (a) acceptInvite(a.dataset.acc, (inv || {})[a.dataset.acc]);
+    if (d) remove(ref(db, `${LB}/invites/${uid}/${d.dataset.dec}`)).catch(() => {});
+  };
+}
+
+function drawQueue() {
+  const el = $("qbar");
+  if (goTo) { el.className = "qbar go"; el.innerHTML = `✅ Match found! Loading ${esc(goTo.pn || goTo.mode)} on ${esc(MAP_LIST.find(x => x.k === goTo.map)?.n || "a random map")}…<small>${goTo.n > 1 ? `${goTo.n} players` : "You + bots"}</small>`; return; }
+  if (myQueue) {
+    const e = queues[myQueue.m]?.[uid], pad = padOf(myQueue.m);
+    const s = e?.t ? Math.max(0, Math.floor((now() - e.t) / 1000)) : 0;
+    const waiting = Object.values(queues[myQueue.m] || {}).reduce((a, x) => a + (x?.s || 0), 0);
+    el.className = "qbar q";
+    el.innerHTML = `<span class="spin">⏳</span> Queuing for ${pad.n} · ${s}s<small>${waiting} player${waiting === 1 ? "" : "s"} in this queue · ${s >= 5 ? "filling the empty spots with bots…" : "bots join after 5 seconds"} · step off to cancel</small>`;
+    return;
+  }
+  const L = players[leader()];
+  if (!isLeader() && L?.q) { el.className = "qbar q"; el.innerHTML = `<span class="spin">⏳</span> ${esc(L.n)} is queuing your party for ${padOf(L.q)?.n || L.q}<small>Stay in the lobby: you'll be pulled in when the match starts</small>`; return; }
+  if (onPad && !isLeader()) { el.className = "qbar"; el.innerHTML = `Only your party leader can queue<small>${esc(L?.n || "")} has to stand on a pad</small>`; return; }
+  el.className = "qbar"; el.innerHTML = `Walk onto a pad to queue<small>Duels in front · Ranked at the back · Party modes on the sides</small>`;
+}
+function drawLabels() {
+  for (const p of PADS) {
+    const lab = labels[p.m]; if (!lab) continue;
+    const n = Object.values(queues[p.m] || {}).reduce((a, x) => a + (x?.s || 0), 0);
+    const locked = p.ranked && level() < 5;
+    lab.draw(p.ranked ? `🏆 ${p.n.replace("Ranked ", "")}` : p.n, locked ? "Ranked unlocks at level 5" : n ? `${n} queuing` : p.ranked ? "Ranked" : p.ffa ? `Up to ${p.size} players` : `${p.size} vs ${p.size}`, padColor(p));
+  }
+}
+
+// ---------------- loadout + unlocks ----------------
+// The loadout picker is the same one the matches use (js/arena-loadout.js).
+let loUI = null;
+function openLoadout() {
+  const el = $("loadout");
+  el.innerHTML = `<h2 class="rv-ttl">🎒 Loadout <button class="btn btn-ghost btn-sm" id="lo-x">Done</button></h2>
+    <p class="muted" style="margin:0 0 10px">Pick a weapon for each slot. New weapons unlock as you level up (you're level ${level()}).</p><div id="lo-ui"></div>`;
+  loUI = createLoadout($("lo-ui"), {
+    get: () => loadout,
+    set(i, k) { loadout[i] = k; try { localStorage.setItem("arena-loadout", JSON.stringify(loadout)); } catch {} },
+    level,
+    sound: sfx,
+    locked: k => toast(`🔒 ${W[k].name} unlocks at level ${unlockLevel(k)}.`, "err"),
+  });
+  el.hidden = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  $("lo-x").onclick = () => { el.hidden = true; };
+}
+function openUnlocks() {
+  const el = $("loadout"), L = level();
+  const all = Object.keys(W).filter(k => UNLOCK[k]).sort((a, b) => UNLOCK[a] - UNLOCK[b]);
+  el.innerHTML = `<h2>🔓 Unlocks <button class="btn btn-ghost btn-sm" id="lo-x">Done</button></h2>
+    <p class="muted" style="margin:0">Earn XP in matches: <b>25</b> per elimination (+10 for a headshot), <b>150</b> for a win and <b>50</b> for a loss.</p>
+    <h4>Weapons</h4><div class="unlocks">${all.map(k => `<span class="${UNLOCK[k] <= L ? "got" : ""}">${UNLOCK[k] <= L ? "✅" : "🔒"} Lv ${UNLOCK[k]} · ${W[k].name}</span>`).join("")}<span class="${L >= 5 ? "got" : ""}">${L >= 5 ? "✅" : "🔒"} Lv 5 · Ranked queues</span></div>
+    <h4>Ranks</h4><p class="muted" style="margin:0">Everyone starts at 1000. A ranked win is about +25, a loss −18 (half that when bots are in the match).</p>`;
+  el.hidden = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  $("lo-x").onclick = () => { el.hidden = true; };
+}
+// ---------------- 📺 spectate board ----------------
+// Players in a match write which match it is to their online/{uid} row (spec: { m, map, mode, n, ps, t }).
+// This lists your friends, and for the ones in a Blitz Arena match, opens arena.html?...&spectate=THEM.
+let specTimer = null;
+const MODE_NAME = m => (PADS.find(p => p.m === m)?.n) || String(m || "Match").replace(/^\w/, c => c.toUpperCase());
+async function openSpectate() {
+  const el = $("loadout");
+  el.innerHTML = `<h2>📺 Spectate <button class="btn btn-ghost btn-sm" id="lo-x">Done</button></h2>
+    <p class="muted" style="margin:0 0 10px">Watch a friend's match: from their eyes (first person), from behind them (third person), or fly around (free cam). You can switch views and players while you watch.</p>
+    <div id="spec-list"><p class="lb-empty">Looking for your friends…</p></div>`;
+  el.hidden = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  $("lo-x").onclick = () => { el.hidden = true; clearInterval(specTimer); };
+  clearInterval(specTimer);
+  const draw = async () => {
+    if (el.hidden || !$("spec-list")) { clearInterval(specTimer); return; }
+    let fr = {};
+    try { fr = (await get(ref(db, `friends/${uid}`))).val() || {}; } catch {}
+    const rows = await Promise.all(Object.entries(fr).map(async ([fid, f]) => {
+      let on = null;
+      try { on = (await get(ref(db, `online/${fid}`))).val(); } catch {}
+      return { fid, name: f?.name || on?.name || "Friend", on };
+    }));
+    const live = r => r.on?.game === "arena" && r.on.spec?.m;
+    rows.sort((a, b) => !!live(b) - !!live(a) || !!b.on - !!a.on || a.name.localeCompare(b.name));
+    const link = (r, cam) => {
+      const sp = r.on.spec, q = new URLSearchParams({ match: sp.m, mode: sp.mode || "", map: sp.map || "", n: sp.n || 1, spectate: r.fid, cam });
+      if (sp.ps) q.set("ps", sp.ps);
+      if (AS) q.set("as", AS);
+      return "arena.html?" + q;
+    };
+    const box = $("spec-list"); if (!box) return;
+    box.innerHTML = rows.length ? rows.map(r => live(r)
+      ? `<div class="pl"><span class="nm">${esc(r.name)}<small>🔴 In a match · ${esc(MODE_NAME(r.on.spec.mode))}${r.on.spec.map ? " · " + esc(r.on.spec.map) : ""}${r.on.spec.ps ? " · 🔒 private server" : ""}</small></span>
+          <a class="btn btn-sm" href="${link(r, "fp")}" title="See what they see">👤 First</a><a class="btn btn-sm" href="${link(r, "tp")}" title="Behind them">🎥 Third</a><a class="btn btn-sm" href="${link(r, "free")}" title="Fly around the match">🕊️ Free</a></div>`
+      : `<div class="pl" style="opacity:.55"><span class="nm">${esc(r.name)}<small>${r.on ? (r.on.game === "arena" ? "In the lobby" : "Online") : "Offline"}</small></span></div>`).join("")
+      : `<p class="lb-empty">No friends yet. Add friends on the home page, then you can watch their matches here.</p>`;
+  };
+  draw();
+  specTimer = setInterval(draw, 4000);
+}
+$("btn-spec").onclick = openSpectate;
+$("btn-loadout").onclick = openLoadout;
+$("btn-unlocks").onclick = openUnlocks;
+
+// ---------------- start ----------------
+startGame("arena", async () => {
+  uid = G.user.uid; myName = G.profile?.username || "Player";
+  const sv = await loadSave();
+  prog = { xp: +sv?.xp || 0, rating: sv?.rating ?? RATING_START, rw: +sv?.rw || 0, rl: +sv?.rl || 0 };
+  loadout = loadout.map((k, i) => (unlockLevel(k) <= level() ? k : DEFAULT_LOADOUT[i]));   // locked guns can't be equipped
+  drawCard();
+  try {
+    world = await startWorld($("world"), {
+      watchPlayers: true,   // red ⚠ name tag on anyone flying or speed hacking (js/anticheat.js)
+      onCheater: (id, name, why) => toast(`⚠️ ${esc(name)} looks like they're ${why === "flying" ? "flying" : "speed hacking"}.`, "err"),
+      parts: lobbyParts(),
+      settings: { sky: "#7dd3fc", light: "day", cam: "both" },
+      shiftKey: G.game.shiftLockKey,
+      avatar: G.profile.avatar, name: myName, room: "rooms/arenalobby", uid,
+      hooks: {
+        onTouch(part, began) {
+          if (part.id === "kiosk" && began) { openLoadout(); return; }
+          if (part.id === "specboard" && began) { openSpectate(); return; }
+          if (typeof part.id !== "string" || !part.id.startsWith("pad:")) return;
+          const m = part.id.slice(4);
+          if (began) {
+            onPad = m;
+            if (padOf(m).ranked && level() < 5) { toast("🔒 Ranked unlocks at level 5. Play some casual matches first!"); return; }
+            if (!myQueue) startQueue(m);
+          } else if (onPad === m) { onPad = null; cancelQueue(); }
+          drawQueue();
+        },
+        onKey(code, down) {
+          if (!down) return;
+          if (code === "KeyL") $("loadout").hidden ? openLoadout() : ($("loadout").hidden = true);
+          if (code === "Escape") $("loadout").hidden = true;
+        },
+        onFrame(dt) { if (fx) fx.step(dt); },
+      },
+    });
+  } catch (e) { console.error(e); $("loading").textContent = "Your browser doesn't support WebGL, so this 3D game can't run here."; return; }
+  fx = createFx(THREE, world.scene);
+  for (const p of PADS) { const [x, z] = PAD_AT[p.m]; labels[p.m] = makeLabel(world.scene, -x, 6, -z, 9); }   // -x, -z: the map was turned around
+  makeLabel(world.scene, -14, 4.4, -30, 5).draw("🎒 Loadout", "Step here", "#22c55e");
+  makeLabel(world.scene, 10, 9.2, -31.5, 7).draw("📺 Spectate", "Watch your friends' matches", "#818cf8");
+  makeLabel(world.scene, 0, 10.5, -10, 10).draw("BLITZ ARENA", "Step on a pad to play", "#facc15");
+  drawLabels();
+  $("loading")?.remove();
+
+  // my row in the lobby
+  myPid = newPid();
+  myRef = ref(db, `${LB}/players/${uid}`);
+  const row = () => ({ n: myName, lvl: level(), rk: prog.rating, party: leader(), pid: myPid, q: myQueue?.m || null, t: serverTimestamp() });
+  await set(myRef, row()).catch(() => {});
+  onDisconnect(myRef).remove();
+  onDisconnect(ref(db, `${LB}/invites/${uid}`)).remove();
+  setInterval(() => { if (!goTo) update(myRef, { t: serverTimestamp() }).catch(() => {}); }, 5000);
+
+  onValue(ref(db, `${LB}/players`), s => { players = s.val() || {}; if (!players[uid]) players[uid] = row(); checkParty(); drawSide(); drawQueue(); });
+  onValue(ref(db, `${LB}/queue`), s => { queues = s.val() || {}; drawLabels(); drawQueue(); });
+  onValue(ref(db, `${LB}/invites/${uid}`), s => drawInvites(s.val()));
+  onValue(ref(db, `${LB}/go/${uid}`), s => { const g = s.val(); if (g && g.id && (!g.t || now() - g.t < 30000)) openMatch(g); else if (g) remove(s.ref || ref(db, `${LB}/go/${uid}`)).catch(() => {}); });
+
+  setInterval(() => {
+    if (myQueue && myQueue.sig !== myParty().join(",")) writeQueue();   // someone joined or left the party while queuing
+    matchmake();
+    drawQueue();
+  }, 400);
+  setInterval(() => drawSide(), 3000);   // people who time out drop off the list
+  addEventListener("pagehide", () => { cancelQueue(); if (myRef) remove(myRef); });
+
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__lobby = { world, PAD_AT, get players() { return players; }, get queues() { return queues; }, myParty, leader, invite, startQueue, cancelQueue, acceptInvite, get prog() { return prog; }, set xp(v) { prog.xp = v; drawCard(); drawLabels(); }, get goTo() { return goTo; }, get myQueue() { return myQueue; } };
+});
+</script>
+</body>
+</html>

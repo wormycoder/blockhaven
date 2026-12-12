@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tax Evasion Tycoon</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  .gstage { background: #86c5f5; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; touch-action: none; }
+  .tx-top { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 5; text-align: center; width: min(560px, 60vw); pointer-events: none; }
+  .tx-top b { display: block; font-size: clamp(26px, 4vw, 44px); font-weight: 900; color: #4ade80; text-shadow: 0 3px 0 #14532d, 0 8px 20px rgba(0,0,0,.35); }
+  .tx-safe { height: 18px; border-radius: 9px; background: #ef4444; overflow: hidden; border: 2px solid rgba(255,255,255,.7); margin-top: 4px; position: relative; }
+  .tx-safe i { display: block; height: 100%; background: linear-gradient(90deg, #16a34a, #22c55e); }
+  .tx-safe span { position: absolute; inset: 0; font-size: 11px; font-weight: 900; color: #fff; line-height: 15px; text-shadow: 0 1px 2px #000; }
+  .tx-top small { font-weight: 900; color: #fff; font-size: 13px; text-shadow: 0 2px 4px #000; }
+  .tx-alert { position: absolute; left: 50%; top: 104px; transform: translateX(-50%); z-index: 6; background: #dc2626; color: #fff; font-weight: 900; font-size: 18px; padding: 8px 18px; border-radius: 999px; box-shadow: 0 0 0 4px rgba(220,38,38,.35); animation: txPulse .6s ease-in-out infinite alternate; pointer-events: none; white-space: nowrap; }
+  @keyframes txPulse { to { box-shadow: 0 0 0 12px rgba(220,38,38,.1); transform: translateX(-50%) scale(1.05); } }
+  .tx-panel { position: absolute; right: 12px; top: 12px; bottom: 12px; width: 330px; z-index: 6; display: flex; flex-direction: column; gap: 8px; }
+  .tx-tabs { display: flex; gap: 4px; background: rgba(15,23,42,.9); border-radius: 12px; padding: 4px; }
+  .tx-tabs button { flex: 1; border: 0; border-radius: 9px; padding: 8px 4px; font-weight: 900; font-size: 12px; background: transparent; color: #94a3b8; cursor: pointer; }
+  .tx-tabs button.on { background: #16a34a; color: #fff; }
+  .tx-list { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .tx-row { background: rgba(15,23,42,.92); border: 1px solid #334155; border-radius: 12px; padding: 8px 10px; display: grid; grid-template-columns: 40px 1fr auto; gap: 9px; align-items: center; color: #e2e8f0; }
+  .tx-row .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 22px; }
+  .tx-row b { font-size: 14px; } .tx-row small { display: block; color: #94a3b8; font-weight: 700; font-size: 11px; }
+  .tx-row button { border: 0; border-radius: 10px; padding: 8px 10px; font-weight: 900; font-size: 12px; background: #16a34a; color: #fff; cursor: pointer; min-width: 78px; }
+  .tx-row button:disabled { background: #1e293b; color: #64748b; cursor: default; }
+  .tx-row.locked { opacity: .55; }
+  .tx-buyn { display: flex; gap: 4px; } .tx-buyn button { flex: 1; border: 0; border-radius: 8px; padding: 6px; font-weight: 900; background: rgba(15,23,42,.9); color: #94a3b8; cursor: pointer; } .tx-buyn button.on { background: #0ea5e9; color: #fff; }
+  .tx-big { border: 0; border-radius: 14px; padding: 12px; font-weight: 900; color: #fff; background: linear-gradient(135deg, #7c3aed, #db2777); cursor: pointer; font-size: 16px; }
+  .tx-big:disabled { background: #1e293b; color: #64748b; cursor: default; }
+  .tx-big small { display: block; font-size: 12px; font-weight: 800; }
+  .tx-note { background: rgba(15,23,42,.9); color: #cbd5e1; border-radius: 12px; padding: 10px; font-weight: 700; font-size: 13px; line-height: 1.45; }
+  .tx-left { position: absolute; left: 12px; top: 12px; width: 240px; z-index: 5; }
+  .tx-left .panel { max-height: 36vh; overflow: auto; }
+  .tx-pop { position: absolute; z-index: 7; pointer-events: none; font-weight: 900; color: #4ade80; text-shadow: 0 2px 0 #14532d, 0 2px 8px #000; animation: txPop 1s ease-out forwards; white-space: nowrap; }
+  .tx-pop.bad { color: #f87171; text-shadow: 0 2px 0 #7f1d1d, 0 2px 8px #000; font-size: 22px; }
+  @keyframes txPop { to { transform: translateY(-50px); opacity: 0; } }
+  .tx-hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5; font-weight: 900; background: rgba(15,23,42,.85); border-radius: 999px; padding: 8px 16px; color: #fde047; font-size: 13px; pointer-events: none; white-space: nowrap; }
+  @media (max-width: 760px) { .tx-panel { top: auto; height: 46%; left: 8px; right: 8px; width: auto; } .tx-left { display: none; } .tx-top { width: 92vw; } .tx-hint { display: none; } }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <canvas id="gl"></canvas>
+  <div class="tx-top"><b id="cash">$0</b><div class="tx-safe"><i id="safebar" style="width:100%"></i><span id="safetxt"></span></div><small id="rate">$0/s</small></div>
+  <div class="tx-alert" id="alert" hidden>🚨 AGENT AUDIT IS COMING! Click him!</div>
+  <div class="tx-left"><div class="panel" id="lb"></div></div>
+  <div class="tx-panel">
+    <div class="tx-tabs" id="tabs"><button data-t="biz" class="on">🏪 Businesses</button><button data-t="hide">🛏️ Hiding spots</button><button data-t="id">🥸 New identity</button></div>
+    <div class="tx-list" id="list"></div>
+  </div>
+  <div class="tx-hint">Click your money pile for cash · Hide your money before Agent Audit shows up!</div>
+  <div class="loading-overlay" id="loading">Counting the money…</div>
+</div>
+<script type="module">
+// 🕶️ Tax Evasion Tycoon: a silly money tycoon where Agent Audit from the Tax Office wants a piece of your cash.
+//
+// How it works:
+//  - Businesses earn money every second. Buy more of them (each one costs 15% more than the last).
+//  - Hiding spots (a mattress, a piggy bank, a fake painting, a garden gnome…) each keep some cash safe.
+//    Their total is your "safe" amount. Cash above it is EXPOSED (the red part of the bar at the top).
+//  - Every so often Agent Audit walks up the road toward your money. Click him to make him trip and run off!
+//    If he reaches your vault he takes 35% of your EXPOSED cash. Hidden cash is always safe.
+//  - New identity (at $1B earned this run): put on a disguise and start over. Every disguise gives +50% money forever.
+//  - While you're away, your businesses keep earning at half speed (up to 8 hours). Agent Audit takes a nap too.
+import { startGame, submitScore, reward, mountLeaderboard, toast, G, hasPass, loadSave, writeSave, fmtNum } from "../js/game-common.js";
+import * as THREE from "three";
+import { tuneRenderer } from "../js/gfx.js";
+import { sfx } from "../js/fx.js";
+
+const $ = id => document.getElementById(id);
+const money = n => "$" + fmtNum(Math.floor(n));
+const BIZ = [
+  { id: "lemon", n: "Lemonade Stand", e: "🍋", c: "#facc15", cost: 15, inc: 1 },
+  { id: "wash", n: "Car Wash", e: "🚗", c: "#38bdf8", cost: 120, inc: 6 },
+  { id: "pizza", n: "Pizza Place", e: "🍕", c: "#ef4444", cost: 1300, inc: 40 },
+  { id: "arcade", n: "Arcade", e: "🕹️", c: "#a855f7", cost: 14000, inc: 260 },
+  { id: "bank", n: "Totally Legit Bank", e: "🏦", c: "#64748b", cost: 160000, inc: 1800 },
+  { id: "rocket", n: "Rocket Company", e: "🚀", c: "#f97316", cost: 2.2e6, inc: 14000 },
+  { id: "mall", n: "Moon Mall", e: "🌙", c: "#e2e8f0", cost: 3.5e7, inc: 120000 },
+  { id: "robot", n: "Robot Factory", e: "🤖", c: "#22c55e", cost: 6e8, inc: 1.1e6 },
+  { id: "island", n: "Private Island", e: "🏝️", c: "#14b8a6", cost: 1.2e10, inc: 1.2e7 },
+];
+const HIDE = [
+  { id: "mattress", n: "Under the Mattress", e: "🛏️", c: "#93c5fd", cap: 300, cost: 60 },
+  { id: "piggy", n: "Giant Piggy Bank", e: "🐷", c: "#f9a8d4", cap: 6000, cost: 1500 },
+  { id: "painting", n: "Safe Behind a Painting", e: "🖼️", c: "#fcd34d", cap: 120000, cost: 35000 },
+  { id: "gnome", n: "Garden Gnome Stash", e: "🧙", c: "#4ade80", cap: 2.5e6, cost: 8e5 },
+  { id: "bunker", n: "Secret Bunker", e: "🚪", c: "#a8a29e", cap: 6e7, cost: 2e7 },
+  { id: "cove", n: "Pirate Cove Treasure", e: "🏴‍☠️", c: "#fbbf24", cap: 2e9, cost: 7e8 },
+];
+const DISGUISES = ["🥸 Fake mustache", "🕶️ Sunglasses", "🎩 Top hat", "🧔 Big beard", "👓 Nerd glasses", "🎭 Theater mask", "🤠 Cowboy hat", "👑 Crown"];
+const MILESTONES = [[1e3, 2], [1e6, 5], [1e9, 10], [1e12, 20], [1e15, 40]];
+let S = null, tab = "biz", buyN = 1;
+const fresh = () => ({ cash: 0, run: 0, total: 0, biz: {}, hide: {}, ids: 0, ms: {}, audits: 0, dodged: 0, taken: 0, last: Date.now() });
+
+// ---------------- the numbers ----------------
+const bizCost = (b, have = S.biz[b.id] || 0) => b.cost * Math.pow(1.15, have);
+const costN = (b, n) => { let t = 0; for (let i = 0; i < n; i++) t += bizCost(b, (S.biz[b.id] || 0) + i); return t; };
+const maxN = b => { let n = 0, t = 0; while (n < 1000) { const c = bizCost(b, (S.biz[b.id] || 0) + n); if (t + c > S.cash) break; t += c; n++; } return n; };
+const hideCost = h => h.cost * Math.pow(1.55, S.hide[h.id] || 0);
+const mult = () => (1 + 0.5 * S.ids) * (hasPass("money2x") ? 2 : 1);
+const income = () => BIZ.reduce((n, b) => n + b.inc * (S.biz[b.id] || 0), 0) * mult();
+const safeCap = () => HIDE.reduce((n, h) => n + h.cap * (S.hide[h.id] || 0), 0);
+const exposed = () => Math.max(0, S.cash - safeCap());
+const auditCut = () => (hasPass("lawyer") ? 0.1 : 0.35);
+const idGain = () => Math.floor(Math.sqrt(S.run / 1e9));
+function earn(n) { S.cash += n; S.run += n; S.total += n; }
+
+// ---------------- the 3D town ----------------
+const gl = $("gl");
+const renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true });
+tuneRenderer(renderer, { adaptive: false });
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x86c5f5); scene.fog = new THREE.Fog(0x86c5f5, 55, 110);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x4d7c3a, 1.2));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(18, 30, 12); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32 }); scene.add(sun);
+const L = c => new THREE.MeshLambertMaterial({ color: c });
+function box(w, h, d, c, x, y, z, parent = scene) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof c === "object" ? c : L(c)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; }
+function signTex(text, bg, fg = "#fff") {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 64; const g = c.getContext("2d");
+  g.fillStyle = bg; g.fillRect(0, 0, 256, 64); g.fillStyle = fg; g.font = "900 26px Nunito, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 128, 34);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), L(0x65a30d)); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+box(200, 0.05, 6, 0x374151, 0, 0.03, 24);   // the road Agent Audit walks up
+for (let x = -90; x < 90; x += 6) box(2.5, 0.06, 0.3, 0xfde047, x, 0.06, 24);
+box(3, 0.06, 18, 0xd6d3d1, 0, 0.04, 13);     // the path to your vault
+// the vault and the money pile
+const vault = new THREE.Group(); scene.add(vault);
+box(5, 4.4, 4, 0x475569, 0, 2.2, 0, vault);
+const vdoor = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.3, 32), L(0x94a3b8)); vdoor.rotation.x = Math.PI / 2; vdoor.position.set(0, 2.2, 2.1); vault.add(vdoor);
+for (let i = 0; i < 4; i++) { const sp = box(0.18, 1.8, 0.18, 0x334155, 0, 2.2, 2.3, vault); sp.rotation.z = i * Math.PI / 4; }
+const vsign = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), new THREE.MeshBasicMaterial({ map: signTex("MY MONEY", "#111827", "#fde047") })); vsign.position.set(0, 4.9, 2.01); vault.add(vsign);
+const pile = new THREE.Group(); pile.position.set(0, 0, 5); scene.add(pile);
+const billMat = L(0x22c55e), goldMat = L(0xfacc15);
+const stacks = [];
+for (let i = 0; i < 40; i++) { const m = box(0.9, 0.35, 0.5, i % 7 === 6 ? goldMat : billMat, ((i % 5) - 2) * 1.0, 0.18 + Math.floor(i / 10) * 0.37, (Math.floor(i / 5) % 2) * 0.6 - 0.3, pile); m.visible = false; stacks.push(m); }
+// buildings: one spot per business around the vault. They appear once you own one and grow as you buy more.
+const SPOTS = [[-11, 2], [11, 2], [-11, -8], [11, -8], [-20, -2], [20, -2], [-20, -12], [20, -12], [0, -12]];
+const bizModels = BIZ.map((b, i) => {
+  const g = new THREE.Group(); g.position.set(SPOTS[i][0], 0, SPOTS[i][1]); g.visible = false; scene.add(g);
+  const w = 5 + (i % 3), h = 3 + i * 0.7;
+  box(w, h, 4.5, 0xf8fafc, 0, h / 2, 0, g);
+  box(w + 0.4, 0.6, 4.9, b.c, 0, h + 0.3, 0, g);
+  box(1.3, 2, 0.1, 0x7c2d12, 0, 1, 2.26, g);
+  for (const s of [-1, 1]) box(1, 1, 0.1, 0x7dd3fc, s * (w / 2 - 1), h * 0.6, 2.26, g);
+  const sgn = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.4, 1), new THREE.MeshBasicMaterial({ map: signTex(`${b.e} ${b.n}`, b.c, "#111") })); sgn.position.set(0, h - 0.6, 2.27); g.add(sgn);
+  return g;
+});
+// hiding spots: little props next to the vault
+const HIDE_SPOT = [[-4, 6], [4, 6], [-6, 1], [6, 1], [-4, -4], [4, -4]];
+const hideModels = HIDE.map((h, i) => {
+  const g = new THREE.Group(); g.position.set(HIDE_SPOT[i][0], 0, HIDE_SPOT[i][1]); g.visible = false; scene.add(g);
+  if (h.id === "mattress") { box(2.4, 0.5, 1.6, 0xe0f2fe, 0, 0.35, 0, g); box(2.4, 0.15, 1.6, 0x93c5fd, 0, 0.65, 0, g); box(0.8, 0.2, 1.4, 0xffffff, -0.7, 0.8, 0, g); }
+  if (h.id === "piggy") { const b = new THREE.Mesh(new THREE.SphereGeometry(0.9, 18, 14), L(0xf9a8d4)); b.scale.set(1.3, 1, 1); b.position.y = 1; b.castShadow = true; g.add(b); box(0.4, 0.4, 0.4, 0xf472b6, 1.2, 1, 0, g); for (const [x, z] of [[-0.6, -0.4], [0.6, -0.4], [-0.6, 0.4], [0.6, 0.4]]) box(0.25, 0.4, 0.25, 0xf472b6, x, 0.2, z, g); box(0.5, 0.06, 0.12, 0x111827, 0, 1.92, 0, g); }
+  if (h.id === "painting") { box(0.2, 2.2, 2.8, 0x92400e, 0, 1.8, 0, g); const p = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.8), new THREE.MeshBasicMaterial({ map: signTex("🌄 ART", "#0ea5e9") })); p.position.set(0.11, 1.8, 0); p.rotation.y = Math.PI / 2; g.add(p); box(0.15, 1.8, 0.15, 0x78350f, 0, 0.6, 0, g); }
+  if (h.id === "gnome") { const c = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.9, 12), L(0xdc2626)); c.position.y = 1.5; g.add(c); box(0.6, 0.8, 0.5, 0x2563eb, 0, 0.6, 0, g); const f = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), L(0xfcd9b6)); f.position.y = 1.15; g.add(f); const bd = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.5, 10), L(0xffffff)); bd.position.set(0, 0.85, 0.15); bd.rotation.x = Math.PI; g.add(bd); }
+  if (h.id === "bunker") { box(2.4, 0.4, 2.4, 0x57534e, 0, 0.2, 0, g); const hatch = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.15, 20), L(0x78716c)); hatch.position.y = 0.48; g.add(hatch); box(0.9, 0.1, 0.12, 0xa8a29e, 0, 0.6, 0, g); }
+  if (h.id === "cove") { box(1.8, 1.0, 1.2, 0x92400e, 0, 0.5, 0, g); const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 1.8, 16, 1, false, 0, Math.PI), L(0xb45309)); lid.rotation.z = Math.PI / 2; lid.position.y = 1.0; g.add(lid); box(1.85, 0.14, 1.25, 0xfacc15, 0, 0.75, 0, g); }
+  return g;
+});
+// trees for decoration
+for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, r = 32 + (i % 3) * 5, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.8 - 6; if (z > 18) continue; box(0.6, 2, 0.6, 0x78350f, x, 1, z); const t = new THREE.Mesh(new THREE.SphereGeometry(1.6, 10, 8), L(0x15803d)); t.position.set(x, 3, z); t.castShadow = true; scene.add(t); }
+// Agent Audit: black suit, red tie, briefcase, sunglasses (made of boxes like everyone else on Blockhaven)
+const agent = new THREE.Group(); agent.visible = false; agent.scale.setScalar(1.6); scene.add(agent);   // (a bit bigger than life, so he's easy to click)
+const suit = L(0x111827);
+const aParts = {};
+aParts.legL = box(0.45, 1.2, 0.45, suit, -0.25, 0.6, 0, agent); aParts.legR = box(0.45, 1.2, 0.45, suit, 0.25, 0.6, 0, agent);
+box(1.1, 1.3, 0.6, suit, 0, 1.85, 0, agent); box(0.4, 1.1, 0.05, 0xffffff, 0, 1.95, 0.31, agent); box(0.16, 0.9, 0.06, 0xdc2626, 0, 1.9, 0.34, agent);
+aParts.armL = box(0.35, 1.2, 0.35, suit, -0.75, 1.85, 0, agent); aParts.armR = box(0.35, 1.2, 0.35, suit, 0.75, 1.85, 0, agent);
+box(0.8, 0.8, 0.8, 0xfcd9b6, 0, 2.9, 0, agent); box(0.85, 0.2, 0.1, 0x111827, 0, 3.0, 0.41, agent);
+box(0.84, 0.18, 0.84, 0x111827, 0, 3.35, 0, agent);
+const brief = box(0.8, 0.6, 0.25, 0x78350f, 0.95, 1.1, 0, agent);
+const aSign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.6), new THREE.MeshBasicMaterial({ map: signTex("AGENT AUDIT", "#dc2626"), transparent: true })); aSign.position.set(0, 4.0, 0); agent.add(aSign);
+const patience = new THREE.Mesh(new THREE.PlaneGeometry(2, 0.22), new THREE.MeshBasicMaterial({ color: 0x22c55e })); patience.position.set(0, 3.65, 0.01); agent.add(patience);
+const A = { on: false, x: 0, z: 0, hp: 0, max: 0, phase: "walk", t: 0, next: 40, stun: 0 };
+
+// ---------------- clicking ----------------
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+function pop(text, x, y, bad) { const d = document.createElement("div"); d.className = "tx-pop" + (bad ? " bad" : ""); d.textContent = text; d.style.left = x + "px"; d.style.top = y + "px"; $("gl").parentElement.appendChild(d); setTimeout(() => d.remove(), 1000); }
+function screenOf(v) { const p = v.clone().project(camera), r = gl.getBoundingClientRect(); return [(p.x + 1) / 2 * r.width, (1 - p.y) / 2 * r.height]; }
+gl.addEventListener("pointerdown", e => {
+  if (!S) return;
+  const r = gl.getBoundingClientRect();
+  mouse.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  if (A.on && A.phase === "walk" && ray.intersectObject(agent, true).length) return hitAgent(e.clientX - r.left, e.clientY - r.top);
+  if (ray.intersectObjects([vault, pile], true).length) {
+    // clicking your money: a little extra cash (more when you earn more)
+    const n = Math.max(1, income() * 0.08 + 1);
+    earn(n); sfx("coin", 0.25); pop("+" + money(n), e.clientX - r.left, e.clientY - r.top);
+  }
+});
+function hitAgent(x, y) {
+  if (!A.on || A.phase !== "walk") return;
+  A.hp--; A.stun = 0.25; sfx("hit", 0.4); pop(["Hey!", "Ow!", "Stop that!", "My clipboard!", "Rude!"][Math.floor(Math.random() * 5)], x, y, true);
+  A.z = Math.min(32, A.z + 0.6);   // (each click knocks him back a little)
+  if (A.hp <= 0) {
+    A.phase = "run"; S.dodged++; sfx("powerup");
+    const bonus = income() * 10 + 50; earn(bonus);
+    toast(`🏃 Agent Audit ran away! +${money(bonus)}`); $("alert").hidden = true;
+  }
+}
+function startAudit() {
+  A.on = true; A.phase = "walk"; A.x = (Math.random() < 0.5 ? -1 : 1) * 60; A.z = 24; A.t = 0;
+  A.max = A.hp = Math.min(25, 6 + Math.floor(S.audits * 1.5)); S.audits++;
+  agent.visible = true; $("alert").hidden = false; sfx("countdown", 0.4);
+}
+function auditHits() {
+  const ex = exposed(), take = ex * auditCut();
+  S.cash -= take; S.taken += take; A.phase = "leave";
+  $("alert").hidden = true; sfx("lose", 0.5);
+  const [x, y] = screenOf(new THREE.Vector3(0, 6, 2));
+  if (take > 0) { pop("−" + money(take), x - 40, y, true); toast(`📋 AUDITED! Agent Audit took ${money(take)} of your exposed cash. Hide more!`, "err"); }
+  else toast("📋 Agent Audit found nothing! All your money was hidden. 😎");
+}
+
+// ---------------- the game loop ----------------
+function resize() { const w = gl.clientWidth, h = gl.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize);
+let last = performance.now(), clock = 0, uiT = 0, popT = 0, saveT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; clock += dt;
+  if (S) step(dt);
+  // the camera frames the town a bit to the left on wide screens (the panel is on the right)
+  const wide = gl.clientWidth > 760 ? 1 : 0;
+  camera.position.set(7 * wide + Math.sin(clock * 0.1) * 2, 38, 44); camera.lookAt(7 * wide, 0, 7);
+  renderer.render(scene, camera);
+}
+function step(dt) {
+  earn(income() * dt);
+  // Agent Audit
+  A.next -= dt;
+  if (!A.on && A.next <= 0) startAudit();
+  if (A.on) {
+    A.t += dt; A.stun = Math.max(0, A.stun - dt);
+    const sp = A.phase === "run" ? 14 : A.phase === "leave" ? 5 : A.stun ? 0 : 3.4;
+    if (A.phase === "walk") {
+      // along the road, then up the path to the vault
+      if (Math.abs(A.x) > 0.3) A.x -= Math.sign(A.x) * Math.min(Math.abs(A.x), sp * dt);
+      else { A.x = 0; A.z -= sp * dt; if (A.z <= 3.2) auditHits(); }
+    } else {
+      A.z += sp * dt;
+      if (A.z > 26) { A.x += (A.x <= 0 ? -1 : 1) * sp * dt * 2; if (Math.abs(A.x) > 70) { A.on = false; agent.visible = false; A.next = 35 + Math.random() * 30; } }
+    }
+    agent.position.set(A.x, 0, A.z);
+    const dir = A.phase === "walk" ? (Math.abs(A.x) > 0.3 ? (A.x > 0 ? -Math.PI / 2 : Math.PI / 2) : Math.PI) : 0;
+    agent.rotation.y = dir;
+    const sw = Math.sin(A.t * (A.phase === "run" ? 18 : 9)) * 0.6 * (A.stun ? 0 : 1);
+    aParts.legL.rotation.x = sw; aParts.legR.rotation.x = -sw; aParts.armL.rotation.x = -sw; aParts.armR.rotation.x = sw;
+    agent.rotation.z = A.stun ? Math.sin(A.t * 40) * 0.12 : 0;
+    patience.scale.x = Math.max(0.01, A.hp / A.max); patience.position.x = -(1 - patience.scale.x);
+    aSign.lookAt(camera.position); patience.quaternion.copy(aSign.quaternion);
+  }
+  // money pile: more stacks the more EXPOSED cash you have
+  const ex = exposed(), shown = ex <= 0 ? 0 : Math.min(40, Math.ceil(Math.log10(ex + 1) * 3));
+  stacks.forEach((m, i) => (m.visible = i < shown));
+  vdoor.rotation.y += dt * 0.5;
+  // money pops above your businesses
+  popT -= dt;
+  if (popT <= 0) {
+    popT = 0.9;
+    const owned = BIZ.map((b, i) => [b, i]).filter(([b]) => S.biz[b.id]);
+    if (owned.length) { const [b, i] = owned[Math.floor(Math.random() * owned.length)]; const [x, y] = screenOf(new THREE.Vector3(SPOTS[i][0], 6 + i * 0.7, SPOTS[i][1])); pop("+" + money(b.inc * S.biz[b.id] * mult() * 0.9), x - 20, y); }
+  }
+  // milestones give Bricks
+  for (const [goal, br] of MILESTONES) if (S.total >= goal && !S.ms[goal]) { S.ms[goal] = 1; reward(br, `Earned ${money(goal)}!`); }
+  uiT -= dt; if (uiT <= 0) { uiT = 0.25; hud(); drawList(); }
+  saveT -= dt; if (saveT <= 0) { saveT = 10; S.last = Date.now(); writeSave(S); }
+}
+function hud() {
+  $("cash").textContent = money(S.cash);
+  const cap = safeCap(), safePct = S.cash > 0 ? Math.min(100, cap / S.cash * 100) : 100;
+  $("safebar").style.width = safePct + "%";
+  $("safetxt").textContent = exposed() > 0 ? `🔒 ${money(Math.min(S.cash, cap))} hidden · ⚠️ ${money(exposed())} exposed` : `🔒 All ${money(S.cash)} hidden (room for ${money(cap)})`;
+  $("rate").textContent = `${money(income())}/s${S.ids ? ` · ${S.ids} disguise${S.ids > 1 ? "s" : ""} (+${S.ids * 50}%)` : ""}`;
+}
+let listKey = "";
+function drawList() {
+  const el = $("list");
+  if (tab === "biz") {
+    const html = `<div class="tx-buyn">${[1, 10, "max"].map(n => `<button data-n="${n}" class="${buyN === n ? "on" : ""}">${n === "max" ? "Max" : "×" + n}</button>`).join("")}</div>` +
+      BIZ.map((b, i) => {
+        const have = S.biz[b.id] || 0, n = buyN === "max" ? Math.max(1, maxN(b)) : buyN, c = costN(b, n), locked = i > 0 && !(S.biz[BIZ[i - 1].id] > 0) && !have;
+        return `<div class="tx-row ${locked ? "locked" : ""}"><div class="ic" style="background:${b.c}">${b.e}</div><div><b>${locked ? "???" : b.n}</b> <span style="color:#94a3b8;font-weight:900">×${have}</span><small>${locked ? "Buy the one above first" : `${money(b.inc * mult())}/s each`}</small></div><button data-b="${b.id}" data-bn="${n}" ${locked || S.cash < c ? "disabled" : ""}>${n > 1 ? `×${n} ` : ""}${money(c)}</button></div>`;
+      }).join("");
+    set(el, html);
+  } else if (tab === "hide") {
+    set(el, `<div class="tx-note">🔒 Hidden: ${money(Math.min(S.cash, safeCap()))} / ${money(safeCap())}. Agent Audit takes ${Math.round(auditCut() * 100)}% of the cash you <b>haven't</b> hidden.</div>` +
+      HIDE.map(h => { const lv = S.hide[h.id] || 0, c = hideCost(h); return `<div class="tx-row"><div class="ic" style="background:${h.c}">${h.e}</div><div><b>${h.n}</b> <span style="color:#94a3b8;font-weight:900">Lv ${lv}</span><small>Hides ${money(h.cap * lv)} → ${money(h.cap * (lv + 1))}</small></div><button data-h="${h.id}" ${S.cash < c ? "disabled" : ""}>${money(c)}</button></div>`; }).join(""));
+  } else {
+    const g = idGain();
+    set(el, `<div class="tx-note">🥸 Time for a <b>new identity</b>! Put on a disguise and start over: your cash, businesses and hiding spots reset, but every disguise makes all your money <b>+50%</b> forever.<br><br>You have <b>${S.ids}</b> disguise${S.ids === 1 ? "" : "s"}: ${S.ids ? DISGUISES.slice(0, Math.min(S.ids, DISGUISES.length)).join(" ") + (S.ids > DISGUISES.length ? " …" : "") : "none yet"}.<br>Agent Audit has visited ${S.audits} times: you made him run ${S.dodged} times, and he took ${money(S.taken)}.</div>
+      <button class="tx-big" id="newid" ${g < 1 ? "disabled" : ""}>🥸 New identity: +${g} disguise${g === 1 ? "" : "s"}<small>${g < 1 ? `Earn ${money(1e9)} this run (${money(S.run)} so far)` : `Needs ${money(1e9 * (g + 1) ** 2)} for +${g + 1}`}</small></button>`);
+  }
+}
+function set(el, html) { if (html !== listKey) { listKey = html; el.innerHTML = html; } }
+$("tabs").onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; tab = b.dataset.t; $("tabs").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); drawList(); };
+// (pointerdown, so the list redrawing 4 times a second can't eat a click)
+$("list").addEventListener("pointerdown", e => {
+  const t = e.target.closest("button"); if (!t || t.disabled || !S) return;
+  if (t.dataset.n) { buyN = t.dataset.n === "max" ? "max" : +t.dataset.n; drawList(); return; }
+  if (t.dataset.b) {
+    const b = BIZ.find(x => x.id === t.dataset.b), n = +t.dataset.bn, c = costN(b, n);
+    if (S.cash < c) return;
+    S.cash -= c; S.biz[b.id] = (S.biz[b.id] || 0) + n; sfx("ding", 0.3); place();
+  }
+  if (t.dataset.h) {
+    const h = HIDE.find(x => x.id === t.dataset.h), c = hideCost(h);
+    if (S.cash < c) return;
+    S.cash -= c; S.hide[h.id] = (S.hide[h.id] || 0) + 1; sfx("powerup", 0.3); place();
+  }
+  if (t.id === "newid") {
+    const g = idGain(); if (g < 1) return;
+    S.ids += g; S.cash = 0; S.run = 0; S.biz = {}; S.hide = {}; A.on = false; agent.visible = false; A.next = 40; $("alert").hidden = true;
+    sfx("levelup"); toast(`🥸 New identity! You now have ${S.ids} disguises (+${S.ids * 50}% money)`); reward(5 * g, "New identity!"); place(); writeSave(S);
+  }
+  hud(); drawList();
+});
+// show the buildings and hiding spots you own (buildings grow a bit with every 10 you own)
+function place() {
+  BIZ.forEach((b, i) => { const n = S.biz[b.id] || 0; bizModels[i].visible = n > 0; bizModels[i].scale.setScalar(1 + Math.min(0.6, Math.floor(n / 10) * 0.08)); });
+  HIDE.forEach((h, i) => { const lv = S.hide[h.id] || 0; hideModels[i].visible = lv > 0; hideModels[i].scale.setScalar(1 + Math.min(0.8, lv * 0.05)); });
+}
+
+startGame("tax", async () => {
+  S = Object.assign(fresh(), (await loadSave()) || {});
+  // offline: businesses kept going at half speed (up to 8 hours). Agent Audit was asleep.
+  const away = Math.min(8 * 3600, Math.max(0, (Date.now() - (S.last || Date.now())) / 1000));
+  if (away > 60 && income() > 0) { const got = income() * away * 0.5; earn(got); toast(`💤 While you were away (${Math.round(away / 60)} min) your businesses made ${money(got)}!`); }
+  place(); resize(); hud(); drawList();
+  mountLeaderboard($("lb"), "Most money earned");
+  $("loading").style.display = "none";
+  setInterval(() => { if (S && S.total > (S.subT || 0) * 1.05) { S.subT = S.total; submitScore(Math.floor(S.total)).catch(() => {}); } }, 30000);
+  addEventListener("pagehide", () => { S.last = Date.now(); writeSave(S); });
+});
+requestAnimationFrame(frame);
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__tx = { get S() { return S; }, A, startAudit, income, safeCap, exposed, place, hitAgent, agentXY: () => screenOf(agent.position.clone().add(new THREE.Vector3(0, 3, 0))) };
+</script>
+</body>
+</html>

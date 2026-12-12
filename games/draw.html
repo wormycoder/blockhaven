@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Draw Me</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  .gstage { background: linear-gradient(135deg, #312e81, #6d28d9 60%, #db2777); display: grid; grid-template-columns: 220px 1fr 280px; gap: 12px; padding: 12px; }
+  .dm-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .dm-card { background: rgba(15,12,40,.82); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 12px; }
+  .dm-card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 900; }
+  .dm-players { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+  .dm-players li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: rgba(255,255,255,.05); font-weight: 800; font-size: 14px; }
+  .dm-players li.me { outline: 2px solid #60a5fa; }
+  .dm-players li.ok { background: rgba(34,197,94,.25); }
+  .dm-players li b { margin-left: auto; color: #fde047; }
+  .dm-players li .rk { width: 22px; color: #c4b5fd; font-weight: 900; }
+  .dm-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+  .dm-top { display: flex; align-items: center; gap: 12px; background: rgba(15,12,40,.82); border-radius: 16px; padding: 8px 14px; }
+  .dm-timer { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 20px; background: #fde047; color: #111827; flex: none; }
+  .dm-word { flex: 1; text-align: center; font-weight: 900; font-size: clamp(18px, 2.6vw, 30px); letter-spacing: 6px; }
+  .dm-word small { display: block; letter-spacing: 0; font-size: 12px; color: #c4b5fd; }
+  .dm-round { font-weight: 900; color: #c4b5fd; font-size: 13px; text-align: right; }
+  .dm-board { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; }
+  #pad { background: #fff; border-radius: 16px; box-shadow: 0 20px 50px rgba(0,0,0,.35); touch-action: none; max-width: 100%; max-height: 100%; }
+  .dm-over { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(15,12,40,.7); border-radius: 16px; text-align: center; padding: 20px; }
+  .dm-over h2 { font-size: 30px; font-weight: 900; margin: 0 0 6px; }
+  .dm-over p { font-weight: 800; color: #ddd6fe; }
+  .dm-choices { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
+  .dm-choices button { padding: 14px 22px; border-radius: 14px; border: 0; background: #fde047; color: #111827; font-weight: 900; font-size: 20px; cursor: pointer; box-shadow: 0 4px 0 #a16207; }
+  .dm-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: rgba(15,12,40,.82); border-radius: 16px; padding: 8px 12px; }
+  .dm-tools .sw { width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(255,255,255,.3); cursor: pointer; }
+  .dm-tools .sw.on { border-color: #fff; transform: scale(1.15); }
+  .dm-tools .sz { width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,.1); border: 2px solid transparent; display: grid; place-items: center; cursor: pointer; }
+  .dm-tools .sz.on { border-color: #fde047; }
+  .dm-tools .sz i { background: #fff; border-radius: 50%; display: block; }
+  .dm-tools button.t { border: 0; border-radius: 10px; padding: 8px 12px; background: rgba(255,255,255,.12); color: #fff; font-weight: 900; cursor: pointer; }
+  .dm-tools button.t.on { background: #fde047; color: #111827; }
+  .dm-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .dm-msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 14px; font-weight: 700; padding-right: 4px; min-height: 120px; }
+  .dm-msgs div b { color: #c4b5fd; } .dm-msgs .sys { color: #4ade80; font-weight: 900; } .dm-msgs .close { color: #fde047; } .dm-msgs .g { color: #86efac; } .dm-msgs .info { color: #93c5fd; }
+  .dm-chat form { display: flex; gap: 6px; margin-top: 8px; }
+  .dm-chat input { flex: 1; min-width: 0; background: #0f0c28; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; padding: 10px; color: #fff; font: inherit; font-weight: 700; }
+  @media (max-width: 900px) { .gstage { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; overflow-y: auto; } .dm-col.left { order: 2; } .dm-col.right { order: 3; } }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <div class="dm-col left"><div class="dm-card" style="flex:1;min-height:0;display:flex;flex-direction:column"><h3 id="ptitle">Players</h3><ul class="dm-players" id="players"></ul></div><div class="dm-card" id="lb"></div></div>
+  <div class="dm-main">
+    <div class="dm-top"><div class="dm-timer" id="timer">–</div><div class="dm-word" id="word">Waiting…<small id="wordsub"></small></div><div class="dm-round" id="round"></div></div>
+    <div class="dm-board"><canvas id="pad" width="1000" height="700"></canvas><div class="dm-over" id="over"><div><h2>🎨 Draw Me</h2><p id="over-p">Waiting for one more player…</p><div class="dm-choices" id="choices"></div></div></div></div>
+    <div class="dm-tools" id="tools" hidden></div>
+  </div>
+  <div class="dm-col right"><div class="dm-card dm-chat"><h3>💬 Guess here</h3><div class="dm-msgs" id="msgs"></div><form id="form"><input id="guess" maxlength="60" placeholder="Type your guess…" autocomplete="off"><button class="btn btn-primary btn-sm">Send</button></form></div></div>
+  <div class="loading-overlay" id="loading">Sharpening pencils…</div>
+</div>
+<script src="../js/rescue.js"></script>
+<script type="module">
+// 🎨 Draw Me: take turns drawing a secret word while everyone else guesses it in the chat.
+//
+// How it works (online, data in draw/ in the database):
+//  - draw/players: everyone here (name, score, when they joined). The player who joined first runs the game
+//    (picks who draws, keeps the time). If they leave, the next one takes over automatically.
+//  - The drawer picks 1 of 3 words. Only a "fingerprint" of the word (a hash) goes in the database, so
+//    nobody can peek: your game checks your guess by making the fingerprint of what you typed.
+//  - Strokes go in draw/strokes as you draw (and draw/live shows the line you're drawing right now).
+//  - Guess fast for more points (up to 300). The drawer gets 60 for everyone who guesses. Letters get revealed
+//    as time runs out. 3 rounds, then the podium!
+import { startGame, submitScore, reward, mountLeaderboard, toast, esc, G } from "../js/game-common.js";
+import { db, ref, get, set, update, push, remove, onValue, onDisconnect, query, limitToLast, serverTimestamp, increment } from "../js/firebase.js";
+import { sfx } from "../js/fx.js";
+
+const $ = id => document.getElementById(id);
+const R = "draw", ROUNDS = 3, DRAW_S = 80, CHOOSE_S = 12, REVEAL_S = 6, END_S = 10;
+const WORDS = ("apple banana pizza burger cake cookie donut icecream carrot cheese sandwich taco popcorn cat dog fish bird horse rabbit snake turtle frog lion tiger elephant giraffe monkey penguin shark octopus spider bee butterfly dragon unicorn robot alien ghost zombie wizard pirate ninja king queen princess knight " +
+  "house castle tree flower sun moon star rainbow cloud rain snowman volcano mountain island beach river bridge rocket airplane car bus train boat bike skateboard helicopter tractor " +
+  "phone computer television camera guitar drum piano trumpet book pencil scissors clock lamp chair bed door window key lock umbrella hat shoe glasses backpack crown sword shield bow arrow " +
+  "ball soccer basketball football baseball trophy medal kite balloon present candle gift tent campfire fishing ladder bucket hammer magnet treasure map compass anchor").split(" ");
+const COLORS = ["#111827", "#ffffff", "#ef4444", "#f97316", "#facc15", "#22c55e", "#3b82f6", "#a855f7", "#ec4899", "#92400e", "#64748b", "#06b6d4"];
+// a word's fingerprint (FNV-1a hash mixed with the turn id, so the same word looks different each turn)
+const hash = (turn, w) => { let h = 2166136261; for (const ch of `${turn}:${w.trim().toLowerCase()}`) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+const norm = s => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+// "close": is the word one typo away from what you typed? Try every 1-letter change of your guess against the
+// fingerprint (a few hundred tries, instant), so we never need to know the word itself.
+function isClose(turn, guess, target) {
+  const A = "abcdefghijklmnopqrstuvwxyz ";
+  for (let i = 0; i <= guess.length; i++) {
+    if (i < guess.length && hash(turn, guess.slice(0, i) + guess.slice(i + 1)) === target) return true;             // one letter too many
+    for (const c of A) {
+      if (hash(turn, guess.slice(0, i) + c + guess.slice(i)) === target) return true;                                  // one letter missing
+      if (i < guess.length && hash(turn, guess.slice(0, i) + c + guess.slice(i + 1)) === target) return true;          // one wrong letter
+    }
+    if (i < guess.length - 1 && hash(turn, guess.slice(0, i) + guess[i + 1] + guess[i] + guess.slice(i + 2)) === target) return true;   // two letters swapped
+  }
+  return false;
+}
+
+let me = null, myName = "Player", clockOff = 0;
+let players = {}, st = {}, stLoaded = false, strokes = [], live = null, correct = {};
+const now = () => Date.now() + clockOff;
+let myWord = null;   // the drawer's game remembers the real word for its own turn
+
+// ---------------- the drawing pad ----------------
+const pad = $("pad"), g = pad.getContext("2d");
+let color = "#111827", size = 8, tool = "pen", cur = null, liveT = 0;
+function fitPad() {
+  const box = pad.parentElement.getBoundingClientRect(), k = Math.min(box.width / 1000, box.height / 700);
+  pad.style.width = 1000 * k + "px"; pad.style.height = 700 * k + "px";
+}
+addEventListener("resize", fitPad);
+function strokeOn(s) {
+  const pts = String(s.p || "").split(" ").map(q => q.split(",").map(Number)).filter(q => q.length === 2 && q.every(Number.isFinite));
+  if (!pts.length) return;
+  g.strokeStyle = s.c; g.fillStyle = s.c; g.lineWidth = s.w; g.lineCap = g.lineJoin = "round";
+  if (s.f) { g.fillRect(0, 0, 1000, 700); return; }   // (the fill-everything bucket)
+  g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+  if (pts.length === 1) g.lineTo(pts[0][0] + 0.1, pts[0][1]);
+  for (const [x, y] of pts.slice(1)) g.lineTo(x, y);
+  g.stroke();
+}
+function redraw() {
+  g.fillStyle = "#fff"; g.fillRect(0, 0, 1000, 700);
+  strokes.forEach(strokeOn);
+  if (live && live.by !== me) strokeOn(live);
+  if (cur) strokeOn(cur);
+}
+const iDraw = () => st.phase === "draw" && st.drawer === me;
+const pos = e => { const r = pad.getBoundingClientRect(); return [Math.round(((e.clientX - r.left) / r.width) * 1000), Math.round(((e.clientY - r.top) / r.height) * 700)]; };
+pad.addEventListener("pointerdown", e => {
+  if (!iDraw()) return;
+  pad.setPointerCapture(e.pointerId);
+  if (tool === "fill") { push(ref(db, `${R}/strokes/${st.turn}`), { c: color, w: 1, p: "0,0", f: 1 }); return; }
+  cur = { c: tool === "eraser" ? "#ffffff" : color, w: tool === "eraser" ? size * 2.5 : size, p: pos(e).join(",") };
+  redraw();
+});
+pad.addEventListener("pointermove", e => {
+  if (!cur) return;
+  const [x, y] = pos(e), pts = cur.p.split(" "), [lx, ly] = pts[pts.length - 1].split(",").map(Number);
+  if (Math.hypot(x - lx, y - ly) < 3) return;
+  cur.p += ` ${x},${y}`;
+  redraw();
+  // the line you're drawing right now, for everyone else (a few times a second)
+  if (performance.now() - liveT > 120) { liveT = performance.now(); set(ref(db, `${R}/live`), { ...cur, by: me }).catch(() => {}); }
+});
+function endStroke() {
+  if (!cur) return;
+  const s = cur; cur = null;
+  if (s.p.length < 30000) push(ref(db, `${R}/strokes/${st.turn}`), { c: s.c, w: s.w, p: s.p });
+  set(ref(db, `${R}/live`), null).catch(() => {});
+}
+pad.addEventListener("pointerup", endStroke); pad.addEventListener("pointercancel", endStroke);
+let strokeKeys = [];
+let toolsKey = "";
+function drawTools(force) {
+  const key = iDraw() ? `${st.turn}|${color}|${size}|${tool}` : "";
+  if (key === toolsKey && !force) return;
+  toolsKey = key;
+  $("tools").hidden = !iDraw();
+  if (!iDraw()) return;
+  $("tools").innerHTML = COLORS.map(c => `<span class="sw ${c === color && tool !== "eraser" ? "on" : ""}" data-c="${c}" style="background:${c}"></span>`).join("") +
+    [4, 8, 16, 30].map(s => `<span class="sz ${s === size ? "on" : ""}" data-s="${s}"><i style="width:${Math.max(4, s / 1.4)}px;height:${Math.max(4, s / 1.4)}px"></i></span>`).join("") +
+    `<button class="t ${tool === "pen" ? "on" : ""}" data-t="pen">✏️</button><button class="t ${tool === "eraser" ? "on" : ""}" data-t="eraser">🧽</button><button class="t ${tool === "fill" ? "on" : ""}" data-t="fill" title="Fill everything">🪣</button><button class="t" data-t="undo">↶ Undo</button><button class="t" data-t="clear">🗑 Clear</button>`;
+}
+$("tools").addEventListener("click", e => {
+  const c = e.target.closest("[data-c]"), s = e.target.closest("[data-s]"), t = e.target.closest("[data-t]");
+  if (c) { color = c.dataset.c; if (tool === "eraser") tool = "pen"; }
+  if (s) size = +s.dataset.s;
+  if (t) {
+    if (t.dataset.t === "undo") { const k = strokeKeys[strokeKeys.length - 1]; if (k) remove(ref(db, `${R}/strokes/${st.turn}/${k}`)); }
+    else if (t.dataset.t === "clear") remove(ref(db, `${R}/strokes/${st.turn}`));
+    else tool = t.dataset.t;
+  }
+  drawTools();
+});
+
+// ---------------- chat & guessing ----------------
+let msgs = [], localMsgs = [];
+function drawMsgs() {
+  const guessedMe = !!correct[me] || st.drawer === me;
+  const el = $("msgs"), atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  const all = [...msgs, ...localMsgs].sort((a, b) => (a.t || 0) - (b.t || 0));
+  el.innerHTML = all.filter(m => !m.g || guessedMe || st.phase !== "draw").map(m => m.sys ? `<div class="${m.cls || "sys"}">${esc(m.text)}</div>` : `<div class="${m.g ? "g" : ""}"><b>${esc(m.n)}:</b> ${esc(m.text)}</div>`).join("");
+  if (atBottom) el.scrollTop = el.scrollHeight;
+}
+const localMsg = (text, cls) => { localMsgs.push({ sys: 1, text, cls, t: now() }); localMsgs = localMsgs.slice(-20); drawMsgs(); };
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const text = $("guess").value.trim().slice(0, 60); $("guess").value = "";
+  if (!text) return;
+  // is it the word? (only while drawing, not the drawer, not if you already got it)
+  if (st.phase === "draw" && st.drawer !== me && !correct[me] && st.hash) {
+    if (hash(st.turn, norm(text)) === st.hash) {
+      const left = Math.max(0, (st.end - now()) / 1000), pts = Math.round(80 + 220 * (left / DRAW_S));
+      await set(ref(db, `${R}/correct/${st.turn}/${me}`), { n: myName, pts, t: serverTimestamp() });
+      await update(ref(db, `${R}/players/${me}`), { score: increment(pts) });
+      push(ref(db, `${R}/chat`), { sys: 1, text: `✅ ${myName} guessed the word! (+${pts})`, t: serverTimestamp() });
+      sfx("ding", 0.5); reward(2, "Guessed it!");
+      return;
+    }
+    // a close guess only tells YOU
+    if (norm(text).length <= 24 && isClose(st.turn, norm(text), st.hash)) localMsg(`"${text}" is close!`, "close");
+  }
+  push(ref(db, `${R}/chat`), { n: myName, uid: me, text, g: !!(st.phase === "draw" && (correct[me] || st.drawer === me)), t: serverTimestamp() });
+});
+
+// ---------------- the game, run by the host ----------------
+const active = () => Object.entries(players).filter(([, p]) => p && p.t && now() - p.t < 25000).sort((a, b) => (a[1].j || 0) - (b[1].j || 0) || (a[0] < b[0] ? -1 : 1));
+const isHost = () => active()[0]?.[0] === me;
+async function hostTick() {
+  if (!isHost() || !stLoaded) return;   // (never act before we've seen the real game state)
+  const act = active(), ids = act.map(x => x[0]), n = now();
+  const S = st;
+  if (!S.phase || S.phase === "wait") {
+    if (ids.length >= 2) {
+      // start a game: everyone's score back to 0, the order is who joined first
+      const up = {}; ids.forEach(u => (up[`${R}/players/${u}/score`] = 0));
+      await update(ref(db), up);
+      return startTurn({ order: ids, drawn: [], round: 1 });
+    }
+    return;
+  }
+  // the drawer left: skip their turn
+  if ((S.phase === "choose" || S.phase === "draw") && !ids.includes(S.drawer)) return toReveal(S, "The drawer left!");
+  if (S.phase === "choose" && n > S.end) return toReveal(S, "Nobody picked a word.");
+  if (S.phase === "draw") {
+    const guessers = ids.filter(u => u !== S.drawer), got = guessers.filter(u => correct[u]);
+    if (n > S.end || (guessers.length && got.length === guessers.length)) return toReveal(S);
+  }
+  if (S.phase === "reveal" && n > S.end) {
+    // next: the first player (in joining order) who hasn't drawn yet this round; latecomers go at the end
+    let round = S.round || 1, drawn = [...(S.drawn || []), S.drawer];
+    const order = [...(S.order || []).filter(u => ids.includes(u)), ...ids.filter(u => !(S.order || []).includes(u))];
+    if (!order.some(u => !drawn.includes(u))) { round++; drawn = []; }
+    if (round > ROUNDS || ids.length < 2) return set(ref(db, `${R}/state`), { phase: "end", end: n + END_S * 1000, turn: S.turn });
+    return startTurn({ order, drawn, round });
+  }
+  if (S.phase === "end" && n > S.end) {
+    // tidy the chat (keep the last 40 messages) and wait for the next game
+    get(ref(db, `${R}/chat`)).then(c => { const keys = Object.keys(c.val() || {}); const up = {}; keys.slice(0, Math.max(0, keys.length - 40)).forEach(k => (up[`${R}/chat/${k}`] = null)); if (keys.length > 40) update(ref(db), up); }).catch(() => {});
+    return set(ref(db, `${R}/state`), { phase: "wait", turn: (S.turn || 0) + 1 });
+  }
+}
+function startTurn({ order, drawn, round }) {
+  const drawer = order.find(u => !drawn.includes(u)), turn = (st.turn || 0) + 1;
+  remove(ref(db, `${R}/strokes`)).catch(() => {});
+  remove(ref(db, `${R}/correct`)).catch(() => {});
+  return set(ref(db, `${R}/state`), { phase: "choose", drawer, drawerName: players[drawer]?.n || "Player", order, drawn, round, turn, end: now() + CHOOSE_S * 1000 });
+}
+function toReveal(S, why) {
+  return update(ref(db, `${R}/state`), { phase: "reveal", end: now() + REVEAL_S * 1000, why: why || null });
+}
+
+// ---------------- the drawer's game: choose a word, reveal letters, tell everyone the answer ----------------
+let choiceTurn = 0, hintStep = 0, revealedTurn = 0;
+function drawerTick() {
+  if (st.drawer !== me) return;
+  if (st.phase === "choose" && choiceTurn !== st.turn) {
+    choiceTurn = st.turn;
+    const pick = [...WORDS].sort(() => Math.random() - 0.5).slice(0, 3);
+    $("choices").innerHTML = pick.map(w => `<button data-w="${w}">${w}</button>`).join("");
+    $("choices").onclick = e => { const b = e.target.closest("[data-w]"); if (b) chooseWord(b.dataset.w); };
+  }
+  if (st.phase === "draw" && myWord) {
+    // reveal a letter at 50% and another at 75% of the time
+    const frac = 1 - (st.end - now()) / (DRAW_S * 1000), want = frac > 0.75 ? 2 : frac > 0.5 ? 1 : 0;
+    if (want > hintStep) {
+      hintStep = want;
+      const h = [...(st.hint || "")], hidden = h.map((c, i) => (c === "_" ? i : -1)).filter(i => i >= 0);
+      if (hidden.length > 1) { const i = hidden[Math.floor(Math.random() * hidden.length)]; h[i] = myWord[i]; update(ref(db, `${R}/state`), { hint: h.join("") }); }
+    }
+  }
+  if (st.phase === "reveal" && myWord && revealedTurn !== st.turn) {
+    revealedTurn = st.turn;
+    update(ref(db, `${R}/state`), { word: myWord });
+  }
+}
+function chooseWord(w) {
+  if (st.phase !== "choose" || st.drawer !== me) return;
+  myWord = w; hintStep = 0; color = "#111827"; tool = "pen";
+  update(ref(db, `${R}/state`), { phase: "draw", hash: hash(st.turn, w), len: w.length, hint: w.replace(/[a-z]/g, "_"), end: now() + DRAW_S * 1000 });
+}
+
+// ---------------- showing the state ----------------
+let lastPhase = "", lastTurn = 0, paidEnd = 0;
+function drawState() {
+  const S = st, drawer = S.drawer === me;
+  const left = S.end ? Math.max(0, Math.ceil((S.end - now()) / 1000)) : null;
+  $("timer").textContent = left != null && S.phase !== "wait" ? left : "–";
+  $("timer").style.background = left != null && left <= 10 && S.phase === "draw" ? "#ef4444" : "#fde047";
+  $("round").textContent = S.round ? `Round ${Math.min(S.round, ROUNDS)} / ${ROUNDS}` : "";
+  const over = $("over");
+  if (!S.phase || S.phase === "wait") {
+    $("word").innerHTML = `Waiting…<small id="wordsub">${active().length < 2 ? "Need at least 2 players" : "Starting!"}</small>`;
+    over.hidden = false; $("over-p").textContent = active().length < 2 ? "Waiting for one more player… invite a friend!" : "Get ready!"; $("choices").innerHTML = "";
+  } else if (S.phase === "choose") {
+    $("word").innerHTML = drawer ? `Pick a word!<small>Only you can see these</small>` : `${esc(S.drawerName)} is choosing…<small>Get ready to guess</small>`;
+    over.hidden = false; over.querySelector("h2").textContent = drawer ? "✏️ Your turn to draw!" : "🤔 Choosing a word…"; $("over-p").textContent = drawer ? "Pick a word:" : `${S.drawerName} is picking what to draw.`;
+    if (!drawer) $("choices").innerHTML = "";
+  } else if (S.phase === "draw") {
+    over.hidden = true;
+    $("word").innerHTML = drawer ? `${esc(myWord || "")}<small>Draw it! No letters or numbers</small>` : `${esc((S.hint || "").split("").join(" "))}<small>${correct[me] ? "✅ You got it! Your chat only shows to people who guessed" : `${S.len} letters`}</small>`;
+  } else if (S.phase === "reveal") {
+    over.hidden = false; over.querySelector("h2").textContent = `The word was: ${S.word || "?"}`;
+    const got = Object.values(correct).length;
+    $("over-p").textContent = S.why || (got ? `${got} player${got === 1 ? "" : "s"} guessed it!` : "Nobody guessed it!");
+    $("choices").innerHTML = ""; $("word").innerHTML = `${esc(S.word || "?")}<small>Next turn soon…</small>`;
+  } else if (S.phase === "end") {
+    const top = active().map(([u, p]) => [u, p]).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
+    over.hidden = false; over.querySelector("h2").textContent = "🏆 Game over!";
+    $("over-p").innerHTML = top.slice(0, 3).map(([u, p], i) => `${["🥇", "🥈", "🥉"][i]} ${esc(p.n)} · ${p.score || 0}`).join("<br>");
+    $("choices").innerHTML = ""; $("word").innerHTML = `Game over!<small>A new game starts soon</small>`;
+    if (paidEnd !== S.turn) {
+      paidEnd = S.turn;
+      const myScore = players[me]?.score || 0, rank = top.findIndex(([u]) => u === me);
+      if (myScore > 0) { submitScore(myScore).catch(() => {}); if (rank >= 0 && rank < 3) reward([10, 6, 4][rank], `${["1st", "2nd", "3rd"][rank]} place!`); }
+    }
+  }
+  if (S.phase !== lastPhase || S.turn !== lastTurn) {
+    if (S.phase === "draw" && S.turn !== lastTurn || (S.phase === "draw" && lastPhase !== "draw")) { localMsg(`✏️ ${S.drawerName} is drawing now!`, "info"); if (S.drawer === me) sfx("go", 0.4); }
+    if (S.phase === "reveal") sfx("ding", 0.3);
+    if (S.drawer !== me) myWord = null;
+    lastPhase = S.phase; lastTurn = S.turn;
+  }
+  // tell the chat the answer once the drawer's game has shared it
+  if (S.phase === "reveal" && S.word && wordLogged !== S.turn) { wordLogged = S.turn; localMsg(`The word was "${S.word}"`, "info"); }
+  drawTools();
+}
+let wordLogged = 0;
+function drawPlayers() {
+  const act = active().sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
+  $("ptitle").textContent = `Players (${act.length})`;
+  $("players").innerHTML = act.map(([u, p], i) => `<li class="${u === me ? "me" : ""} ${correct[u] ? "ok" : ""}"><span class="rk">#${i + 1}</span>${st.drawer === u && (st.phase === "draw" || st.phase === "choose") ? "✏️ " : correct[u] ? "✅ " : ""}${esc(p.n)}<b>${p.score || 0}</b></li>`).join("");
+}
+
+startGame("draw", async (G2) => {
+  me = G.user.uid; myName = (G.profile.username || "Player").slice(0, 20);
+  onValue(ref(db, ".info/serverTimeOffset"), s => (clockOff = +s.val() || 0), () => {});
+  // join: my player entry (removed by the server if I disconnect), stamped every 8 s
+  const myRef = ref(db, `${R}/players/${me}`);
+  onDisconnect(myRef).remove().catch(() => {});
+  await set(myRef, { n: myName, score: 0, j: serverTimestamp(), t: serverTimestamp() }).catch(() => toast("Couldn't join. Re-paste database.rules.json in Firebase.", "err"));
+  setInterval(() => update(myRef, { t: serverTimestamp(), n: myName }).catch(() => {}), 8000);
+  onValue(ref(db, `${R}/players`), s => { players = s.val() || {}; drawPlayers(); }, () => {});
+  onValue(ref(db, `${R}/state`), s => {
+    const prevTurn = st.turn; st = s.val() || {}; stLoaded = true;
+    if (st.turn !== prevTurn) { strokes = []; strokeKeys = []; correct = {}; live = null; redraw(); }
+    drawState(); drawPlayers(); drawMsgs();
+  }, () => {});
+  let strokeUnsub = null, correctUnsub = null, watchingTurn = null;
+  const paidFor = new Set();   // (guessers the drawer already got points for)
+  setInterval(() => {
+    // follow the current turn's strokes and correct guesses
+    if (st.turn !== watchingTurn) {
+      watchingTurn = st.turn; strokeUnsub?.(); correctUnsub?.();
+      strokeUnsub = onValue(ref(db, `${R}/strokes/${st.turn}`), s => { const v = s.val() || {}; strokeKeys = Object.keys(v); strokes = Object.values(v); redraw(); }, () => {});
+      correctUnsub = onValue(ref(db, `${R}/correct/${st.turn}`), s => {
+        const v = s.val() || {}, fresh = Object.keys(v).filter(u => !correct[u]);
+        correct = v; drawPlayers(); drawState(); drawMsgs();
+        // the drawer earns 60 for every new guesser
+        const newOnes = Object.keys(v).filter(u => !paidFor.has(`${st.turn}:${u}`));
+        if (st.drawer === me && newOnes.length) { newOnes.forEach(u => paidFor.add(`${st.turn}:${u}`)); update(myRef, { score: increment(60 * newOnes.length) }).catch(() => {}); }
+      }, () => {});
+    }
+    hostTick(); drawerTick(); drawState();
+  }, 400);
+  onValue(ref(db, `${R}/live`), s => { live = s.val(); redraw(); }, () => {});
+  onValue(query(ref(db, `${R}/chat`), limitToLast(40)), s => {
+    msgs = Object.values(s.val() || {});
+    drawMsgs();
+  }, () => {});
+  mountLeaderboard($("lb"), "Best game");
+  fitPad(); redraw();
+  $("loading").style.display = "none";
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__dm = { get st() { return st; }, get players() { return players; }, chooseWord, hash, get myWord() { return myWord; }, get correct() { return correct; }, get paid() { return [...paidFor]; } };
+});
+</script>
+</body>
+</html>

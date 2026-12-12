@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Zombie Apocalypse</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  .z-hud { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 5; pointer-events: none; }
+  .z-hud div { background: rgba(10,11,14,.75); border-radius: 12px; padding: 6px 14px; font-weight: 900; font-size: 17px; white-space: nowrap; }
+  #z-wave { color: #86efac; }
+  #z-coins { color: #fde047; }
+  .z-hp { display: none; position: absolute; left: 12px; bottom: 16px; width: 260px; z-index: 5; pointer-events: none; }
+  .z-hp .bar { height: 20px; border-radius: 10px; background: rgba(0,0,0,.55); overflow: hidden; border: 2px solid rgba(255,255,255,.2); }
+  .z-hp .bar i { display: block; height: 100%; background: linear-gradient(90deg, #ef4444, #22c55e); transition: width .15s; }
+  .z-hp b { font-size: 13px; text-shadow: 0 1px 3px #000; }
+  .z-gun { position: absolute; right: 12px; bottom: 16px; z-index: 5; text-align: right; pointer-events: none; font-weight: 900; text-shadow: 0 1px 3px #000; }
+  .z-gun .ammo { font-size: 30px; }
+  .z-gun .slots { display: flex; gap: 4px; justify-content: flex-end; margin-top: 4px; }
+  .z-gun .slots span { background: rgba(0,0,0,.55); border-radius: 6px; padding: 2px 7px; font-size: 12px; opacity: .65; }
+  .z-gun .slots span.on { background: #16a34a; opacity: 1; }
+  .z-cross { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; z-index: 5; pointer-events: none; }
+  .z-cross::before, .z-cross::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+  .z-cross::before { left: 10px; top: 0; width: 2px; height: 22px; }
+  .z-cross::after { top: 10px; left: 0; width: 22px; height: 2px; }
+  .z-cross.hit::before, .z-cross.hit::after { background: #f87171; }
+  .z-banner { position: absolute; top: 30%; left: 0; right: 0; text-align: center; z-index: 6; font-size: 44px; font-weight: 900; color: #fff; text-shadow: 0 4px 14px rgba(0,0,0,.7); opacity: 0; transition: opacity .4s; pointer-events: none; }
+  .z-banner.show { opacity: 1; }
+  .z-banner small { display: block; font-size: 18px; color: #fde047; }
+  .z-red { position: absolute; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(transparent 45%, rgba(220,38,38,.55)); opacity: 0; transition: opacity .3s; }
+  .z-shop { position: absolute; z-index: 20; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100% - 20px)); max-height: calc(100% - 80px); overflow: auto; background: rgba(20,21,26,.97); border-radius: 16px; padding: 14px; box-shadow: 0 16px 50px rgba(0,0,0,.6); }
+  .z-shop[hidden] { display: none; }
+  .z-shop h2 { margin: 0 0 6px; display: flex; justify-content: space-between; align-items: center; }
+  .z-shop h3 { margin: 12px 0 6px; font-size: 14px; color: var(--muted); }
+  .z-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.05); margin-bottom: 6px; }
+  .z-row .info { flex: 1; } .z-row .info small { display: block; color: var(--muted); font-weight: 700; }
+  .z-row .em { font-size: 26px; width: 34px; text-align: center; }
+  .z-fire { position: absolute; right: 24px; bottom: 120px; width: 86px; height: 86px; border-radius: 50%; z-index: 7; background: rgba(239,68,68,.55); border: 2px solid rgba(255,255,255,.4); font-weight: 900; font-size: 15px; display: none; touch-action: none; }
+  body.touch-ui .z-fire { display: block; }
+  .z-hint { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); z-index: 5; background: rgba(10,11,14,.75); border-radius: 10px; padding: 7px 14px; font-weight: 800; font-size: 13px; color: #cfd2db; white-space: nowrap; pointer-events: none; transition: opacity 1s; }
+  @media (max-width: 700px) { .z-hp { width: 170px; top: 56px; bottom: auto; } .z-hint { display: none; } .z-gun { bottom: 220px; } }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <div id="world" class="world-host"></div>
+  <div class="z-red" id="red"></div>
+  <div class="z-cross" id="cross"></div>
+  <div class="z-hud"><div id="z-wave">Wave 0</div><div id="z-left">Get ready</div><div id="z-coins">🪙 0</div></div>
+  <div class="z-hp"><b id="hp-text">100 / 100</b><div class="bar"><i id="hp-bar" style="width:100%"></i></div></div>
+  <div class="z-gun"><div id="gun-name">Pistol</div><div class="ammo" id="ammo">12 / 12</div><div class="slots" id="slots"></div></div>
+  <div class="z-banner" id="banner"></div>
+  <div class="z-hint" id="hint">Click to lock the mouse, move it to aim · Click / hold to shoot · R reload · 1-7 guns · B shop · Esc frees the mouse</div>
+  <button class="z-fire" id="fireBtn">FIRE</button>
+  <button class="toggle-lb btn btn-ghost btn-sm" id="toggle-lb" style="position:absolute;top:56px;right:12px;z-index:6">🏆</button>
+  <div class="hud-right panel" id="lb" style="position:absolute;top:96px;right:12px;width:230px;z-index:6" hidden></div>
+  <div class="z-shop" id="shop" hidden></div>
+  <div class="overlay" id="over"><div class="box">
+    <h2 id="over-title">🧟 Zombie Apocalypse</h2>
+    <p id="over-text">Zombies are coming in waves. Shoot them, earn coins, and buy better guns and upgrades at the shop (B). How long can you survive?</p>
+    <div class="big" id="over-big"></div>
+    <p id="over-best"></p>
+    <div class="row-btns"><a class="btn btn-ghost" href="../index.html">Leave</a><button class="btn btn-green" id="go">Start</button></div>
+  </div></div>
+  <div class="loading-overlay" id="loading">Boarding up the windows…</div>
+</div>
+<script type="module">
+// Zombie Apocalypse: survive waves of zombies in a little town.
+// - The town is built from engine parts (houses, cars, trees, walls). Zombies aren't parts: they're avatar
+//   models (avatar3d.js) that this file moves itself, sliding around the houses so they don't walk through walls.
+// - Shooting: a ray goes from the camera through the crosshair (or the mouse). Walls stop bullets (the engine's raycast),
+//   and zombies are hit like upright capsules. Headshots do double damage.
+// - Each player fights their own horde (the zombies aren't shared online), but you can see and chat with others.
+import * as THREE from "three";
+import { startGame, submitScore, reward, mountLeaderboard, toast, esc, G, hasPass, loadSave, writeSave } from "../js/game-common.js";
+import { setHealth, hpDie, hpFull } from "../js/healthbar.js";   // ❤️ the default health bar
+import { startWorld } from "../js/engine.js";
+import { registerHacks, hack, mul, val, auraTick } from "../js/admin.js";   // 👑 admin panel
+import { buildAvatar, animateAvatar } from "../js/avatar3d.js";
+import { createFx, sfx } from "../js/fx.js";
+
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+
+// ---------------- the town ----------------
+const SIZE = 70; // the town goes from -70 to 70
+function townParts() {
+  const P = [];
+  const b = (x, y0, z, w, h, d, c, ex = {}) => P.push({ t: "normal", x, y: y0 + h / 2, z, w, h, d, c, ...ex });
+  b(0, -1, 0, SIZE * 2, 1, SIZE * 2, "#3f6b35");                                         // grass
+  b(0, 0, 0, 12, 0.04, SIZE * 2 - 4, "#374151", { nc: true }); b(0, 0, 0, SIZE * 2 - 4, 0.04, 12, "#374151", { nc: true }); // roads
+  for (let k = -60; k <= 60; k += 10) if (Math.abs(k) > 8) { b(0, 0.05, k, 0.5, 0.02, 4, "#facc15", { nc: true }); b(k, 0.05, 0, 4, 0.02, 0.5, "#facc15", { nc: true }); }
+  // walls around the town
+  for (const [x, z, w, d] of [[0, SIZE, SIZE * 2, 2], [0, -SIZE, SIZE * 2, 2], [SIZE, 0, 2, SIZE * 2], [-SIZE, 0, 2, SIZE * 2]]) b(x, 0, z, w, 5, d, "#57534e");
+  // houses with roofs, doors and windows
+  const HOUSES = [[-30, -28], [-52, -28], [-30, -52], [30, -28], [52, -30], [28, -52], [-30, 28], [-50, 30], [-30, 52], [30, 30], [52, 28], [30, 52]];
+  const WALLC = ["#fde68a", "#bfdbfe", "#fecaca", "#d9f99d", "#e9d5ff", "#fed7aa"];
+  HOUSES.forEach(([x, z], i) => {
+    const c = WALLC[i % WALLC.length], face = Math.sign(-z) || 1; // doors face the road
+    b(x, 0, z, 12, 7, 10, c);
+    b(x, 7, z - 2.5, 13, 3, 5, "#7f1d1d", { shape: "wedge", ry: 180 }); b(x, 7, z + 2.5, 13, 3, 5, "#7f1d1d", { shape: "wedge" });
+    b(x, 0, z + face * 5.05, 2.4, 4, 0.2, "#78350f", { nc: true });
+    for (const wx of [-3.5, 3.5]) b(x + wx, 3, z + face * 5.05, 2.2, 1.8, 0.2, "#1e293b", { nc: true, glass: true });
+  });
+  // wrecked cars on the roads
+  for (const [x, z, ry, c] of [[-3.5, 22, 10, "#dc2626"], [3.5, -36, -8, "#2563eb"], [25, -3.5, 80, "#16a34a"], [-48, 3, 95, "#f59e0b"], [3, 55, 4, "#7c3aed"]]) {
+    b(x, 0.4, z, 4, 1.4, 8, c, { ry }); b(x, 1.8, z, 3.6, 1.1, 4, "#94a3b8", { ry, glass: true });
+  }
+  // barricades and crates near the middle
+  for (const [x, z] of [[9, 9], [-9, 9], [9, -9], [-9, -9]]) { b(x, 0, z, 2.2, 2.2, 2.2, "#a16207"); b(x + 2.3, 0, z, 2.2, 2.2, 2.2, "#92400e"); }
+  // trees (the trunks block, the leaves are decoration)
+  for (const [x, z] of [[-14, -40], [14, 42], [-60, -60], [60, 60], [60, -60], [-60, 60], [-16, 62], [16, -62], [62, 14], [-62, -14], [44, 12], [-44, -12]]) {
+    b(x, 0, z, 1.3, 4, 1.3, "#713f12");
+    b(x, 3.2, z, 5, 4.5, 5, "#166534", { shape: "ball", nc: true });
+  }
+  // street lamps
+  for (const [x, z] of [[7, 20], [-7, -20], [20, -7], [-20, 7], [7, -50], [-7, 50], [50, 7], [-50, -7]]) {
+    b(x, 0, z, 0.3, 6, 0.3, "#1f2937"); b(x, 6, z, 1, 0.8, 1, "#fde68a", { neon: true, nc: true });
+  }
+  // the shop counter (walk up and press B, or press B anywhere)
+  b(0, 0, -13, 6, 2, 2, "#0f766e"); b(0, 4.5, -13.5, 7, 0.4, 3, "#f59e0b", { nc: true });
+  P.push({ t: "sign", x: 0, y: 0.25, z: -10.5, w: 3, h: 0.5, d: 2, txt: "🛒 Gun shop: press B to buy guns and upgrades" });
+  P.push({ t: "spawn", x: 0, y: 0.05, z: 0, w: 5, h: 0.1, d: 5, c: "#16a34a" });
+  return P;
+}
+const PARTS = townParts();
+// boxes the zombies slide around (anything solid taller than a step)
+const OBST = PARTS.filter(p => !p.nc && p.t !== "spawn" && p.t !== "sign" && p.h > 1 && p.y - p.h / 2 < 2)
+  .map(p => { const turned = Math.abs(((p.ry || 0) + 360) % 180 - 90) < 45; const w = turned ? p.d : p.w, d = turned ? p.w : p.d; return { x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - d / 2, z1: p.z + d / 2 }; })
+  .filter(o => o.x1 - o.x0 < 100); // not the ground
+
+// ---------------- guns, upgrades, zombies ----------------
+const GUNS = [
+  { k: "pistol", n: "Pistol", e: "🔫", dmg: 14, rate: 0.28, mag: 12, reload: 1.1, spread: 0.008, price: 0 },
+  { k: "smg", n: "SMG", e: "💨", dmg: 9, rate: 0.075, mag: 32, reload: 1.5, spread: 0.035, auto: true, price: 300 },
+  { k: "shotgun", n: "Shotgun", e: "💥", dmg: 11, pellets: 8, rate: 0.8, mag: 6, reload: 2.1, spread: 0.085, price: 700 },
+  { k: "rifle", n: "Assault Rifle", e: "🎯", dmg: 22, rate: 0.11, mag: 30, reload: 1.8, spread: 0.018, auto: true, price: 1800 },
+  { k: "sniper", n: "Sniper", e: "🔭", dmg: 140, rate: 1.1, mag: 5, reload: 2.4, spread: 0, pierce: 4, price: 3200 },
+  { k: "minigun", n: "Minigun", e: "⚙️", dmg: 13, rate: 0.042, mag: 160, reload: 3.6, spread: 0.05, auto: true, price: 7500 },
+  { k: "raygun", n: "Ray Gun", e: "🛸", dmg: 75, rate: 0.24, mag: 20, reload: 1.6, spread: 0.004, pierce: 6, price: 16000, color: 0x4ade80 },
+];
+const UPGRADES = [
+  { k: "hp", n: "Tougher", e: "❤️", d: "+25 max health", base: 250, max: 8 },
+  { k: "dmg", n: "Hollow points", e: "💪", d: "+15% damage with every gun", base: 300, max: 10 },
+  { k: "speed", n: "Running shoes", e: "👟", d: "+8% walk speed", base: 250, max: 5 },
+  { k: "regen", n: "Bandages", e: "🩹", d: "Heal 1 more HP per second", base: 400, max: 5 },
+];
+const KINDS = {
+  walker: { hp: 30, speed: 3.1, dmg: 12, coins: 10, scale: 1, skin: "#7bb661" },
+  runner: { hp: 18, speed: 5.8, dmg: 9, coins: 12, scale: 0.9, skin: "#a3c96b" },
+  tank: { hp: 170, speed: 2.1, dmg: 26, coins: 40, scale: 1.5, skin: "#4d7c0f" },
+  boss: { hp: 900, speed: 2.7, dmg: 45, coins: 250, scale: 2.3, skin: "#3f6212" },
+};
+const SHIRTS = ["#475569", "#7c2d12", "#1e3a8a", "#57534e", "#365314", "#701a75"];
+
+// ---------------- game state ----------------
+let world, fx, best = 0, kills = 0, totalKills = 0;
+const S = {
+  on: false, wave: 0, toSpawn: 0, spawnT: 0, breakT: 0, coins: 0, hp: 100,
+  owned: ["pistol"], gun: "pistol", ammo: {}, reloadT: 0, coolT: 0, up: { hp: 0, dmg: 0, speed: 0, regen: 0 }, hurtT: 0,
+};
+const zombies = [];
+const maxHp = () => 100 + 25 * S.up.hp + (hasPass("medic") ? 50 : 0);
+const gunOf = k => GUNS.find(g => g.k === k);
+const coinMult = () => (hasPass("coins2x") ? 2 : 1);
+let firing = false;
+
+function resetRun() {
+  for (const z of zombies) world.scene.remove(z.g);
+  zombies.length = 0;
+  Object.assign(S, { on: true, wave: 0, toSpawn: 0, spawnT: 0, breakT: 4, coins: 0, owned: ["pistol"], gun: "pistol", ammo: {}, reloadT: 0, coolT: 0, up: { hp: 0, dmg: 0, speed: 0, regen: 0 }, hurtT: 0 });
+  S.hp = maxHp();
+  kills = 0;
+  world.respawn();
+  world.setAimMode(true);   // mouse locked + over-the-shoulder camera + you face where you aim (engine.js)
+  drawSlots(); hud();
+}
+
+// ---------------- zombies ----------------
+function spawnZombie(kind) {
+  const K = KINDS[kind], m = 1 + (S.wave - 1) * 0.18;
+  const look = { head: K.skin, arms: K.skin, torso: SHIRTS[Math.floor(Math.random() * SHIRTS.length)], legs: "#3f3f46" };
+  const g = buildAvatar(THREE, look);
+  g.userData.anim = "zombie"; // the Zombie animation pack from the Marketplace: arms out, shuffling
+  g.scale.setScalar(K.scale);
+  // come in from a random spot along the town wall
+  const side = Math.floor(Math.random() * 4), t = rand(-60, 60), e = SIZE - 5;
+  const [x, z] = [[t, e], [t, -e], [e, t], [-e, t]][side];
+  g.position.set(x, 0, z);
+  // a health bar that shows once it's been hurt
+  const bar = new THREE.Group(), bg = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.16), new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false })), fg = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.12), new THREE.MeshBasicMaterial({ color: kind === "boss" ? 0xef4444 : 0x22c55e, depthTest: false }));
+  fg.position.z = 0.01; bg.renderOrder = fg.renderOrder = 9;
+  bar.add(bg, fg); bar.position.y = 2.75; bar.visible = false; g.add(bar);
+  world.scene.add(g);
+  zombies.push({ g, kind, K, hp: K.hp * m, max: K.hp * m, speed: K.speed * (0.9 + Math.random() * 0.2) * (1 + Math.min(0.5, S.wave * 0.02)), dmg: K.dmg * (1 + (S.wave - 1) * 0.06), bar, fg, hitT: 0, t: Math.random() * 10, stuck: 0, side: Math.random() < 0.5 ? 1 : -1 });
+}
+function pushOut(p, r) {
+  for (const o of OBST) {
+    const cx = Math.max(o.x0, Math.min(p.x, o.x1)), cz = Math.max(o.z0, Math.min(p.z, o.z1));
+    const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
+    if (d2 >= r * r) continue;
+    if (d2 > 1e-6) { const d = Math.sqrt(d2); p.x += dx / d * (r - d); p.z += dz / d * (r - d); }
+    else { // centre is inside the box: push out the shortest way
+      const opts = [[o.x0 - r - p.x, 0], [o.x1 + r - p.x, 0], [0, o.z0 - r - p.z], [0, o.z1 + r - p.z]].sort((a, c) => Math.abs(a[0] + a[1]) - Math.abs(c[0] + c[1]));
+      p.x += opts[0][0]; p.z += opts[0][1];
+    }
+  }
+}
+function stepZombies(dt, t) {
+  const me = world.player.pos, cam = world.camera;
+  // 👑 kill aura: hurt every zombie near you a few times a second
+  if (auraTick(dt)) for (const z of [...zombies]) if (z.hp > 0 && Math.hypot(z.g.position.x - me.x, z.g.position.z - me.z) <= val("auraRange")) damage(z, 60, z.g.position.clone().setY(z.g.position.y + 1.5), false);
+  const frozen = hack("freeze");   // 👑 freeze: zombies stand still (and can't bite)
+  for (let i = 0; i < zombies.length; i++) {
+    const z = zombies[i], p = z.g.position, r = 0.45 * z.K.scale;
+    const dx = me.x - p.x, dz = me.z - p.z, dist = Math.hypot(dx, dz);
+    let vx = 0, vz = 0;
+    if (S.hp > 0 && dist > 0.9 * z.K.scale && !frozen) { vx = dx / dist; vz = dz / dist; }
+    // when stuck on a wall, walk sideways along it for a moment
+    if (z.stuck > 0.4) { const sx = -vz * z.side, sz = vx * z.side; vx = vx * 0.3 + sx; vz = vz * 0.3 + sz; }
+    // keep a little apart from each other
+    for (let j = 0; j < zombies.length; j++) {
+      if (j === i) continue;
+      const o = zombies[j].g.position, ox = p.x - o.x, oz = p.z - o.z, d2 = ox * ox + oz * oz, min = (r + 0.45 * zombies[j].K.scale) * 1.1;
+      if (d2 < min * min && d2 > 1e-6) { const d = Math.sqrt(d2); vx += ox / d * 0.8; vz += oz / d * 0.8; }
+    }
+    const len = Math.hypot(vx, vz) || 1, sp = frozen ? 0 : z.speed * (z.hitT > 0 ? 0.55 : 1);
+    const bx = p.x, bz = p.z;
+    p.x += vx / len * sp * dt; p.z += vz / len * sp * dt;
+    pushOut(p, r);
+    p.x = Math.max(-SIZE + 1.5, Math.min(SIZE - 1.5, p.x)); p.z = Math.max(-SIZE + 1.5, Math.min(SIZE - 1.5, p.z));
+    const moved = Math.hypot(p.x - bx, p.z - bz);
+    z.stuck = moved < sp * dt * 0.35 && dist > 2 ? z.stuck + dt : Math.max(0, z.stuck - dt * 2);
+    if (z.stuck > 2.5) { z.side *= -1; z.stuck = 0.5; }
+    if (dist > 0.01) z.g.rotation.y = Math.atan2(dx, dz);
+    z.t += dt;
+    animateAvatar(z.g, z.t * (z.speed / 3), moved > 0.001, true, dt);
+    z.hitT = Math.max(0, z.hitT - dt);
+    z.bar.quaternion.copy(cam.quaternion); z.bar.quaternion.premultiply(z.g.quaternion.clone().invert());
+    // bite!
+    if (S.hp > 0 && !frozen && dist < 1.3 * z.K.scale && Math.abs(me.y - p.y) < 2.5) hurt(z.dmg * dt);
+  }
+}
+registerHacks({
+  hacks: ["god", "infammo", "rapid", "instafire", "instareload", "fullauto", "wallbang", "damage", "killaura", "freeze"],
+  // zombies show up on the admin ESP (orange boxes with health bars)
+  targets: () => zombies.filter(z => z.hp > 0).map(z => ({ name: z.kind[0].toUpperCase() + z.kind.slice(1), x: z.g.position.x, y: z.g.position.y, z: z.g.position.z, h: 2.4 * z.K.scale, hp: z.hp, maxHp: z.max })),
+  actions: [{ label: "💀 Kill all zombies", perm: "killall", cat: "combat", run: () => { for (const z of [...zombies]) if (z.hp > 0) damage(z, 1e9, z.g.position.clone().setY(z.g.position.y + 1.5), false); } }],
+  give: [
+  { label: "Coins", kind: "number", value: 10000, get: () => S.coins, set: v => { S.coins = Math.round(v); hud?.(); } },
+  { label: "Every gun", kind: "none", run: () => { S.owned = GUNS.map(g => g.k || g.id).filter(Boolean); hud?.(); } },
+  { label: "Full health", kind: "none", run: () => { S.hp = maxHp(); hud?.(); } },
+] });
+function hurt(n) {
+  if (hack("god")) return;   // 👑 god mode
+  S.hp = Math.max(0, S.hp - n);
+  S.hurtT = 0.35;
+  if (Math.random() < 0.04) sfx("hurt", 0.3);
+  if (S.hp <= 0) gameOver();
+}
+
+// ---------------- shooting ----------------
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function aimRay() {
+  const c = world.canvas, locked = document.pointerLockElement === c || world.shiftLock || world.firstPerson || world.aimMode;
+  if (locked) ndc.set(0, 0);
+  else ndc.set(world.mouse.x / c.clientWidth * 2 - 1, -(world.mouse.y / c.clientHeight) * 2 + 1);
+  ray.setFromCamera(ndc, world.camera);
+  return ray.ray;
+}
+function fire() {
+  const g = gunOf(S.gun);
+  if (S.reloadT > 0 || S.coolT > 0) return;
+  if ((S.ammo[g.k] ?? g.mag) <= 0) return startReload();
+  S.ammo[g.k] = (S.ammo[g.k] ?? g.mag) - (hack("infammo") ? 0 : 1);   // 👑 infinite ammo
+  S.coolT = hack("instafire") ? 0 : g.rate / Math.max(0.01, mul("rapid"));   // 👑 insta fire / rapid fire
+  sfx(g.k === "raygun" ? "laser" : "shoot", g.k === "minigun" || g.k === "smg" ? 0.18 : 0.3);
+  const r = aimRay();
+  // bullets aim at what's under the crosshair (a ray from the camera), but the tracer starts at the gun's barrel
+  const muzzle = muzzlePos();
+  flashT = 0.05; kick = Math.min(0.5, kick + (g.k === "sniper" || g.k === "shotgun" ? 0.45 : 0.18));
+  let hitAny = false;
+  for (let k = 0; k < (g.pellets || 1); k++) {
+    const dir = r.direction.clone();
+    dir.x += (Math.random() - 0.5) * g.spread * 2; dir.y += (Math.random() - 0.5) * g.spread * 2; dir.z += (Math.random() - 0.5) * g.spread * 2;
+    dir.normalize();
+    // walls stop bullets
+    const wall = world.raycast(r.origin, { x: dir.x * 120, y: dir.y * 120, z: dir.z * 120 }, o => o.nc || o.t === "spawn" || o.t === "sign");
+    const maxT = wall && !hack("wallbang") ? wall.distance : 120;   // 👑 wallbang: walls don't stop your bullets
+    // zombies are upright capsules: find where the ray passes closest to each one
+    const hits = [];
+    for (const z of zombies) {
+      const p = z.g.position, H = 2.4 * z.K.scale, rad = 0.55 * z.K.scale;
+      const hz2 = dir.x * dir.x + dir.z * dir.z; if (hz2 < 1e-6) continue;
+      const tc = ((p.x - r.origin.x) * dir.x + (p.z - r.origin.z) * dir.z) / hz2;
+      if (tc <= 0 || tc > maxT) continue;
+      const px = r.origin.x + dir.x * tc, py = r.origin.y + dir.y * tc, pz = r.origin.z + dir.z * tc;
+      if (Math.hypot(px - p.x, pz - p.z) > rad || py < p.y || py > p.y + H) continue;
+      hits.push({ z, t: tc, head: py > p.y + H * 0.78, at: new THREE.Vector3(px, py, pz) });
+    }
+    hits.sort((a, c) => a.t - c.t);
+    const end = hits.length ? hits[Math.min(hits.length, g.pierce || 1) - 1].at : r.origin.clone().addScaledVector(dir, maxT);
+    tracer(muzzle, end, g.color || 0xfff1a8);
+    for (const h of hits.slice(0, g.pierce || 1)) { damage(h.z, g.dmg * (1 + 0.15 * S.up.dmg) * (h.head ? 2 : 1) * mul("damage"), h.at, h.head); hitAny = true; }
+    if (!hits.length && wall) fx.burst(wall.point.x, wall.point.y, wall.point.z, 0xd6d3d1, 4, 3);
+  }
+  if (hitAny) { $("cross").classList.add("hit"); setTimeout(() => $("cross").classList.remove("hit"), 90); }
+  if (S.ammo[g.k] <= 0) startReload();
+  hud();
+}
+function startReload() {
+  const g = gunOf(S.gun);
+  if (S.reloadT > 0 || (S.ammo[g.k] ?? g.mag) >= g.mag) return;
+  if (hack("instareload")) { S.ammo[g.k] = g.mag; hud(); return; }   // 👑 instant reload
+  S.reloadT = g.reload; sfx("click", 0.3);
+}
+// ---------------- the gun in your hand ----------------
+// Each gun is a few boxes built along +Z (the barrel points that way) with the grip at (0, 0, 0).
+// It's attached to your right hand, and while you play both arms point where you aim (see holdGun).
+const GUN_LOOKS = {
+  //        [length, body colour, accent colour, extra parts]
+  pistol:  [0.55, "#6b7280", "#1f2937", []],
+  smg:     [0.8, "#475569", "#1e293b", ["mag", "stockS"]],
+  shotgun: [1.15, "#7c4a1e", "#4b5563", ["pump", "stock"]],
+  rifle:   [1.05, "#5b6b3a", "#1f2937", ["mag", "stock", "sight"]],
+  sniper:  [1.45, "#2f5a46", "#111827", ["scope", "stock", "mag"]],
+  minigun: [1.2, "#4b5563", "#9ca3af", ["barrels", "handle"]],
+  raygun:  [0.75, "#a3e635", "#22c55e", ["glow", "fins"]],
+};
+function makeGun(k) {
+  const [len, body, accent, extra] = GUN_LOOKS[k] || GUN_LOOKS.pistol;
+  const g = new THREE.Group();
+  const box = (w, h, d, c, x, y, z, glow) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c, ...(glow ? { emissive: new THREE.Color(c), emissiveIntensity: 0.8 } : {}) }));
+    m.position.set(x, y, z); m.castShadow = true; g.add(m); return m;
+  };
+  box(0.13, 0.26, 0.16, accent, 0, -0.06, -0.02);                       // grip (in your hand)
+  box(0.16, 0.18, len, body, 0, 0.13, len / 2 - 0.12);                  // body
+  box(0.08, 0.08, 0.25, accent, 0, 0.15, len - 0.02);                   // barrel tip
+  if (extra.includes("mag")) box(0.11, 0.3, 0.14, accent, 0, -0.08, len * 0.38);
+  if (extra.includes("stock")) box(0.12, 0.2, 0.35, body, 0, 0.08, -0.32);
+  if (extra.includes("stockS")) box(0.06, 0.06, 0.3, accent, 0, 0.12, -0.25);
+  if (extra.includes("pump")) box(0.18, 0.12, 0.3, accent, 0, 0.03, len * 0.62);
+  if (extra.includes("sight")) box(0.05, 0.08, 0.08, accent, 0, 0.26, len * 0.55);
+  if (extra.includes("scope")) box(0.1, 0.1, 0.45, "#111827", 0, 0.3, len * 0.35);
+  if (extra.includes("barrels")) for (const [x, y] of [[0.06, 0.2], [-0.06, 0.2], [0.06, 0.08], [-0.06, 0.08]]) box(0.05, 0.05, len * 0.6, "#d1d5db", x, y, len * 0.75);
+  if (extra.includes("handle")) box(0.06, 0.18, 0.06, accent, 0, 0.32, len * 0.3);
+  if (extra.includes("glow")) box(0.2, 0.2, 0.2, "#4ade80", 0, 0.14, len * 0.55, true);
+  if (extra.includes("fins")) for (const z of [0.15, 0.3]) box(0.3, 0.04, 0.06, accent, 0, 0.14, z);
+  // where bullets come out, and a flash that shows for a moment when you shoot
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, 0.15, len + 0.15); g.add(muzzle);
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: k === "raygun" ? 0x86efac : 0xffd27a }));
+  flash.visible = false; muzzle.add(flash);
+  g.userData = { muzzle, flash, k };
+  // the grip sits in your hand: the hand is at the bottom of the arm, and the barrel points along the arm
+  g.position.set(0, -0.82, 0.05); g.rotation.x = Math.PI / 2;
+  g.scale.setScalar(1.8);   // chunky, like Roblox tools, so you can see it from behind
+  return g;
+}
+let gun = null, kick = 0, flashT = 0;
+const aimDir = new THREE.Vector3();
+function holdGun(dt) {
+  const av = world.avatar;
+  if (!av?.userData?.armL) return;
+  const hand = av.userData.armL, other = av.userData.armR;   // armL is on the character's right side
+  if (!gun || gun.userData.k !== S.gun) { if (gun) gun.parent?.remove(gun); gun = makeGun(S.gun); }
+  if (gun.parent !== hand) hand.add(gun);                    // (your avatar can be rebuilt, e.g. after changing clothes)
+  kick = Math.max(0, kick - dt * 6);
+  flashT -= dt; gun.userData.flash.visible = flashT > 0;
+  if (!S.on || world.firstPerson) return;
+  // point both arms where the camera aims (up and down too); the gun kicks up a little when you shoot
+  world.camera.getWorldDirection(aimDir);
+  const up = Math.asin(Math.max(-1, Math.min(1, aimDir.y))) + 0.12;
+  // (the gun leans a little to the right, toward the crosshair, so you can see it from behind; the other hand holds the front)
+  hand.rotation.set(-Math.PI / 2 - up - kick + 0.1, 0, -0.32);
+  other.rotation.set(-Math.PI / 2 - up - kick * 0.6 + 0.2, 0, -0.85);
+}
+function muzzlePos() {
+  if (gun?.parent) { const v = new THREE.Vector3(); gun.userData.muzzle.getWorldPosition(v); return v; }
+  const me = world.player.pos; return new THREE.Vector3(me.x, me.y + 1.6, me.z);
+}
+
+const tracers = [];
+function tracer(a, b, color) {
+  const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true }));
+  world.scene.add(line); tracers.push({ line, life: 0.08 });
+}
+function damage(z, n, at, head) {
+  if (z.hp <= 0) return;
+  z.hp -= n; z.hitT = 0.15;
+  z.bar.visible = true; z.fg.scale.x = Math.max(0.001, z.hp / z.max); z.fg.position.x = -0.68 * (1 - z.fg.scale.x);
+  fx.burst(at.x, at.y, at.z, head ? 0xfde047 : 0x65a30d, head ? 8 : 4, 4);
+  if (z.hp > 0) return;
+  // gone!
+  const p = z.g.position;
+  fx.burst(p.x, p.y + 1.2 * z.K.scale, p.z, 0x4d7c0f, z.kind === "boss" ? 40 : 14, 7);
+  world.scene.remove(z.g);
+  zombies.splice(zombies.indexOf(z), 1);
+  const c = z.K.coins * coinMult();
+  S.coins += c; kills++; totalKills++;
+  sfx(z.kind === "boss" ? "explosion" : "pop", 0.35);
+  if (z.kind === "boss") { banner("BOSS DOWN!", `+${c} coins`); reward(10, "Zombie boss"); }
+  hud();
+}
+
+// ---------------- waves ----------------
+function waveSize(w) { return 5 + w * 3; }
+function nextKind() {
+  const w = S.wave, r = Math.random();
+  if (w >= 4 && r < 0.1) return "tank";
+  if (w >= 3 && r < 0.35) return "runner";
+  return "walker";
+}
+function startWave() {
+  S.wave++;
+  S.toSpawn = waveSize(S.wave);
+  if (S.wave % 5 === 0) spawnZombie("boss");
+  banner(`Wave ${S.wave}`, S.wave % 5 === 0 ? "⚠️ A boss is coming!" : `${S.toSpawn} zombies`);
+  sfx(S.wave % 5 === 0 ? "countdown" : "bell", 0.4);
+}
+function stepWaves(dt) {
+  if (S.breakT > 0) {
+    S.breakT -= dt;
+    $("z-left").textContent = `Next wave in ${Math.ceil(S.breakT)}s · B = shop`;
+    if (S.breakT <= 0) startWave();
+    return;
+  }
+  S.spawnT -= dt;
+  if (S.toSpawn > 0 && S.spawnT <= 0 && zombies.length < 30) { spawnZombie(nextKind()); S.toSpawn--; S.spawnT = Math.max(0.25, 1.1 - S.wave * 0.05); }
+  $("z-left").textContent = `🧟 ${zombies.length + S.toSpawn} left`;
+  if (!S.toSpawn && !zombies.length) {
+    const bonus = (50 + S.wave * 20) * coinMult();
+    S.coins += bonus;
+    banner(`Wave ${S.wave} cleared!`, `+${bonus} coins · shop is open (B)`);
+    sfx("levelup", 0.4);
+    S.breakT = 15; S.hp = Math.min(maxHp(), S.hp + 25);
+    if (S.wave % 5 === 0) reward(5, `Survived wave ${S.wave}`);
+    hud();
+  }
+}
+let bannerT = 0;
+function banner(big, small) { $("banner").innerHTML = `${esc(big)}<small>${esc(small || "")}</small>`; $("banner").classList.add("show"); clearTimeout(bannerT); bannerT = setTimeout(() => $("banner").classList.remove("show"), 2600); }
+
+async function gameOver() {
+  if (!S.on) return;
+  S.on = false; firing = false;
+  sfx("lose", 0.5);
+  world.setAimMode(false);
+  if (document.pointerLockElement) document.exitPointerLock();
+  const reached = S.wave, isBest = reached > best;
+  if (isBest) best = reached;
+  $("over-title").textContent = "💀 You got eaten!";
+  $("over-text").textContent = `You survived to wave ${reached} and took down ${kills} zombie${kills === 1 ? "" : "s"}.`;
+  $("over-big").textContent = `Wave ${reached}`;
+  $("over-best").textContent = isBest ? "New best wave!" : `Your best: wave ${best}`;
+  $("go").textContent = "Play again";
+  $("over").hidden = false;
+  const bricks = Math.min(60, reached * 2) + (isBest && reached >= 5 ? 10 : 0);
+  if (bricks > 0) reward(bricks, `Survived ${reached} waves`);
+  if (reached > 0) submitScore(reached);
+  writeSave({ best, kills: totalKills });
+}
+
+// ---------------- shop ----------------
+function openShop(v = $("shop").hidden) {
+  $("shop").hidden = !v;
+  world.setAimMode(!v && S.on);   // free the mouse while shopping, lock it again after
+  if (!v) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  firing = false;
+  const upCost = u => u.base * (S.up[u.k] + 1);
+  $("shop").innerHTML = `<h2>🛒 Gun Shop <button class="btn btn-sm" data-close>✕</button></h2>
+    <p class="muted" style="font-weight:700;margin:0">🪙 ${S.coins.toLocaleString()} coins · keys 1-7 switch guns</p>
+    <h3>Guns</h3>${GUNS.map((g, i) => { const own = S.owned.includes(g.k); return `<div class="z-row"><span class="em">${g.e}</span><div class="info"><b>${i + 1}. ${g.n}</b><small>${g.dmg}${g.pellets ? "×" + g.pellets : ""} dmg · ${Math.round(1 / g.rate)} shots/s · ${g.mag} ammo${g.pierce ? ` · goes through ${g.pierce}` : ""}${g.auto ? " · hold to fire" : ""}</small></div>${own ? `<button class="btn btn-sm ${S.gun === g.k ? "btn-green" : ""}" data-use="${g.k}">${S.gun === g.k ? "Equipped" : "Equip"}</button>` : `<button class="btn btn-sm btn-primary" data-gun="${g.k}" ${S.coins < g.price ? "disabled" : ""}>🪙 ${g.price.toLocaleString()}</button>`}</div>`; }).join("")}
+    <h3>Upgrades</h3>${UPGRADES.map(u => `<div class="z-row"><span class="em">${u.e}</span><div class="info"><b>${u.n} (${S.up[u.k]}/${u.max})</b><small>${u.d}</small></div>${S.up[u.k] >= u.max ? `<span class="muted" style="font-weight:900">MAX</span>` : `<button class="btn btn-sm btn-primary" data-up="${u.k}" ${S.coins < upCost(u) ? "disabled" : ""}>🪙 ${upCost(u).toLocaleString()}</button>`}</div>`).join("")}
+    <div class="z-row"><span class="em">🧪</span><div class="info"><b>Medkit</b><small>Heal back to full health</small></div><button class="btn btn-sm btn-primary" data-heal ${S.coins < 75 || S.hp >= maxHp() ? "disabled" : ""}>🪙 75</button></div>`;
+  $("shop").querySelectorAll("[data-gun]").forEach(btn => (btn.onclick = () => { const g = gunOf(btn.dataset.gun); if (S.coins < g.price) return; S.coins -= g.price; S.owned.push(g.k); equip(g.k); sfx("powerup", 0.4); openShop(true); }));
+  $("shop").querySelectorAll("[data-use]").forEach(btn => (btn.onclick = () => { equip(btn.dataset.use); openShop(true); }));
+  $("shop").querySelectorAll("[data-up]").forEach(btn => (btn.onclick = () => {
+    const u = UPGRADES.find(x => x.k === btn.dataset.up), cost = upCost(u);
+    if (S.coins < cost || S.up[u.k] >= u.max) return;
+    S.coins -= cost; S.up[u.k]++; if (u.k === "hp") S.hp += 25;
+    sfx("powerup", 0.4); hud(); openShop(true);
+  }));
+  const heal = $("shop").querySelector("[data-heal]");
+  if (heal) heal.onclick = () => { if (S.coins < 75) return; S.coins -= 75; S.hp = maxHp(); sfx("ding"); hud(); openShop(true); };
+  $("shop").querySelector("[data-close]").onclick = () => openShop(false);
+  hud();
+}
+function equip(k) {
+  if (!S.owned.includes(k)) return;
+  S.gun = k; S.reloadT = 0; S.coolT = 0.2;
+  drawSlots(); hud();
+}
+function drawSlots() {
+  $("slots").innerHTML = S.owned.map(k => { const i = GUNS.findIndex(g => g.k === k); return `<span class="${S.gun === k ? "on" : ""}">${i + 1} ${GUNS[i].e}</span>`; }).join("");
+}
+function hud() {
+  const g = gunOf(S.gun), a = S.ammo[g.k] ?? g.mag;
+  $("z-wave").textContent = `Wave ${S.wave}`;
+  $("z-coins").textContent = `🪙 ${S.coins.toLocaleString()}`;
+  $("hp-text").textContent = `❤️ ${Math.ceil(S.hp)} / ${maxHp()}`;
+  $("hp-bar").style.width = `${Math.max(0, 100 * S.hp / maxHp())}%`;
+  setHealth(S.hp, maxHp());   // the default health bar at the top shows it too
+  $("gun-name").textContent = `${g.e} ${g.n}`;
+  $("ammo").textContent = S.reloadT > 0 ? "Reloading…" : `${a} / ${g.mag}`;
+}
+
+// ---------------- start ----------------
+startGame("zombies", async () => {
+  try {
+    world = await startWorld($("world"), {
+      watchPlayers: true,   // red ⚠ name tag on anyone flying or speed hacking (js/anticheat.js)
+      onCheater: (id, name, why) => toast(`⚠️ ${esc(name)} looks like they're ${why === "flying" ? "flying" : "speed hacking"}.`, "err"),
+      parts: PARTS,
+      settings: { sky: "#6b7280", light: "sunset", cam: "both", win: "finish" },
+      shiftKey: G.game.shiftLockKey,
+      avatar: G.profile.avatar, name: G.profile.username, room: "rooms/zombies", uid: G.user.uid,
+      noResetKey: true, // R reloads here
+      speedMul: () => (1 + 0.08 * S.up.speed) * (hasPass("speed") ? 1.15 : 1),
+      hooks: {
+        onKey(code, down) {
+          if (code === "MouseButton1") { firing = down && S.on && $("shop").hidden; if (firing) fire(); }
+          if (!down) return;
+          if (code === "KeyR") startReload();
+          if (code === "KeyB" && S.on) openShop();
+          const n = /^Digit([1-7])$/.exec(code);
+          if (n) { const g = GUNS[+n[1] - 1]; if (g && S.owned.includes(g.k)) equip(g.k); }
+        },
+        onFrame(dt, api) {
+          if (!fx) return; // the first frame runs before the world is handed back
+          fx.step(dt);
+          holdGun(dt);
+          for (let i = tracers.length - 1; i >= 0; i--) { const tr = tracers[i]; tr.life -= dt; tr.line.material.opacity = Math.max(0, tr.life / 0.08); if (tr.life <= 0) { api.scene.remove(tr.line); tr.line.geometry.dispose(); tracers.splice(i, 1); } }
+          $("red").style.opacity = S.hurtT > 0 ? Math.min(1, S.hurtT * 3) : 0;
+          S.hurtT = Math.max(0, S.hurtT - dt);
+          if (!S.on) return;
+          const g = gunOf(S.gun);
+          S.coolT = Math.max(0, S.coolT - dt);
+          if (S.reloadT > 0) { S.reloadT -= dt; if (S.reloadT <= 0) { S.reloadT = 0; S.ammo[g.k] = g.mag; hud(); } }
+          if (firing && (g.auto || hack("fullauto"))) fire();   // 👑 full auto: every gun fires while you hold
+          S.hp = Math.min(maxHp(), S.hp + (0.5 + S.up.regen) * dt);
+          stepZombies(dt, performance.now() / 1000);
+          stepWaves(dt);
+          hud();
+        },
+      },
+    });
+  } catch (e) { console.error(e); $("loading").textContent = "Your browser doesn't support WebGL, so this 3D game can't run here."; return; }
+  fx = createFx(THREE, world.scene);
+  world.mouse.lockCenter = true; // clicking locks the mouse so you aim with the crosshair (Esc frees it)
+  mountLeaderboard($("lb"), "Best waves");
+  $("toggle-lb").onclick = () => { $("lb").hidden = !$("lb").hidden; };
+  const sv = await loadSave();
+  best = sv?.best || 0; totalKills = sv?.kills || 0;
+  $("over-best").textContent = best ? `Your best: wave ${best}` : "";
+  $("go").onclick = () => { $("over").hidden = true; resetRun(); };
+  // touch: a fire button (aim by turning the camera)
+  const fb = $("fireBtn");
+  fb.addEventListener("pointerdown", e => { e.preventDefault(); if (!S.on) return; firing = true; fire(); });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) fb.addEventListener(ev, () => { firing = false; });
+  drawSlots(); hud();
+  setTimeout(() => { $("hint").style.opacity = "0"; }, 15000);
+  $("loading").style.display = "none";
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__z = { S, zombies, get world() { return world; }, spawnZombie, damage, startWave, fire, openShop, resetRun }; // for testing
+});
+</script>
+</body>
+</html>

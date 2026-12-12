@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Night Shift at Bricky's</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  .gstage { background: #000; user-select: none; -webkit-user-select: none; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #static { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; opacity: 0; mix-blend-mode: screen; }
+  #flip { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .15s; }
+  .nf-hud { position: absolute; pointer-events: none; color: #fff; font-weight: 900; text-shadow: 0 2px 6px #000; }
+  #clock { right: 16px; top: 12px; text-align: right; font-size: 30px; line-height: 1; } #clock small { display: block; font-size: 15px; color: #cbd5e1; margin-top: 4px; }
+  #power { left: 16px; bottom: 14px; font-size: 18px; } #power .use { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
+  #power .use i { width: 10px; height: 18px; border-radius: 2px; background: #22c55e; display: inline-block; } #power .use i.y { background: #eab308; } #power .use i.r { background: #ef4444; }
+  .side { position: absolute; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; z-index: 4; }
+  #sideL { left: 12px; } #sideR { right: 12px; }
+  .side button { width: 78px; height: 62px; border-radius: 14px; border: 3px solid #475569; background: rgba(15,23,42,.85); color: #e2e8f0; font-weight: 900; font-size: 13px; cursor: pointer; display: grid; place-items: center; line-height: 1.1; }
+  .side button b { font-size: 22px; display: block; }
+  .side button.on { border-color: #ef4444; background: rgba(127,29,29,.9); } .side button.lit { border-color: #fde047; background: rgba(113,63,18,.9); }
+  #camBar { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: min(420px, 60vw); height: 44px; border-radius: 12px; border: 3px solid #64748b; background: rgba(30,41,59,.85); color: #e2e8f0; font-weight: 900; font-size: 16px; cursor: pointer; z-index: 6; }
+  #camBar:hover { background: rgba(51,65,85,.95); }
+  #camUI { position: absolute; inset: 0; pointer-events: none; display: none; z-index: 5; }
+  #camUI.on { display: block; }
+  #camUI .frame { position: absolute; inset: 14px; border: 2px solid rgba(255,255,255,.35); border-radius: 6px; }
+  #camLabel { position: absolute; left: 30px; top: 26px; color: #fff; font: 900 20px/1.2 ui-monospace, monospace; text-shadow: 0 0 6px #000; }
+  #camLabel .rec { color: #ef4444; animation: blink 1s steps(2) infinite; } @keyframes blink { 50% { opacity: 0; } }
+  #camMsg { position: absolute; inset: 0; display: grid; place-items: center; color: #e2e8f0; font: 900 22px ui-monospace, monospace; text-align: center; }
+  #map { position: absolute; right: 26px; bottom: 64px; width: 240px; height: 190px; pointer-events: auto; background: rgba(2,6,23,.55); border: 2px solid rgba(255,255,255,.35); border-radius: 10px; }
+  #map button { position: absolute; width: 50px; height: 28px; border-radius: 6px; border: 2px solid #94a3b8; background: #1e293b; color: #e2e8f0; font: 900 12px ui-monospace, monospace; cursor: pointer; }
+  #map button.on { background: #15803d; border-color: #4ade80; }
+  #map .you { position: absolute; left: 96px; top: 158px; color: #fde047; font: 900 12px ui-monospace, monospace; }
+  #map i { position: absolute; background: rgba(148,163,184,.35); }
+  #scare { position: absolute; inset: 0; pointer-events: none; display: grid; place-items: center; z-index: 7; }
+  #scare b { font-size: 80px; color: #fff; text-shadow: 0 0 20px #ef4444, 0 4px 0 #7f1d1d; opacity: 0; transform: scale(.5); transition: all .2s; }
+  #scare.on { background: radial-gradient(transparent 30%, rgba(127,29,29,.75)); } #scare.on b { opacity: 1; transform: scale(1); }
+  #intro { position: absolute; inset: 0; z-index: 8; background: #000; display: grid; place-items: center; color: #fff; text-align: center; font-weight: 900; pointer-events: none; opacity: 0; transition: opacity .8s; }
+  #intro.on { opacity: 1; } #intro div { font-size: 46px; } #intro small { display: block; font-size: 20px; color: #94a3b8; margin-top: 6px; }
+  #note { position: absolute; left: 110px; top: 14px; max-width: 360px; background: #fef9c3; color: #422006; border-radius: 4px; padding: 10px 12px; font-weight: 800; font-size: 14px; box-shadow: 0 6px 16px rgba(0,0,0,.6); transform: rotate(-1.5deg); z-index: 4; cursor: pointer; }
+  #note b { display: block; font-size: 15px; margin-bottom: 3px; } #note small { display: block; color: #a16207; margin-top: 5px; }
+  .nf-menu { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: radial-gradient(#1e1b4b, #000 75%); padding: 12px; overflow: auto; }
+  .nf-box { width: min(660px, 96vw); color: #e2e8f0; text-align: center; }
+  .nf-box h2 { margin: 0; font-size: 44px; font-weight: 900; color: #fde047; text-shadow: 0 0 24px rgba(253,224,71,.4), 0 4px 0 #7c2d12; letter-spacing: 1px; }
+  .nf-box .sub { color: #a5b4fc; font-weight: 800; margin: 4px 0 16px; }
+  .nf-bots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+  .nf-bots div { background: rgba(30,27,75,.8); border-radius: 12px; padding: 8px 4px; font-weight: 900; font-size: 13px; } .nf-bots span { font-size: 30px; display: block; }
+  .nf-bots small { display: block; color: #a5b4fc; font-weight: 700; font-size: 11px; margin-top: 2px; }
+  .nf-btn { display: block; width: 100%; margin: 8px 0; border: 0; border-radius: 14px; padding: 14px; font-size: 20px; font-weight: 900; cursor: pointer; background: #4338ca; color: #fff; }
+  .nf-btn.go { background: linear-gradient(90deg, #f59e0b, #d97706); color: #1c1917; } .nf-btn:disabled { opacity: .4; cursor: default; }
+  .nf-custom { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0; } .nf-custom label { background: rgba(30,27,75,.8); border-radius: 10px; padding: 6px; font-weight: 800; font-size: 13px; }
+  .nf-custom input { width: 100%; } .nf-keys { color: #818cf8; font-weight: 800; font-size: 13px; margin-top: 8px; }
+  @media (max-width: 700px) { .nf-bots, .nf-custom { grid-template-columns: repeat(2, 1fr); } #map { transform: scale(.8); transform-origin: right bottom; right: 10px; } .side button { width: 64px; height: 54px; } #note { left: 10px; top: auto; bottom: 64px; max-width: 70vw; font-size: 12px; } }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage" id="stage">
+  <canvas id="gl"></canvas>
+  <canvas id="static" width="192" height="108"></canvas>
+  <div id="flip"></div>
+  <div class="nf-hud" id="clock">12 AM<small>Night 1</small></div>
+  <div class="nf-hud" id="power">Power left: 100%<br>Usage: <span class="use"></span></div>
+  <div class="side" id="sideL"><button data-b="doorL"><span><b>🚪</b>Door</span></button><button data-b="lightL"><span><b>💡</b>Light</span></button></div>
+  <div class="side" id="sideR"><button data-b="doorR"><span><b>🚪</b>Door</span></button><button data-b="lightR"><span><b>💡</b>Light</span></button></div>
+  <div id="camUI"><div class="frame"></div><div id="camLabel"></div><div id="camMsg"></div><div id="map"></div></div>
+  <button id="camBar">▲ Cameras (Space)</button>
+  <div id="note" hidden></div>
+  <div id="scare"><b>GOTCHA!</b></div>
+  <div id="intro"><div></div></div>
+  <div class="nf-menu" id="menu"><div class="nf-box" id="menubox"></div></div>
+  <div class="loading-overlay" id="loading">Turning on the night lights…</div>
+</div>
+<script type="module">
+// 🌙 Night Shift at Bricky's: survive 5 nights as the night guard of Bricky's Toy Factory.
+//
+// How it works:
+//  - The whole factory is one 3D world. Each room is a box somewhere in the world, and every security camera
+//    is a three.js camera inside that room. Opening the tablet just draws the world from that camera instead.
+//  - 4 toy robots wander at night. Every few seconds each robot gets a "chance to move": a random number from
+//    1 to 20, and if it's at or under the robot's level (0–20) it moves one room along its path.
+//  - When a robot reaches the room next to your door and gets another chance, it tries to come in. If that
+//    door is closed it gives up and goes back to the Dining Hall. If not... GOTCHA!
+//  - Doors, lights and the cameras all use power. Run out and the lights go off. Make it to 6 AM to win.
+//  - Special rules: Boltz can't move while you watch him on camera. Mopsy (in Storage) only sneaks out while
+//    your cameras are DOWN, and when she's ready she runs down the West Hall to your left door.
+import { startGame, submitScore, reward, mountLeaderboard, toast, G, loadSave, writeSave, hasPass } from "../js/game-common.js";
+import * as THREE from "three";
+import { tuneRenderer } from "../js/gfx.js";
+
+const $ = id => document.getElementById(id);
+const HOUR = 50;   // seconds of real time per in-game hour (a night is 6 hours = 5 minutes)
+const LEVELS = {   // robot levels for nights 1–5: [Boltz, Gumdrop, Tick-Tock, Mopsy]
+  1: [1, 3, 0, 1], 2: [3, 5, 2, 2], 3: [5, 6, 5, 4], 4: [8, 9, 8, 7], 5: [11, 12, 11, 10],
+};
+const NOTES = {
+  1: ["Welcome, new guard!", "The toy robots wander around at night. Use the 💡 lights to check your doors and close a 🚪 door if someone's standing there. Doors, lights and cameras all use power, so don't waste it!"],
+  2: ["Night 2", "Tick-Tock is awake now. It likes to go through the Kitchen. The Kitchen camera is broken, but you can hear it clanking."],
+  3: ["Night 3", "Mopsy lives in the Storage closet. If you never look at the cameras she gets bored and RUNS down the West Hall. Shut the left door fast!"],
+  4: ["Night 4", "Tip: Boltz is shy. He can't move while you're watching him on camera."],
+  5: ["Night 5", "Last night of the week. Everyone's wide awake. Good luck!"],
+};
+const BOT_INFO = [
+  { id: "boltz", n: "Boltz", e: "🤖", tip: "freezes when watched" },
+  { id: "gum", n: "Gumdrop", e: "🍬", tip: "comes from the right" },
+  { id: "tick", n: "Tick-Tock", e: "🦉", tip: "loves the kitchen" },
+  { id: "mopsy", n: "Mopsy", e: "🧹", tip: "watch the closet" },
+];
+
+// ---------------- the 3D factory ----------------
+const gl = $("gl");
+const renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true });
+tuneRenderer(renderer, { adaptive: false });
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
+const hemi = new THREE.HemisphereLight(0x334466, 0x000000, 0.12); scene.add(hemi);
+const L = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
+const box = (w, h, d, mat, x, y, z, parent = scene) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); parent.add(m); return m; };
+function tex(draw, w = 128, h = 128, rep = [1, 1]) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); return t;
+}
+const checker = (a, b, rep) => tex((g, w, h) => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? a : b; g.fillRect(x * 16, y * 16, 16, 16); } }, 128, 128, rep);
+const wallTex = (top, band) => tex((g, w, h) => { g.fillStyle = top; g.fillRect(0, 0, w, h); g.fillStyle = band; g.fillRect(0, h * 0.68, w, h * 0.32); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, h * 0.66, w, 4); });
+const hazard = tex((g, w, h) => { g.fillStyle = "#facc15"; g.fillRect(0, 0, w, h); g.fillStyle = "#111"; for (let i = -4; i < 8; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32 + 16, 0); g.lineTo(i * 32 + 16 + h, h); g.lineTo(i * 32 + h, h); g.fill(); } }, 128, 128, [1, 3]);
+function poster(text, bg, fg, emoji) {
+  return L(0xffffff, { map: tex((g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = "#fff"; g.fillRect(6, 6, w - 12, h - 12); g.fillStyle = bg; g.fillRect(12, 12, w - 24, h - 24);
+    g.font = "64px serif"; g.textAlign = "center"; g.fillText(emoji, w / 2, 100); g.font = "900 20px sans-serif"; g.fillStyle = fg; g.fillText(text, w / 2, 150); }, 128, 180) });
+}
+
+// every room: a box seen from the inside, with its own light and camera
+const ROOMS = {
+  stage: { n: "Show Stage", code: "1A", at: [0, -100], w: 16, d: 10, floor: ["#7c3aed", "#1e1b4b"], wall: ["#312e81", "#1e1b4b"], cam: [-7, 3, 4.2], spots: [[-4, -2.6], [0, -3], [4, -2.6]], light: 0xffd6a0, li: 22 },
+  dining: { n: "Dining Hall", code: "1B", at: [40, -100], w: 18, d: 12, floor: ["#fef3c7", "#111827"], wall: ["#7f1d1d", "#450a0a"], cam: [8, 3, 5.5], spots: [[-5, -1], [0, -3], [4, 1]], light: 0xfff1d6, li: 20 },
+  storage: { n: "Storage Closet", code: "1C", at: [80, -100], w: 10, d: 8, floor: ["#374151", "#1f2937"], wall: ["#3f3f46", "#27272a"], cam: [4.2, 2.9, 3.4], spots: [[2, -3.3]], light: 0xdbeafe, li: 10 },
+  arcade: { n: "Arcade", code: "5", at: [120, -100], w: 12, d: 9, floor: ["#0f172a", "#1e3a8a"], wall: ["#1e1b4b", "#0f172a"], cam: [5.2, 3, 3.8], spots: [[-3, -1.5], [0, -2.5], [2.5, 0]], light: 0xc4b5fd, li: 14 },
+  whall: { n: "West Hall", code: "2A", at: [160, -100], w: 5, d: 18, floor: ["#52525b", "#3f3f46"], wall: ["#57534e", "#292524"], cam: [1.8, 2.9, 8.4], spots: [[-0.8, -4], [0.8, -1], [0, 1.5]], light: 0xfef3c7, li: 9 },
+  ehall: { n: "East Hall", code: "4A", at: [200, -100], w: 5, d: 18, floor: ["#52525b", "#3f3f46"], wall: ["#57534e", "#292524"], cam: [-1.8, 2.9, 8.4], spots: [[0.8, -4], [-0.8, -1], [0, 1.5]], light: 0xfef3c7, li: 9 },
+  kitchen: { n: "Kitchen", code: "6", at: [240, -100], w: 10, d: 8, noCam: true, spots: [[0, 0], [1, 0], [2, 0]] },
+  wcorner: { n: "West Corner", code: "2B", corner: "L", at: [-7.9, 0], w: 5.2, d: 6, floor: ["#3f3f46", "#27272a"], wall: ["#44403c", "#1c1917"], cam: [-2.4, 2.8, -2.6], spots: [[1.5, 0]], light: 0x93c5fd, li: 4 },
+  ecorner: { n: "East Corner", code: "4B", corner: "R", at: [7.9, 0], w: 5.2, d: 6, floor: ["#3f3f46", "#27272a"], wall: ["#44403c", "#1c1917"], cam: [2.4, 2.8, -2.6], spots: [[-1.5, 0]], light: 0x93c5fd, li: 1.6 },
+};
+const H = 3.4;
+for (const [id, r] of Object.entries(ROOMS)) {
+  const [cx, cz] = r.at, h = r.corner ? 3.2 : H;
+  const fl = L(0xffffff, { side: THREE.BackSide, map: checker(r.floor?.[0] || "#333", r.floor?.[1] || "#222", [r.w / 2, r.d / 2]) });
+  const wl = L(0xffffff, { side: THREE.BackSide, map: wallTex(...(r.wall || ["#333", "#222"])) });
+  const ce = L(0x1f2937, { side: THREE.BackSide });
+  const hidden = new THREE.MeshBasicMaterial({ visible: false });
+  // (box faces: +x, -x, +y, -y, +z, -z. The corners have no wall on the side that opens into your office.)
+  const mats = [r.corner === "L" ? hidden : wl, r.corner === "R" ? hidden : wl, ce, fl, wl, wl];
+  const room = new THREE.Mesh(new THREE.BoxGeometry(r.w, h, r.d), mats); room.position.set(cx, h / 2, cz); scene.add(room);
+  if (r.noCam) continue;
+  const light = new THREE.PointLight(r.light, r.li, Math.max(r.w, r.d) * 1.6, 1.6); light.position.set(cx, h - 0.4, cz); scene.add(light); r.lamp = light;
+  r.camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.1, 60);
+  r.camera.position.set(cx + r.cam[0], r.cam[1], cz + r.cam[2]); r.camera.lookAt(cx, 0.9, cz + (id.endsWith("hall") ? -3 : 0));
+}
+// ----- props, so every camera has something to look at -----
+{ // stage: platform, curtains, stars
+  const [x, z] = ROOMS.stage.at;
+  box(14, 0.6, 4, L(0x4c1d95), x, 0.3, z - 3);
+  for (const s of [-1, 1]) box(2.2, 3.2, 0.3, L(0xb91c1c), x + s * 6.6, 1.7, z - 4.6);
+  box(16, 0.6, 0.4, L(0xb91c1c), x, 3.0, z - 4.6);
+  for (let i = 0; i < 7; i++) { const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), new THREE.MeshBasicMaterial({ color: 0xfde047 })); st.position.set(x - 6 + i * 2, 2.7 - (i % 2) * 0.3, z - 4.8); scene.add(st); }
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.1), new THREE.MeshBasicMaterial({ map: tex((g, w, h) => { g.fillStyle = "#1e1b4b"; g.fillRect(0, 0, w, h); g.font = "900 46px sans-serif"; g.textAlign = "center"; g.fillStyle = "#fde047"; g.fillText("★ BRICKY'S TOY FACTORY ★", w / 2, 62); }, 640, 96) }));
+  sign.position.set(x, 3.0, z - 4.9); scene.add(sign);
+}
+{ // dining: tables with party hats
+  const [x, z] = ROOMS.dining.at;
+  for (const [tx, tz] of [[-5, 2.5], [0, 2], [5, 3], [-2, -1.5], [6, -2.5]]) {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.12, 20), L(0xf8fafc)); t.position.set(x + tx, 0.85, z + tz); scene.add(t);
+    box(0.2, 0.8, 0.2, L(0x6b7280), x + tx, 0.4, z + tz);
+    for (let k = 0; k < 3; k++) { const hat = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.4, 10), L([0xf472b6, 0x38bdf8, 0xfacc15][k])); hat.position.set(x + tx + Math.cos(k * 2.1) * 0.6, 1.11, z + tz + Math.sin(k * 2.1) * 0.6); scene.add(hat); }
+  }
+  for (const [px, e, c] of [[-6, "🎂", "#db2777"], [0, "🎈", "#2563eb"], [6, "🧸", "#16a34a"]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.5), poster(["PARTY!", "FUN!", "HUGS!"][(px + 6) / 6], c, "#fff", e)); p.position.set(x + px, 2.1, z - 5.95); scene.add(p); }
+}
+{ // arcade: glowing cabinets
+  const [x, z] = ROOMS.arcade.at;
+  for (let i = 0; i < 5; i++) {
+    const cx = x - 4.8 + i * 2.4;
+    box(1.4, 2.2, 1, L([0x7c3aed, 0x0ea5e9, 0xdc2626, 0x16a34a, 0xf59e0b][i]), cx, 1.1, z - 3.9);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.7), new THREE.MeshBasicMaterial({ color: [0x22d3ee, 0xf472b6, 0xa3e635, 0xfde047, 0x818cf8][i] })); scr.position.set(cx, 1.55, z - 3.39); scene.add(scr);
+  }
+  box(3, 0.9, 1.2, L(0x1e293b), x + 3.5, 0.45, z + 2.6);
+}
+{ // storage: shelves of boxes + Mopsy's closet
+  const [x, z] = ROOMS.storage.at;
+  for (const sx of [-3.6, -1.4]) { box(1.8, 0.1, 0.8, L(0x78716c), x + sx, 0.9, z - 3.5); box(1.8, 0.1, 0.8, L(0x78716c), x + sx, 1.8, z - 3.5); for (let k = 0; k < 3; k++) box(0.5, 0.45, 0.5, L(0xa16207), x + sx - 0.5 + k * 0.5, 2.08 - (k % 2) * 0.9, z - 3.5); }
+  const cab = L(0x44403c);
+  box(0.12, 2.8, 1, cab, x + 1.15, 1.4, z - 3.5); box(0.12, 2.8, 1, cab, x + 2.85, 1.4, z - 3.5); box(1.8, 0.12, 1, cab, x + 2, 2.8, z - 3.5);
+  ROOMS.storage.door = new THREE.Group(); ROOMS.storage.door.position.set(x + 1.2, 0, z - 2.98); scene.add(ROOMS.storage.door);
+  box(1.6, 2.7, 0.08, L(0x57534e), 0.8, 1.38, 0, ROOMS.storage.door);
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.35), new THREE.MeshBasicMaterial({ map: tex((g, w, h) => { g.fillStyle = "#fbbf24"; g.fillRect(0, 0, w, h); g.fillStyle = "#111"; g.font = "900 22px sans-serif"; g.textAlign = "center"; g.fillText("KEEP OUT", w / 2, 30); }, 128, 48) }));
+  sg.position.set(0.8, 2.1, 0.05); ROOMS.storage.door.add(sg);
+}
+for (const id of ["whall", "ehall"]) { // halls: posters
+  const [x, z] = ROOMS[id].at;
+  for (const [pz, e, t] of [[-6, "🤖", "BE NICE"], [0, "🦉", "TICK TOCK"], [5, "🍬", "SWEET!"]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.3), poster(t, "#0f766e", "#fff", e)); p.position.set(x + (id === "whall" ? -2.45 : 2.45), 1.8, z + pz); p.rotation.y = id === "whall" ? Math.PI / 2 : -Math.PI / 2; scene.add(p); }
+}
+
+// ----- your office -----
+const office = new THREE.Group(); scene.add(office);
+const owall = L(0x3f3f46), oflo = L(0xffffff, { map: checker("#1f2937", "#374151", [5, 4]) });
+box(10.2, 0.1, 8, oflo, 0, -0.05, -2, office); box(10.2, 0.1, 8, L(0x18181b), 0, 3.25, -2, office);
+box(10.2, 3.2, 0.2, owall, 0, 1.6, -6, office); box(10.2, 3.2, 0.2, owall, 0, 1.6, 2, office);
+for (const s of [-1, 1]) {
+  box(0.2, 3.2, 4.7, owall, s * 5, 1.6, -3.65, office); box(0.2, 3.2, 0.7, owall, s * 5, 1.6, 1.65, office); box(0.2, 0.5, 2.6, owall, s * 5, 2.95, 0, office);
+  for (const dz of [-1.38, 1.38]) box(0.24, 2.7, 0.16, L(0xffffff, { map: hazard }), s * 5, 1.35, dz, office);
+}
+box(4.2, 0.12, 1.4, L(0x78350f), 0, 0.92, -1.3, office); for (const dx of [-1.9, 1.9]) box(0.15, 0.9, 1.2, L(0x451a03), dx, 0.45, -1.3, office);
+box(1.2, 0.8, 0.6, L(0x111827), -0.7, 1.4, -1.6, office);
+const monitor = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.6), new THREE.MeshBasicMaterial({ color: 0x0ea5e9 })); monitor.position.set(-0.7, 1.4, -1.29); office.add(monitor);
+const fan = new THREE.Group(); fan.position.set(1.1, 1.35, -1.4); office.add(fan);
+box(0.12, 0.45, 0.12, L(0x6b7280), 0, -0.2, 0, fan);
+const blades = new THREE.Group(); blades.position.z = 0.1; fan.add(blades);
+for (let i = 0; i < 3; i++) { const b = box(0.12, 0.38, 0.02, L(0x9ca3af), 0, 0.19, 0, blades); b.geometry.translate(0, 0, 0); b.position.set(Math.sin(i * 2.09) * 0.17, Math.cos(i * 2.09) * 0.17, 0); b.rotation.z = -i * 2.09; }
+for (let i = 0; i < 6; i++) { const p = box(0.3, 0.02, 0.4, L(0xf8fafc), -1.6 + i * 0.12, 0.99 + i * 0.005, -1.0 - (i % 2) * 0.1, office); p.rotation.y = i * 0.3; }
+for (const [px, e, t, c] of [[-3.4, "🤖", "BOLTZ", "#2563eb"], [-1.6, "🍬", "GUMDROP", "#db2777"], [1.6, "🦉", "TICK-TOCK", "#92400e"], [3.4, "🧹", "MOPSY", "#15803d"]]) {
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.4), poster(t, c, "#fff", e)); p.position.set(px, 2.0, -5.89); p.rotation.z = (px % 2) * 0.03; office.add(p);
+}
+const lamp = new THREE.PointLight(0xffc477, 9, 11, 1.8); lamp.position.set(0.3, 2.6, -1.2); scene.add(lamp);
+const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffe4a0 })); bulb.position.copy(lamp.position); scene.add(bulb);
+// the doors (they hide above the doorway when open) and the doorway lights
+const doors = {}, dlights = {};
+for (const [side, s] of [["L", -1], ["R", 1]]) {
+  const d = box(0.18, 2.7, 2.6, L(0x71717a, { map: tex((g, w, h) => { g.fillStyle = "#71717a"; g.fillRect(0, 0, w, h); g.fillStyle = "#52525b"; for (let y = 0; y < h; y += 16) g.fillRect(0, y, w, 3); }, 64, 128) }), s * 5.25, 4.1, 0);
+  doors[side] = d;
+  const sp = new THREE.SpotLight(0xfff7d6, 0, 9, 0.62, 0.5, 1.2); sp.position.set(s * 4.6, 2.9, 0); sp.target.position.set(s * 6.8, 0.9, 0); scene.add(sp, sp.target); dlights[side] = sp;
+  // the button panel next to each door
+  const panel = box(0.08, 0.7, 0.4, L(0x1f2937), s * 4.88, 1.5, -1.9);
+  panel.userData = { door: box(0.1, 0.16, 0.16, new THREE.MeshBasicMaterial({ color: 0x7f1d1d }), s * 4.84, 1.67, -1.9), light: box(0.1, 0.16, 0.16, new THREE.MeshBasicMaterial({ color: 0x3f3f46 }), s * 4.84, 1.35, -1.9) };
+  doors[side].userData.panel = panel.userData;
+}
+const officeCam = new THREE.PerspectiveCamera(72, 16 / 9, 0.05, 80);
+officeCam.position.set(0, 1.6, 1.2); officeCam.rotation.order = "YXZ"; scene.add(officeCam);
+
+// ---------------- the robots ----------------
+// each robot is made of simple shapes, facing +z. Their eyes use MeshBasicMaterial so they glow in the dark.
+function makeBot(kind) {
+  const g = new THREE.Group(), eyes = [];
+  const eye = (x, y, z, r, color) => { const m = new THREE.MeshBasicMaterial({ color }); m.userData.base = new THREE.Color(color); const e = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), m); e.position.set(x, y, z); g.add(e); eyes.push(m); return e; };
+  const cyl = (rt, rb, h, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 18), mat); m.position.set(x, y, z); g.add(m); return m; };
+  const ball = (r, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat); m.position.set(x, y, z); g.add(m); return m; };
+  if (kind === "boltz") {   // a blue wind-up toy robot
+    const b = L(0x2563eb), lb = L(0x60a5fa), dk = L(0x1e293b), gold = L(0xeab308);
+    for (const s of [-1, 1]) { box(0.36, 0.85, 0.4, dk, s * 0.25, 0.43, 0, g); box(0.26, 0.85, 0.26, lb, s * 0.68, 1.35, 0, g); box(0.3, 0.2, 0.3, dk, s * 0.68, 0.85, 0.05, g); }
+    box(1.0, 1.05, 0.72, b, 0, 1.38, 0, g);
+    for (let i = 0; i < 3; i++) box(0.14, 0.14, 0.05, new THREE.MeshBasicMaterial({ color: [0xef4444, 0xfde047, 0x22c55e][i] }), -0.25 + i * 0.25, 1.55, 0.37, g);
+    box(0.86, 0.68, 0.7, lb, 0, 2.25, 0, g);
+    box(0.46, 0.1, 0.05, dk, 0, 2.05, 0.36, g); for (let i = 0; i < 4; i++) box(0.05, 0.12, 0.06, lb, -0.15 + i * 0.1, 2.05, 0.37, g);
+    eye(-0.19, 2.32, 0.36, 0.11, 0xfde047); eye(0.19, 2.32, 0.36, 0.11, 0xfde047);
+    cyl(0.03, 0.03, 0.4, dk, 0, 2.78, 0); ball(0.09, new THREE.MeshBasicMaterial({ color: 0xef4444 }), 0, 3.0, 0);
+    box(0.08, 0.08, 0.35, gold, 0, 1.4, -0.52, g); box(0.5, 0.18, 0.06, gold, 0, 1.4, -0.7, g);
+  } else if (kind === "gum") {   // a pink gumball-machine robot
+    const red = L(0xdb2777), dk = L(0x4a044e), glass = L(0xe0f2fe, { transparent: true, opacity: 0.35 });
+    for (const s of [-1, 1]) { cyl(0.13, 0.15, 0.7, dk, s * 0.22, 0.35, 0); cyl(0.06, 0.06, 0.8, red, s * 0.62, 1.2, 0).rotation.z = s * 0.5; ball(0.12, red, s * 0.84, 0.86, 0); }
+    cyl(0.48, 0.55, 1.0, red, 0, 1.15, 0);
+    box(0.24, 0.3, 0.06, L(0xd4d4d8), 0, 1.1, 0.53, g); box(0.06, 0.16, 0.07, dk, 0, 1.12, 0.55, g);
+    cyl(0.32, 0.4, 0.15, red, 0, 1.72, 0);
+    ball(0.62, glass, 0, 2.3, 0);
+    const cols = [0xf472b6, 0x38bdf8, 0xfacc15, 0x4ade80, 0xa78bfa, 0xfb923c];
+    for (let i = 0; i < 22; i++) { const a = i * 2.4, r = 0.18 + (i % 4) * 0.08; ball(0.11, L(cols[i % 6]), Math.cos(a) * r, 1.98 + (i % 5) * 0.11, Math.sin(a) * r * 0.8); }
+    cyl(0.24, 0.3, 0.2, red, 0, 2.95, 0); ball(0.1, red, 0, 3.1, 0);
+    eye(-0.2, 2.42, 0.56, 0.12, 0xf9a8d4); eye(0.2, 2.42, 0.56, 0.12, 0xf9a8d4);
+  } else if (kind === "tick") {   // a cuckoo-clock owl
+    const wood = L(0x7c4a1e), dark = L(0x451a03), feather = L(0xa16207), cream = L(0xfef3c7);
+    for (const s of [-1, 1]) { box(0.2, 0.6, 0.2, dark, s * 0.25, 0.3, 0, g); box(0.34, 0.08, 0.4, L(0xf59e0b), s * 0.25, 0.04, 0.1, g); box(0.18, 0.75, 0.5, feather, s * 0.6, 1.3, 0, g); }
+    box(0.95, 1.3, 0.72, wood, 0, 1.2, 0, g);
+    const face = cyl(0.32, 0.32, 0.06, cream, 0, 1.3, 0.38); face.rotation.x = Math.PI / 2;
+    box(0.04, 0.24, 0.03, dark, 0, 1.38, 0.42, g); box(0.18, 0.04, 0.03, dark, 0.07, 1.3, 0.42, g);
+    cyl(0.02, 0.02, 0.45, L(0xeab308), 0, 0.55, 0.3); ball(0.09, L(0xeab308), 0, 0.33, 0.3);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.5, 4), dark); roof.position.set(0, 2.1, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
+    ball(0.44, feather, 0, 2.6, 0); ball(0.3, cream, 0, 2.55, 0.22);
+    for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.3, 6), feather); t.position.set(s * 0.25, 3.0, 0); t.rotation.z = -s * 0.3; g.add(t); }
+    eye(-0.15, 2.66, 0.38, 0.13, 0xfbbf24); eye(0.15, 2.66, 0.38, 0.13, 0xfbbf24);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.18, 6), L(0xf97316)); beak.position.set(0, 2.5, 0.48); beak.rotation.x = Math.PI / 2; g.add(beak);
+  } else {   // Mopsy: a janitor bot on one wheel with mop hair
+    const green = L(0x16a34a), dk = L(0x14532d), mop = L(0xd4d4d8);
+    const wheel = cyl(0.3, 0.3, 0.22, L(0x111827), 0, 0.3, 0); wheel.rotation.z = Math.PI / 2;
+    cyl(0.48, 0.36, 1.0, green, 0, 1.05, 0); cyl(0.5, 0.5, 0.12, L(0xfacc15), 0, 1.2, 0);
+    ball(0.42, L(0x22c55e), 0, 1.78, 0);
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, s = cyl(0.04, 0.03, 0.9, mop, Math.cos(a) * 0.36, 1.85, Math.sin(a) * 0.36); s.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); if (Math.sin(a) > 0.5) s.visible = false; }
+    eye(0, 1.82, 0.38, 0.17, 0xa3e635);
+    const stick = cyl(0.04, 0.04, 2.0, L(0x92400e), 0.62, 1.3, 0.1); stick.rotation.z = -0.2;
+    cyl(0.05, 0.05, 0.5, dk, 0.42, 1.25, 0.1).rotation.z = 1.3;
+  }
+  g.userData.eyes = eyes;
+  return g;
+}
+const setEyes = (g, k) => g.userData.eyes.forEach(m => m.color.copy(m.userData.base).multiplyScalar(k));
+
+// ---------------- sound (all made live with Web Audio) ----------------
+let ac = null, master = null, noise = null, buzz = null, musicBox = null;
+function audio() {
+  if (ac) return;
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  master = ac.createGain(); master.gain.value = 0.7; master.connect(ac.destination);
+  noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  // the fan and the electric hum, always on quietly
+  const fanSrc = ac.createBufferSource(); fanSrc.buffer = noise; fanSrc.loop = true;
+  const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 500; const fg = ac.createGain(); fg.gain.value = 0.05;
+  fanSrc.connect(lp); lp.connect(fg); fg.connect(master); fanSrc.start();
+  const hum = ac.createOscillator(); hum.frequency.value = 60; const hg = ac.createGain(); hg.gain.value = 0.015; hum.connect(hg); hg.connect(master); hum.start();
+  ambience.fan = fg; ambience.hum = hg;
+}
+const ambience = {};
+function tone(type, f0, f1, len, vol, pan = 0, when = 0) {
+  if (!ac) return; const t = ac.currentTime + when;
+  const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + len);
+  const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  const p = ac.createStereoPanner(); p.pan.value = pan; o.connect(g); g.connect(p); p.connect(master); o.start(t); o.stop(t + len + 0.02);
+}
+function hiss(len, vol, freq, pan = 0, when = 0) {
+  if (!ac) return; const t = ac.currentTime + when;
+  const s = ac.createBufferSource(); s.buffer = noise; const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 0.8;
+  const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  const p = ac.createStereoPanner(); p.pan.value = pan; s.connect(f); f.connect(g); g.connect(p); p.connect(master); s.start(t); s.stop(t + len + 0.02);
+}
+const SFX = {
+  door: pan => { hiss(0.35, 0.5, 300, pan); tone("square", 90, 45, 0.3, 0.25, pan, 0.18); },
+  light: () => tone("square", 2400, 2400, 0.04, 0.05),
+  blip: () => { tone("square", 1200, 1200, 0.03, 0.04); hiss(0.12, 0.12, 3000); },
+  camOpen: () => { tone("sine", 500, 900, 0.12, 0.08); hiss(0.2, 0.08, 2000); },
+  step: (pan, vol) => { for (let i = 0; i < 3; i++) { tone("sine", 70, 40, 0.18, vol, pan, i * 0.38); hiss(0.08, vol * 0.4, 400, pan, i * 0.38); } },
+  knock: pan => { for (let i = 0; i < 3; i++) { tone("square", 160, 90, 0.08, 0.3, pan, i * 0.18); hiss(0.06, 0.3, 800, pan, i * 0.18); } },
+  bang: pan => { for (let i = 0; i < 4; i++) { tone("square", 120, 60, 0.12, 0.45, pan, i * 0.12); hiss(0.1, 0.5, 600, pan, i * 0.12); } },
+  clatter: () => { for (let i = 0; i < 5; i++) tone("triangle", 800 + Math.random() * 1600, 600, 0.12, 0.08, 0.6, i * 0.09 + Math.random() * 0.05); },
+  sting: () => { tone("sawtooth", 220, 233, 0.6, 0.12); tone("sawtooth", 311, 330, 0.6, 0.1); },
+  scare: () => { tone("sawtooth", 300, 900, 0.9, 0.35); tone("square", 450, 1400, 0.9, 0.2); hiss(1.0, 0.45, 2500); },
+  chime: () => [72, 76, 79, 84, 79, 84].forEach((m, i) => tone("sine", 440 * 2 ** ((m - 69) / 12), 440 * 2 ** ((m - 69) / 12), 1.2, 0.18, 0, i * 0.35)),
+  powerOut: () => { tone("sawtooth", 200, 30, 1.4, 0.3); hiss(0.6, 0.3, 200); },
+};
+function lightBuzz(on) {
+  if (!ac) return;
+  if (on && !buzz) { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.value = 120; const g = ac.createGain(); g.gain.value = 0.02; o.connect(g); g.connect(master); o.start(); buzz = { o, g }; }
+  if (!on && buzz) { buzz.o.stop(); buzz = null; }
+}
+function playMusicBox(len) {   // an original little tune for when the power runs out
+  if (!ac) return; const notes = [76, 79, 81, 79, 76, 72, 74, 76, 74, 72, 69, 72];
+  for (let t = 0, i = 0; t < len; t += 0.4, i++) tone("triangle", 440 * 2 ** ((notes[i % notes.length] - 69) / 12), 440 * 2 ** ((notes[i % notes.length] - 69) / 12), 0.38, 0.12, -0.6, t);
+}
+
+// ---------------- the night ----------------
+let S = null, save = { night: 1, done5: false, best: 0 }, custom = [5, 5, 5, 5];
+const models = {}, scareModels = {};
+for (const id of ["boltz", "gum", "tick", "mopsy"]) { models[id] = makeBot(id); scene.add(models[id]); }
+const ROUTES = {
+  boltz: [["stage", "dining", "arcade", "whall", "wcorner"]],
+  gum: [["stage", "dining", "ehall", "ecorner"]],
+  tick: [["stage", "dining", "kitchen", "ehall", "ecorner"], ["stage", "dining", "arcade", "whall", "wcorner"]],
+};
+function newNight(n, levels) {
+  S = {
+    night: n, custom: !!levels, t: 0, power: hasPass("battery") ? 120 : 100, state: "play",
+    doors: { L: false, R: false }, doorY: { L: 4.1, R: 4.1 }, lights: { L: false, R: false }, cams: false, camRoom: "stage", glitch: 0,
+    yaw: 0, inside: null, insideT: 0, scareT: 0, out: null, seen: {}, noteT: 25, clatterT: 0,
+    bots: {}, levels: levels || LEVELS[n],
+  };
+  ["boltz", "gum", "tick"].forEach((id, i) => (S.bots[id] = { id, base: S.levels[i], level: S.levels[i], route: ROUTES[id][0], step: 0, timer: 3 + i * 0.37, every: id === "tick" ? 4.4 : 5 }));
+  S.bots.mopsy = { id: "mopsy", base: S.levels[3], level: S.levels[3], stage: 0, run: 0, hits: 0, timer: 4.2, every: 5 };
+  placeBots();
+}
+const roomOf = b => b.route[b.step];
+function placeBots() {
+  ["boltz", "gum", "tick"].forEach((id, i) => {
+    const b = S.bots[id], m = models[id], r = ROOMS[roomOf(b)];
+    m.visible = !r.noCam && S.inside !== id;
+    const sp = r.corner ? r.spots[0] : r.spots[i];
+    m.position.set(r.at[0] + sp[0], 0, r.at[1] + sp[1]);
+    if (r.corner) m.lookAt(0, 0, 0.6); else if (r.camera) m.lookAt(r.camera.position.x, 0, r.camera.position.z);
+  });
+  const mo = S.bots.mopsy, mm = models.mopsy, st = ROOMS.storage, [sx, sz] = st.at;
+  st.door.rotation.y = [0, -0.45, -1.5, -1.6][Math.min(3, mo.stage)];
+  mm.visible = S.inside !== "mopsy" && (mo.stage < 3 || mo.run > 0);
+  if (mo.run > 0) { const [hx, hz] = ROOMS.whall.at, k = 1 - mo.run / mo.runLen; mm.position.set(hx, 0, hz - 8 + k * 14); mm.lookAt(ROOMS.whall.camera.position.x, 0, ROOMS.whall.camera.position.z); }
+  else if (mo.stage <= 1) { mm.position.set(sx + 2, 0, sz - (mo.stage ? 3.45 : 3.65)); mm.rotation.y = 0; }   // (stage 0: hidden behind the closet door)
+  else { mm.position.set(sx + 1.4, 0, sz - 1.6); mm.lookAt(st.camera.position.x, 0, st.camera.position.z); }
+}
+const rollOK = b => b.level > 0 && Math.floor(Math.random() * 20) + 1 <= b.level;
+const occupied = (room, me) => Object.values(S.bots).some(o => o !== me && o.route && roomOf(o) === room);
+function chance(b) {
+  if (S.inside || S.out) return;
+  if (b.id === "mopsy") return mopsyChance(b);
+  if (!rollOK(b)) return;
+  if (b.id === "boltz" && S.cams && S.camRoom === roomOf(b)) return;   // (Boltz freezes while you watch him)
+  const from = roomOf(b), last = b.route.length - 1;
+  if (b.step === last) {
+    const side = ROOMS[from].corner;
+    if (S.doors[side]) {   // door's shut: knock, give up, go back to the Dining Hall
+      SFX.knock(side === "L" ? -0.8 : 0.8);
+      if (b.id === "tick") b.route = ROUTES.tick[Math.random() < 0.5 ? 0 : 1];
+      b.step = 1;
+    } else { S.inside = b.id; S.insideT = S.cams ? 6 + Math.random() * 6 : 0.9 + Math.random() * 0.8; }
+  } else {
+    let ns = b.step + 1;
+    if (b.step >= 2 && Math.random() < 0.18) ns = b.step - 1;   // (sometimes they wander back a room)
+    if (ROOMS[b.route[ns]].corner && occupied(b.route[ns], b)) return;
+    b.step = ns;
+  }
+  const to = roomOf(b);
+  if (S.cams && (S.camRoom === from || S.camRoom === to)) S.glitch = 1.3;   // (the camera fuzzes out when something moves)
+  if (/hall|corner/.test(to)) SFX.step(/^w/.test(to) ? -0.7 : 0.7, to.includes("corner") ? 0.35 : 0.15);
+  if (to === "kitchen" || from === "kitchen") SFX.clatter();
+  placeBots();
+}
+function mopsyChance(b) {
+  if (b.run > 0 || S.cams || !rollOK(b)) return;   // (she only sneaks while your cameras are down)
+  b.stage++;
+  if (b.stage >= 3) { b.runLen = b.run = 3.6; SFX.step(-0.7, 0.3); }
+  placeBots();
+}
+function mopsyArrives(b) {
+  b.run = 0;
+  if (S.doors.L) {
+    const loss = 3 + b.hits * 3; S.power -= loss; b.hits++; SFX.bang(-0.8);
+    b.stage = Math.random() < 0.5 ? 0 : 1; toast(`Mopsy banged on the door! −${loss}% power`, "info");
+  } else { S.inside = "mopsy"; S.insideT = S.cams ? 0.4 : 0.3; }
+  placeBots();
+}
+const usage = () => !S || S.out ? 0 : 1 + (S.doors.L ? 1 : 0) + (S.doors.R ? 1 : 0) + (S.lights.L || S.lights.R ? 1 : 0) + (S.cams && !hasPass("solarcam") ? 1 : 0);
+
+// ---------------- your controls ----------------
+function act(what) {
+  if (!S || S.state !== "play" || S.out) return;
+  if (S.inside && what !== "cams") { tone("square", 200, 200, 0.06, 0.08); return; }   // (something's in here... the buttons are jammed)
+  audio();
+  if (what === "doorL" || what === "doorR") { const s = what.slice(-1); S.doors[s] = !S.doors[s]; SFX.door(s === "L" ? -0.8 : 0.8); }
+  if (what === "lightL" || what === "lightR") {
+    const s = what.slice(-1), o = s === "L" ? "R" : "L"; S.lights[s] = !S.lights[s]; S.lights[o] = false; SFX.light();
+    if (S.lights[s]) S.yaw = s === "L" ? Math.max(S.yaw, 0.75) : Math.min(S.yaw, -0.75);   // (turn to look at that door)
+  }
+  if (what === "cams") toggleCams();
+  drawButtons();
+}
+function toggleCams(force) {
+  const want = force ?? !S.cams;
+  if (want === S.cams) return;
+  S.cams = want; SFX.camOpen();
+  if (want) { S.lights.L = S.lights.R = false; S.glitch = Math.max(S.glitch, 0.35); }
+  else if (S.inside) S.insideT = Math.min(S.insideT, 0.35);   // (put the tablet down and... there it is)
+  $("flip").style.opacity = 1; setTimeout(() => ($("flip").style.opacity = 0), 140);
+  if (want) $("note").hidden = true;
+  $("camUI").classList.toggle("on", want); $("camBar").textContent = want ? "▼ Put cameras down (Space)" : "▲ Cameras (Space)";
+  drawMap(); drawButtons();
+}
+function drawButtons() {
+  for (const s of ["L", "R"]) {
+    const side = $("side" + s); side.style.display = S && S.cams ? "none" : "";
+    side.querySelector('[data-b^="door"]').classList.toggle("on", !!S?.doors[s]);
+    side.querySelector('[data-b^="light"]').classList.toggle("lit", !!S?.lights[s]);
+  }
+}
+const MAP = { stage: [95, 8], dining: [95, 44], storage: [14, 44], arcade: [14, 86], whall: [56, 100], wcorner: [56, 134], ehall: [134, 100], ecorner: [134, 134], kitchen: [176, 64] };
+function drawMap() {
+  $("map").innerHTML = `<i style="left:120px;top:36px;width:4px;height:12px"></i><i style="left:64px;top:56px;width:32px;height:4px"></i><i style="left:145px;top:56px;width:32px;height:4px"></i><i style="left:40px;top:96px;width:16px;height:4px"></i><i style="left:80px;top:72px;width:4px;height:30px"></i><i style="left:158px;top:72px;width:4px;height:30px"></i><i style="left:80px;top:128px;width:4px;height:8px"></i><i style="left:158px;top:128px;width:4px;height:8px"></i>` +
+    Object.entries(MAP).map(([id, [x, y]]) => `<button data-cam="${id}" class="${S?.camRoom === id ? "on" : ""}" style="left:${x}px;top:${y}px">${ROOMS[id].code}</button>`).join("") + `<span class="you">YOU</span>`;
+}
+$("map").addEventListener("pointerdown", e => {
+  const b = e.target.closest("[data-cam]"); if (!b || !S) return;
+  S.camRoom = b.dataset.cam; S.glitch = Math.max(S.glitch, 0.3); SFX.blip(); drawMap();
+});
+document.querySelectorAll(".side button").forEach(b => b.addEventListener("pointerdown", e => { e.preventDefault(); act(b.dataset.b); }));
+$("camBar").addEventListener("pointerdown", e => { e.preventDefault(); act("cams"); });
+$("note").onclick = () => ($("note").hidden = true);
+const keys = {};
+addEventListener("keydown", e => {
+  if (document.activeElement?.tagName === "INPUT" || !S || S.state !== "play") return;
+  keys[e.code] = true;
+  const map = { KeyQ: "doorL", KeyA: "lightL", KeyE: "doorR", KeyD: "lightR", Space: "cams", KeyS: "cams" };
+  if (map[e.code] && !e.repeat) { e.preventDefault(); act(map[e.code]); }
+  if (S.cams && /^Digit[1-9]$/.test(e.code)) { const id = Object.keys(MAP)[+e.code.slice(5) - 1]; if (id) { S.camRoom = id; S.glitch = 0.3; SFX.blip(); drawMap(); } }
+});
+addEventListener("keyup", e => (keys[e.code] = false));
+// looking around: move the mouse to the edge of the screen, or drag with a finger
+let mouseX = 0, drag = null;
+gl.addEventListener("pointermove", e => {
+  const r = gl.getBoundingClientRect(); mouseX = ((e.clientX - r.left) / r.width) * 2 - 1;
+  if (drag != null && S) { S.yaw = Math.max(-1.05, Math.min(1.05, S.yaw + (e.clientX - drag) * 0.006)); drag = e.clientX; }
+});
+gl.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") drag = e.clientX; });
+addEventListener("pointerup", () => (drag = null));
+gl.addEventListener("pointerleave", () => (mouseX = 0));
+
+// ---------------- every frame ----------------
+const sctx = $("static").getContext("2d"), simg = sctx.createImageData(192, 108);
+function resize() {
+  const w = gl.clientWidth, h = gl.clientHeight; renderer.setSize(w, h, false);
+  for (const c of [officeCam, ...Object.values(ROOMS).map(r => r.camera).filter(Boolean)]) { c.aspect = w / h; c.updateProjectionMatrix(); }
+}
+addEventListener("resize", resize);
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (S && S.state === "play") tick(dt);
+  if (S && S.state === "scare") scareFrame(dt);
+  draw(dt, now / 1000);
+}
+function tick(dt) {
+  S.t += dt;
+  const hour = Math.floor(S.t / HOUR);
+  if (hour >= 6) return win();
+  // robots get more active later in the night
+  for (const b of Object.values(S.bots)) b.level = Math.min(20, b.base + (b.base > 0 ? (hour >= 2 && b.id === "gum" ? 1 : 0) + (hour >= 3 ? 1 : 0) + (hour >= 4 ? 1 : 0) : 0));
+  for (const b of Object.values(S.bots)) { b.timer -= dt; if (b.timer <= 0) { b.timer += b.every; chance(b); } }
+  const mo = S.bots.mopsy;
+  if (mo.run > 0) {
+    if (S.cams && S.camRoom === "whall" && !mo.seen) { mo.seen = true; mo.run = Math.min(mo.run, 1.6); mo.runLen = Math.max(mo.runLen, 1.6); }
+    mo.run -= dt; placeBots();
+    if (mo.run <= 0) { mo.seen = false; mopsyArrives(mo); }
+  }
+  // power
+  if (!S.out) {
+    S.power -= dt * 0.1 * usage() * (1 + (S.night - 1) * 0.05);
+    if (S.power <= 0) powerOut();
+  } else {
+    S.out.t -= dt;
+    if (S.out.step === 0 && S.out.t <= 0) { S.out.step = 1; S.out.t = 6 + Math.random() * 10; playMusicBox(S.out.t); }
+    else if (S.out.step === 1 && S.out.t <= 0) { S.out.step = 2; S.out.t = 1.5 + Math.random() * 2.5; }
+    else if (S.out.step === 2 && S.out.t <= 0) return scare("boltz");
+  }
+  // something got in
+  if (S.inside) {
+    S.insideT -= dt;
+    if (S.insideT <= 0) { if (S.cams) { toggleCams(false); S.insideT = 0.35; } else return scare(S.inside); }
+  }
+  // a little sting the first time you light up a robot at your door
+  for (const s of ["L", "R"]) {
+    const who = Object.values(S.bots).find(b => b.route && ROOMS[roomOf(b)].corner === s), key = who ? who.id : "";
+    if (S.lights[s] && key && !S.doors[s] && S.seen[s] !== key) { SFX.sting(); S.seen[s] = key; }
+    if (!key) S.seen[s] = "";
+  }
+  // kitchen noises
+  if (S.cams && S.camRoom === "kitchen" && Object.values(S.bots).some(b => b.route && roomOf(b) === "kitchen")) { S.clatterT -= dt; if (S.clatterT <= 0) { S.clatterT = 1.4; SFX.clatter(); } }
+  // looking around
+  if (!S.cams && drag == null) {
+    const edge = Math.abs(mouseX) > 0.55 ? Math.sign(mouseX) * (Math.abs(mouseX) - 0.55) / 0.45 : 0;
+    S.yaw -= (edge * 2.4 + ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 1.8) * dt;
+    S.yaw = Math.max(-1.05, Math.min(1.05, S.yaw));
+  }
+  lightBuzz(S.lights.L || S.lights.R);
+  S.noteT -= dt; if (S.noteT <= 0) $("note").hidden = true;
+  S.glitch = Math.max(0, S.glitch - dt);
+  hud();
+}
+function powerOut() {
+  S.power = 0; S.out = { step: 0, t: 3 + Math.random() * 4 };
+  S.doors.L = S.doors.R = false; S.lights.L = S.lights.R = false; lightBuzz(false);
+  if (S.cams) toggleCams(false);
+  SFX.powerOut(); if (ambience.fan) ambience.fan.gain.value = 0; if (ambience.hum) ambience.hum.gain.value = 0;
+  ["sideL", "sideR"].forEach(id => ($(id).style.display = "none")); $("camBar").style.display = "none";
+  // Boltz walks up to the dark doorway; only his eyes show
+  const b = S.bots.boltz; b.route = ROUTES.boltz[0]; b.step = b.route.length - 1; placeBots();
+}
+function scare(id) {
+  S.state = "scare"; S.scareT = 0; S.scareStart = performance.now(); S.scareId = id; lightBuzz(false);
+  if (S.cams) toggleCams(false);
+  $("camUI").classList.remove("on"); ["sideL", "sideR"].forEach(i => ($(i).style.display = "none")); $("camBar").style.display = "none"; $("note").hidden = true;
+  if (!scareModels[id]) { scareModels[id] = makeBot(id); const l = new THREE.PointLight(0xffffff, 6, 5); l.position.set(0, 2.6, 1.6); scareModels[id].add(l); }
+  const m = scareModels[id]; officeCam.add(m); m.position.set(0, -2.3, -2.4); m.rotation.set(0, 0, 0); setEyes(m, 1.4);
+  S.yaw = 0; SFX.scare();
+  setTimeout(() => $("scare").classList.add("on"), 250);
+}
+function scareFrame(dt) {
+  S.scareT = (performance.now() - S.scareStart) / 1000; const m = scareModels[S.scareId], k = Math.min(1, S.scareT / 0.35);
+  m.position.set((Math.random() - 0.5) * 0.12, -2.25 + (Math.random() - 0.5) * 0.08, -2.4 + k * 1.45);
+  m.rotation.z = (Math.random() - 0.5) * 0.15;
+  if (S.scareT > 1.6) lose();
+}
+function hud() {
+  const hour = Math.floor(S.t / HOUR);
+  $("clock").innerHTML = `${hour === 0 ? 12 : hour} AM<small>${S.custom ? "Custom Night" : "Night " + S.night}</small>`;
+  const u = usage();
+  $("power").innerHTML = `Power left: ${Math.max(0, Math.ceil(S.power))}%<br>Usage: <span class="use">${Array.from({ length: u }, (_, i) => `<i class="${i >= 3 ? "r" : i >= 2 ? "y" : ""}"></i>`).join("")}</span>`;
+}
+function draw(dt, t) {
+  const playing = S && (S.state === "play" || S.state === "scare");
+  // doors slide, panel buttons light up, lamp flickers
+  for (const s of ["L", "R"]) {
+    const target = S?.doors[s] ? 1.35 : 4.1, d = doors[s];
+    if (S) { S.doorY[s] += (target - S.doorY[s]) * Math.min(1, dt * 14); d.position.y = S.doorY[s]; }
+    d.userData.panel.door.material.color.set(S?.doors[s] ? 0xef4444 : 0x7f1d1d);
+    d.userData.panel.light.material.color.set(S?.lights[s] ? 0xfde047 : 0x3f3f46);
+    dlights[s].intensity = S?.lights[s] ? 38 * (0.85 + Math.random() * 0.15) : 0;
+  }
+  const dark = S?.out && S.state === "play";
+  lamp.intensity = dark ? 0 : 9 * (Math.random() < 0.015 ? 0.35 : 1); bulb.visible = !dark;
+  monitor.material.color.set(dark ? 0x000000 : 0x0ea5e9); hemi.intensity = dark ? 0.03 : 0.12;
+  if (!dark) blades.rotation.z -= dt * 22;
+  // robots' eyes: dim in the dark, bright in the light. During the blackout only Boltz's eyes show.
+  if (S) for (const id of Object.keys(models)) {
+    const b = S.bots[id], corner = b.route && ROOMS[roomOf(b)].corner;
+    let k = corner ? (S.lights[corner] ? 1 : 0.35) : 0.8;
+    if (dark) k = id === "boltz" && S.out.step === 1 ? 0.8 + Math.sin(t * 6) * 0.2 : 0;
+    setEyes(models[id], k);
+  }
+  // pick the camera to draw from
+  let cam = officeCam;
+  officeCam.rotation.set(-0.06, S ? S.yaw : Math.sin(t * 0.3) * 0.5, 0);
+  if (S && S.cams) {
+    const r = ROOMS[S.camRoom];
+    $("camLabel").innerHTML = `<span class="rec">●</span> CAM ${r.code} — ${r.n}`;
+    $("camMsg").textContent = r.noCam ? "CAMERA DISABLED\nAUDIO ONLY" : S.glitch > 0.8 ? "· · ·" : "";
+    $("camMsg").style.whiteSpace = "pre";
+    if (!r.noCam) { cam = r.camera; r.lamp.intensity = r.li * (Math.random() < 0.02 ? 0.4 : 1); }
+  }
+  if (S && S.cams && ROOMS[S.camRoom].noCam) renderer.setClearColor(0x000000), renderer.clear();
+  else renderer.render(scene, cam);
+  // camera static: random gray pixels on a tiny canvas, stretched over the screen
+  const showStatic = S && S.cams;
+  $("static").style.opacity = showStatic ? Math.min(0.95, 0.16 + S.glitch * 0.6) : 0;
+  if (showStatic) { const d = simg.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } sctx.putImageData(simg, 0, 0); }
+}
+
+// ---------------- start, win, lose ----------------
+function begin(n, levels) {
+  audio(); ac.resume();
+  if (ambience.fan) ambience.fan.gain.value = 0.05; if (ambience.hum) ambience.hum.gain.value = 0.015;
+  newNight(n, levels);
+  for (const id in scareModels) officeCam.remove(scareModels[id]);
+  $("scare").classList.remove("on"); $("menu").hidden = true;
+  ["sideL", "sideR"].forEach(id => ($(id).style.display = "")); $("camBar").style.display = ""; $("camUI").classList.remove("on");
+  $("camBar").textContent = "▲ Cameras (Space)"; drawButtons(); drawMap(); hud();
+  $("intro").querySelector("div").innerHTML = `12:00 AM<small>${levels ? "Custom Night" : "Night " + n}</small>`; $("intro").classList.add("on");
+  S.state = "intro"; setTimeout(() => { $("intro").classList.remove("on"); if (S.state === "intro") S.state = "play"; }, 2200);
+  const note = levels ? null : NOTES[n];
+  $("note").hidden = !note; if (note) $("note").innerHTML = `<b>📝 ${note[0]}</b>${note[1]}<small>Q/E doors · A/D lights · Space cameras · tap to hide</small>`;
+}
+async function win() {
+  S.state = "won"; lightBuzz(false); SFX.chime();
+  if (S.cams) toggleCams(false);
+  $("intro").querySelector("div").innerHTML = `6:00 AM<small>🎉 You survived ${S.custom ? "the Custom Night" : "Night " + S.night}!</small>`; $("intro").classList.add("on");
+  let score;
+  if (S.custom) { const sum = S.levels.reduce((a, b) => a + b, 0); score = 5 + sum; reward(Math.round(sum / 4) || 1, "Custom Night survived!"); }
+  else {
+    score = S.night;
+    reward(3 * S.night + (S.night === 5 ? 20 : 0), `Night ${S.night} survived!`);
+    if (S.night === 5) save.done5 = true;
+    save.night = Math.max(save.night, Math.min(5, S.night + 1));
+  }
+  if (score > (save.best || 0)) { save.best = score; submitScore(score).catch(() => {}); }
+  writeSave(save);
+  setTimeout(() => { $("intro").classList.remove("on"); menu(S.night === 5 && !S.custom ? "⭐ You finished the whole week! Custom Night is unlocked." : ""); }, 3800);
+}
+function lose() {
+  const who = BOT_INFO.find(b => b.id === S.scareId);
+  S.state = "lost";
+  setTimeout(() => { $("scare").classList.remove("on"); menu(`${who.e} ${who.n} got you on ${S.custom ? "the Custom Night" : "Night " + S.night} at ${Math.floor(S.t / HOUR) || 12} AM!`); }, 300);
+}
+function menu(msg = "") {
+  $("menubox").innerHTML = `<h2>NIGHT SHIFT<br>AT BRICKY'S</h2><div class="sub">Survive 5 nights guarding the toy factory. 12 AM to 6 AM.</div>
+    ${msg ? `<div style="background:#312e81;border-radius:12px;padding:10px;font-weight:900;margin-bottom:12px">${msg}</div>` : ""}
+    <div class="nf-bots">${BOT_INFO.map(b => `<div><span>${b.e}</span>${b.n}<small>${b.tip}</small></div>`).join("")}</div>
+    <button class="nf-btn go" data-m="cont">▶ ${save.night > 1 ? `Continue — Night ${save.night}` : "Start Night 1"}</button>
+    ${save.night > 1 ? `<button class="nf-btn" data-m="new">New game (Night 1)</button>` : ""}
+    <button class="nf-btn" data-m="custom" ${save.done5 ? "" : "disabled"}>${save.done5 ? "🌙 Custom Night" : "🔒 Custom Night (beat Night 5)"}</button>
+    <div class="nf-custom" id="cust" hidden>${BOT_INFO.map((b, i) => `<label>${b.e} ${b.n}: <b>${custom[i]}</b><input type="range" min="0" max="20" value="${custom[i]}" data-c="${i}"></label>`).join("")}<button class="nf-btn go" data-m="gocustom" style="grid-column:1/-1">Start Custom Night</button></div>
+    <div class="nf-keys">Q / E: doors · A / D: lights · Space: cameras · mouse to the edges to look around</div>`;
+  $("menu").hidden = false;
+}
+$("menubox").addEventListener("click", e => {
+  const m = e.target.closest("[data-m]")?.dataset.m;
+  if (m === "cont") begin(save.night);
+  if (m === "new") { save.night = 1; begin(1); }
+  if (m === "custom") $("cust").hidden = !$("cust").hidden;
+  if (m === "gocustom") begin(5, [...custom]);
+});
+$("menubox").addEventListener("input", e => { const i = e.target.dataset.c; if (i != null) { custom[+i] = +e.target.value; e.target.previousElementSibling.textContent = e.target.value; } });
+
+startGame("night", async () => {
+  save = Object.assign({ night: 1, done5: false, best: 0 }, (await loadSave()) || {});
+  resize(); drawMap(); drawButtons(); menu();
+  $("loading").style.display = "none";
+});
+requestAnimationFrame(frame);
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__nf = { get S() { return S; }, begin, chance, placeBots, act, ROOMS, models, skip: s => S && (S.t += s), get save() { return save; } };
+</script>
+</body>
+</html>

@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Brainrot Heist</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  .td-stage { background: #4b9a45; }
+  #b-slap { background: #ef4444; }
+  #b-use { background: #22c55e; }
+  #m-spin.glow { background: linear-gradient(90deg, #f59e0b, #ec4899) !important; animation: spinpulse 1.2s infinite; }
+  @keyframes spinpulse { 50% { transform: scale(1.06); } }
+  .wheel-wrap { position: relative; width: 300px; height: 300px; margin: 8px auto; }
+  .wheel-wrap canvas { width: 300px; height: 300px; }
+  .wheel-wrap .ptr { position: absolute; left: 50%; top: -6px; transform: translateX(-50%); width: 0; height: 0; border: 14px solid transparent; border-top: 24px solid #fff; filter: drop-shadow(0 2px 2px #000); }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage td-stage" id="stage">
+  <canvas id="c"></canvas>
+  <div class="td-hud">
+    <div><div class="td-money" id="cash">$0</div><div class="td-sub" id="rate">$0/s</div></div>
+    <div class="td-sub" id="slotsInfo"></div>
+  </div>
+  <div class="td-banner" id="banner"></div>
+  <div class="td-menu">
+    <button class="btn btn-sm" id="m-shop">🛒 Gear</button>
+    <button class="btn btn-sm" id="m-index">📖 Index</button>
+    <button class="btn btn-sm" id="m-spin">🎡 Spin</button>
+    <button class="btn btn-sm" id="m-reb" style="background:#a855f7;color:#fff">♻️ Rebirth</button>
+    <button class="btn btn-sm" id="m-help">❓ Help</button>
+  </div>
+  <div class="td-prompt" id="prompt"><kbd>E</kbd><span></span></div>
+  <div class="td-actions"><button id="b-slap">👋<small>Slap F</small></button><button id="b-use">✋<small>Use E</small></button></div>
+  <div class="td-panel" id="panel" hidden></div>
+  <div class="loading-overlay" id="loading">Loading the heist…</div>
+</div>
+
+<script src="../js/rescue.js"></script>
+<script type="module">
+// Brainrot Heist: buy brainrots off the red carpet, they earn cash in your base, and steal other players' brainrots
+// (or the bots') before they slap you. Lock your base so nobody can get in.
+// Online: everyone in the game shares one server (rooms/brainrot). Each player writes only their own entry:
+//   { n name, a avatar, x, y, base, sl: [[id, kind, mutation] per slot], lock: until, carry: [id, kind, mut, fromUid], sp: [slapped uid, time], bk: [bought carpet keys] }
+// A stolen brainrot leaves your base when it shows up in the thief's base. If you slap the thief first, they drop it and it stays yours.
+import { registerHacks } from "../js/admin.js";   // 👑 admin panel: give yourself stuff
+import { startGame, toast, reward, submitScore, mountLeaderboard, loadSave, writeSave, G, hasPass, onPasses, esc, onBackgroundTime } from "../js/game-common.js";
+import { createView, createInput, drawPerson, label, roundRect, createPops, joinRoom, serverNow, short, clamp, dist } from "../js/topdown.js";
+import { sfx } from "../js/fx.js";
+
+const $ = id => document.getElementById(id);
+
+// ---------------- brainrots ----------------
+const RAR = {
+  Common: { c: "#9ca3af", w: 60 }, Rare: { c: "#3b82f6", w: 25 }, Epic: { c: "#a855f7", w: 10 }, Legendary: { c: "#f59e0b", w: 3.6 },
+  Mythic: { c: "#ef4444", w: 1.1 }, "Brainrot God": { c: "rainbow", w: 0.25 }, Secret: { c: "#e5e7eb", w: 0.05 },
+};
+const RORDER = Object.keys(RAR);
+// body: blob, box, tri, long, round, cup · ears: cat, round, long, horn, none · extra: tie, hat, glasses, sneakers, crown, cape, wings, halo, mustache, bow
+const BR = [
+  { k: "spag", n: "Spaghetto Ragazzo", r: "Common", p: 25, i: 1, body: "blob", c: "#f6d365", c2: "#e74c3c", ears: "none", legs: 2, x: "tie" },
+  { k: "bana", n: "Bananito Telefonino", r: "Common", p: 60, i: 2, body: "long", c: "#fde047", c2: "#111827", ears: "none", legs: 2, x: "glasses" },
+  { k: "croi", n: "Croissant Gattino", r: "Common", p: 120, i: 4, body: "blob", c: "#e0a458", c2: "#7c4a1e", ears: "cat", legs: 4, x: "none" },
+  { k: "pizz", n: "Pizzetta Pinguino", r: "Common", p: 200, i: 6, body: "tri", c: "#fbbf24", c2: "#dc2626", ears: "none", legs: 2, x: "bow" },
+  { k: "tort", n: "Tortellino Tartaruga", r: "Common", p: 320, i: 9, body: "round", c: "#facc15", c2: "#15803d", ears: "none", legs: 4, x: "hat" },
+  { k: "ravi", n: "Ravioli Rinoceronte", r: "Rare", p: 1100, i: 18, body: "box", c: "#fcd34d", c2: "#6b7280", ears: "horn", legs: 4, x: "none" },
+  { k: "gela", n: "Gelato Giraffino", r: "Rare", p: 1800, i: 27, body: "cup", c: "#f9a8d4", c2: "#fde68a", ears: "round", legs: 4, x: "none" },
+  { k: "bisc", n: "Biscotto Bassotto", r: "Rare", p: 2600, i: 38, body: "long", c: "#d6a36a", c2: "#5b3a1a", ears: "long", legs: 4, x: "tie" },
+  { k: "mozz", n: "Mozzarello Marmotta", r: "Rare", p: 3800, i: 52, body: "round", c: "#fafaf9", c2: "#92400e", ears: "round", legs: 2, x: "mustache" },
+  { k: "lasa", n: "Lasagna Leopardo", r: "Epic", p: 11000, i: 110, body: "box", c: "#f97316", c2: "#7c2d12", ears: "cat", legs: 4, x: "sneakers" },
+  { k: "pani", n: "Panino Pirata", r: "Epic", p: 17000, i: 160, body: "long", c: "#e2b071", c2: "#111827", ears: "none", legs: 2, x: "hat" },
+  { k: "espr", n: "Espresso Elefantino", r: "Epic", p: 26000, i: 230, body: "cup", c: "#7c4a1e", c2: "#f5f5f4", ears: "round", legs: 4, x: "glasses" },
+  { k: "zucc", n: "Zucchino Zebrino", r: "Epic", p: 38000, i: 320, body: "long", c: "#16a34a", c2: "#f8fafc", ears: "cat", legs: 4, x: "bow" },
+  { k: "brok", n: "Broccolo Ballerino", r: "Legendary", p: 120000, i: 800, body: "blob", c: "#22c55e", c2: "#f472b6", ears: "none", legs: 2, x: "bow" },
+  { k: "frul", n: "Frullatore Falcone", r: "Legendary", p: 190000, i: 1200, body: "cup", c: "#94a3b8", c2: "#fb7185", ears: "none", legs: 2, x: "wings" },
+  { k: "tost", n: "Tostapane Tigrone", r: "Legendary", p: 300000, i: 1800, body: "box", c: "#cbd5e1", c2: "#f97316", ears: "cat", legs: 4, x: "sneakers" },
+  { k: "frig", n: "Frigorifero Fenicottero", r: "Mythic", p: 1200000, i: 6000, body: "box", c: "#f1f5f9", c2: "#ec4899", ears: "none", legs: 2, x: "wings" },
+  { k: "lava", n: "Lavatrice Lama", r: "Mythic", p: 2200000, i: 10000, body: "round", c: "#e2e8f0", c2: "#0ea5e9", ears: "long", legs: 4, x: "glasses" },
+  { k: "trom", n: "Trombone Tricheco", r: "Mythic", p: 3500000, i: 15000, body: "long", c: "#eab308", c2: "#78350f", ears: "none", legs: 2, x: "mustache" },
+  { k: "astr", n: "Astronave Asinello", r: "Brainrot God", p: 18000000, i: 60000, body: "tri", c: "#cbd5e1", c2: "#6366f1", ears: "long", legs: 4, x: "cape" },
+  { k: "vulc", n: "Vulcano Volpino", r: "Brainrot God", p: 32000000, i: 100000, body: "tri", c: "#78350f", c2: "#f97316", ears: "cat", legs: 4, x: "crown" },
+  { k: "gnoc", n: "Galattico Gnocchino", r: "Secret", p: 350000000, i: 700000, body: "blob", c: "#1e1b4b", c2: "#a78bfa", ears: "horn", legs: 2, x: "halo" },
+  { k: "supr", n: "Supremo Spaghettone", r: "Secret", p: 800000000, i: 1500000, body: "blob", c: "#fef3c7", c2: "#facc15", ears: "none", legs: 4, x: "crown" },
+  // the famous ones
+  { k: "timc", n: "Tim Cheese", r: "Common", p: 450, i: 12, body: "tri", c: "#fde047", c2: "#f59e0b", ears: "round", legs: 2, x: "none" },
+  { k: "trul", n: "Trulimero Trulicina", r: "Rare", p: 5200, i: 68, body: "long", c: "#7dd3fc", c2: "#f97316", ears: "cat", legs: 4, x: "none" },
+  { k: "svin", n: "Svinino Bombondino", r: "Rare", p: 7000, i: 85, body: "round", c: "#f9a8d4", c2: "#374151", ears: "round", legs: 4, x: "wings" },
+  { k: "patp", n: "Brr Brr Patapim", r: "Epic", p: 55000, i: 420, body: "blob", c: "#a3e635", c2: "#78350f", ears: "long", legs: 2, x: "mustache" },
+  { k: "chim", n: "Chimpanzini Bananini", r: "Epic", p: 78000, i: 580, body: "long", c: "#facc15", c2: "#78350f", ears: "round", legs: 2, x: "none" },
+  { k: "ball", n: "Ballerina Cappuccina", r: "Legendary", p: 460000, i: 2600, body: "cup", c: "#d6a36a", c2: "#f9a8d4", ears: "none", legs: 2, x: "bow" },
+  { k: "capa", n: "Cappuccino Assassino", r: "Legendary", p: 680000, i: 3700, body: "cup", c: "#7c4a1e", c2: "#111827", ears: "cat", legs: 2, x: "club" },
+  { k: "bomb", n: "Bombardiro Crocodilo", r: "Mythic", p: 5200000, i: 22000, body: "long", c: "#4d7c0f", c2: "#64748b", ears: "none", legs: 4, x: "wings" },
+  { k: "tung", n: "Tung Tung Tung Sahur", r: "Mythic", p: 7500000, i: 31000, body: "long", c: "#c08a4a", c2: "#5b3a1a", ears: "none", legs: 2, x: "club" },
+  { k: "tral", n: "Tralalero Tralala", r: "Brainrot God", p: 60000000, i: 180000, body: "long", c: "#38bdf8", c2: "#1d4ed8", ears: "none", legs: 4, x: "sneakers" },
+  { k: "odin", n: "Odin Din Din Dun", r: "Brainrot God", p: 95000000, i: 270000, body: "box", c: "#94a3b8", c2: "#facc15", ears: "horn", legs: 2, x: "crown" },
+  { k: "vacc", n: "La Vacca Saturno Saturnita", r: "Secret", p: 2000000000, i: 3500000, body: "round", c: "#f5f5f4", c2: "#1f2937", ears: "horn", legs: 4, x: "ring" },
+  { k: "gara", n: "Garama and Madundung", r: "Secret", p: 5000000000, i: 8000000, body: "box", c: "#ea580c", c2: "#fde047", ears: "cat", legs: 4, x: "halo" },
+];
+const BRK = Object.fromEntries(BR.map(b => [b.k, b]));
+const MUT = { "": { m: 1 }, Gold: { m: 1.25, c: "#facc15" }, Diamond: { m: 1.5, c: "#67e8f9" }, Candy: { m: 2, c: "#f9a8d4" }, Galaxy: { m: 4, c: "#7c3aed" }, Lava: { m: 6, c: "#f97316" }, Rainbow: { m: 10, c: "rainbow" } };
+/** Picks a mutation (or none) for a roll from 0 to 1. `boost` makes them more likely, `force` is an event's mutation. */
+function rollMut(r, boost = 1, force = null, forceChance = 0) {
+  if (force && r < forceChance) return force;
+  const x = r / boost;
+  return x < 0.004 ? "Rainbow" : x < 0.012 ? "Lava" : x < 0.024 ? "Galaxy" : x < 0.045 ? "Candy" : x < 0.07 ? "Diamond" : x < 0.13 ? "Gold" : "";
+}
+const priceOf = (k, m) => Math.round(BRK[k].p * (MUT[m || ""]?.m || 1));
+const baseIncome = (k, m) => BRK[k].i * (MUT[m || ""]?.m || 1);
+
+// Draws a brainrot standing with its feet at (x, y), s pixels tall.
+function drawBrainrot(ctx, b, x, y, s, mut, t = 0, moving = false) {
+  const rb = mut === "Rainbow" ? `hsl(${(t * 120) % 360},90%,60%)` : null;
+  const col = rb || (MUT[mut]?.c && mut !== "Rainbow" ? MUT[mut].c : b.c);
+  if (mut === "Lava") { ctx.save(); ctx.shadowColor = "#f97316"; ctx.shadowBlur = s * 0.35; }
+  if (mut === "Galaxy") { ctx.save(); ctx.shadowColor = "#a78bfa"; ctx.shadowBlur = s * 0.3; }
+  const c2 = b.c2;
+  const bob = moving ? Math.abs(Math.sin(t * 10)) * s * 0.05 : Math.sin(t * 2) * s * 0.015;
+  const cx = x, cy = y - s * 0.52 - bob, w = s * 0.62, h = s * 0.52;
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.ellipse(x, y, w * 0.55, s * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+  // legs
+  ctx.strokeStyle = "#1f2937"; ctx.lineWidth = Math.max(2, s * 0.06); ctx.lineCap = "round";
+  const lx = b.legs === 4 ? [-0.32, -0.12, 0.12, 0.32] : [-0.18, 0.18];
+  lx.forEach((f, i) => {
+    const sw = moving ? Math.sin(t * 12 + i * 2) * s * 0.05 : 0;
+    ctx.beginPath(); ctx.moveTo(cx + f * w, cy + h * 0.3); ctx.lineTo(cx + f * w + sw, y - bob * 0.2); ctx.stroke();
+    if (b.x === "sneakers") { ctx.fillStyle = c2; ctx.fillRect(cx + f * w + sw - s * 0.06, y - s * 0.05, s * 0.14, s * 0.06); }
+  });
+  if (b.x === "cape") { ctx.fillStyle = c2; ctx.beginPath(); ctx.moveTo(cx - w * 0.4, cy - h * 0.3); ctx.lineTo(cx + w * 0.4, cy - h * 0.3); ctx.lineTo(cx + w * 0.6, cy + h * 0.6); ctx.lineTo(cx - w * 0.6, cy + h * 0.6); ctx.fill(); }
+  if (b.x === "wings") {
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    const fl = Math.sin(t * 14) * 0.3;
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sd * w * 0.65, cy - h * 0.2, w * 0.35, h * 0.2, sd * (0.5 + fl), 0, Math.PI * 2); ctx.fill(); }
+  }
+  // ears / horns
+  ctx.fillStyle = col;
+  if (b.ears === "cat") for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sd * w * 0.15, cy - h * 0.45); ctx.lineTo(cx + sd * w * 0.42, cy - h * 0.85); ctx.lineTo(cx + sd * w * 0.48, cy - h * 0.35); ctx.fill(); }
+  if (b.ears === "round") for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + sd * w * 0.38, cy - h * 0.45, s * 0.1, 0, Math.PI * 2); ctx.fill(); }
+  if (b.ears === "long") for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sd * w * 0.22, cy - h * 0.85, s * 0.06, s * 0.2, sd * 0.2, 0, Math.PI * 2); ctx.fill(); }
+  if (b.ears === "horn") { ctx.fillStyle = "#f8fafc"; ctx.beginPath(); ctx.moveTo(cx - s * 0.05, cy - h * 0.45); ctx.lineTo(cx, cy - h * 0.95); ctx.lineTo(cx + s * 0.05, cy - h * 0.45); ctx.fill(); }
+  // body
+  const g = ctx.createLinearGradient(cx, cy - h / 2, cx, cy + h / 2);
+  g.addColorStop(0, col); g.addColorStop(1, shade(col, -0.18));
+  ctx.fillStyle = g; ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = Math.max(1.5, s * 0.03);
+  ctx.beginPath();
+  if (b.body === "box") roundRect(ctx, cx - w / 2, cy - h / 2, w, h, s * 0.08);
+  else if (b.body === "tri") { ctx.moveTo(cx, cy - h * 0.6); ctx.lineTo(cx + w * 0.55, cy + h * 0.45); ctx.lineTo(cx - w * 0.55, cy + h * 0.45); ctx.closePath(); }
+  else if (b.body === "long") roundRect(ctx, cx - w * 0.65, cy - h * 0.35, w * 1.3, h * 0.7, h * 0.35);
+  else if (b.body === "round") ctx.arc(cx, cy, h * 0.55, 0, Math.PI * 2);
+  else if (b.body === "cup") { ctx.moveTo(cx - w * 0.45, cy - h * 0.5); ctx.lineTo(cx + w * 0.45, cy - h * 0.5); ctx.lineTo(cx + w * 0.32, cy + h * 0.45); ctx.lineTo(cx - w * 0.32, cy + h * 0.45); ctx.closePath(); }
+  else ctx.ellipse(cx, cy, w * 0.52, h * 0.5, 0, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+  // pattern stripe / dots in the second colour
+  ctx.fillStyle = c2; ctx.globalAlpha = 0.85;
+  if (b.body === "tri") { ctx.beginPath(); ctx.arc(cx - w * 0.15, cy + h * 0.15, s * 0.05, 0, 7); ctx.arc(cx + w * 0.18, cy + h * 0.25, s * 0.045, 0, 7); ctx.fill(); }
+  else ctx.fillRect(cx - w * 0.3, cy + h * 0.18, w * 0.6, s * 0.04);
+  ctx.globalAlpha = 1;
+  // face
+  const ey = cy - h * 0.08;
+  for (const sd of [-1, 1]) {
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(cx + sd * w * 0.17, ey, s * 0.075, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(cx + sd * w * 0.17 + s * 0.015, ey + s * 0.01, s * 0.04, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = "#111"; ctx.lineWidth = Math.max(1.5, s * 0.03);
+  ctx.beginPath(); ctx.arc(cx, ey + s * 0.07, s * 0.07, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  // extras
+  if (b.x === "glasses") { ctx.fillStyle = "#111"; for (const sd of [-1, 1]) ctx.fillRect(cx + sd * w * 0.17 - s * 0.08, ey - s * 0.05, s * 0.16, s * 0.09); ctx.fillRect(cx - s * 0.04, ey - s * 0.03, s * 0.08, s * 0.02); }
+  if (b.x === "mustache") { ctx.fillStyle = "#1f2937"; ctx.beginPath(); ctx.ellipse(cx - s * 0.06, ey + s * 0.055, s * 0.07, s * 0.025, 0.3, 0, 7); ctx.ellipse(cx + s * 0.06, ey + s * 0.055, s * 0.07, s * 0.025, -0.3, 0, 7); ctx.fill(); }
+  if (b.x === "tie") { ctx.fillStyle = c2; ctx.beginPath(); ctx.moveTo(cx, cy + h * 0.12); ctx.lineTo(cx + s * 0.05, cy + h * 0.45); ctx.lineTo(cx, cy + h * 0.55); ctx.lineTo(cx - s * 0.05, cy + h * 0.45); ctx.fill(); }
+  if (b.x === "bow") { ctx.fillStyle = c2; ctx.beginPath(); ctx.moveTo(cx, cy - h * 0.5); ctx.lineTo(cx - s * 0.12, cy - h * 0.62); ctx.lineTo(cx - s * 0.12, cy - h * 0.38); ctx.moveTo(cx, cy - h * 0.5); ctx.lineTo(cx + s * 0.12, cy - h * 0.62); ctx.lineTo(cx + s * 0.12, cy - h * 0.38); ctx.fill(); }
+  if (b.x === "hat") { ctx.fillStyle = c2; ctx.fillRect(cx - w * 0.38, cy - h * 0.55, w * 0.76, s * 0.05); ctx.fillRect(cx - w * 0.24, cy - h * 0.55 - s * 0.16, w * 0.48, s * 0.16); }
+  if (b.x === "crown") { ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.moveTo(cx - s * 0.14, cy - h * 0.5); for (let i = 0; i <= 4; i++) ctx.lineTo(cx - s * 0.14 + i * s * 0.07, cy - h * 0.5 - (i % 2 ? s * 0.06 : s * 0.15)); ctx.lineTo(cx + s * 0.14, cy - h * 0.5); ctx.fill(); }
+  if (b.x === "club") { ctx.fillStyle = "#92400e"; ctx.save(); ctx.translate(cx + w * 0.55, cy); ctx.rotate(-0.5); roundRect(ctx, -s * 0.04, -s * 0.42, s * 0.11, s * 0.5, s * 0.05); ctx.fill(); ctx.restore(); }
+  if (b.x === "ring") { ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = s * 0.045; ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.85, h * 0.22, -0.25, 0, Math.PI * 2); ctx.stroke(); }
+  if (b.x === "halo") { ctx.strokeStyle = "#fde68a"; ctx.lineWidth = s * 0.035; ctx.beginPath(); ctx.ellipse(cx, cy - h * 0.75, s * 0.15, s * 0.045, 0, 0, Math.PI * 2); ctx.stroke(); }
+  // mutation sparkle
+  if (mut === "Lava" || mut === "Galaxy") ctx.restore();
+  if (mut === "Galaxy") { ctx.fillStyle = "#fff"; for (let i = 0; i < 5; i++) ctx.fillRect(cx + Math.sin(i * 7.3) * w * 0.4, cy + Math.cos(i * 4.1) * h * 0.35, s * 0.025, s * 0.025); }
+  if (mut === "Candy") { const cc = ["#f472b6", "#60a5fa", "#a3e635"]; for (let i = 0; i < 6; i++) { ctx.fillStyle = cc[i % 3]; ctx.fillRect(cx + Math.sin(i * 5.1) * w * 0.38, cy + Math.cos(i * 3.7) * h * 0.32, s * 0.05, s * 0.018); } }
+  if (mut) {
+    ctx.fillStyle = "#fff";
+    for (let i = 0; i < 3; i++) { const a = t * 2 + i * 2.1; ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6 + i); ctx.fillRect(cx + Math.cos(a) * w * 0.6, cy + Math.sin(a) * h * 0.6, s * 0.04, s * 0.04); }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+function shade(hex, k) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const n = parseInt(hex.slice(1), 16), f = v => clamp(Math.round(v + (k < 0 ? v : 255 - v) * k), 0, 255);
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+const rarColor = (r, t) => (RAR[r].c === "rainbow" ? `hsl(${(t * 120) % 360},90%,62%)` : RAR[r].c);
+
+// ---------------- world ----------------
+const WW = 2400, WH = 1960;
+const CARPET = { x: 1110, w: 180 };
+const SHOP = { x: 1200, y: 1880 };
+// Fusion Machine: put in 3 brainrots of the same rarity, get a random one of the next rarity
+const FUSE = { x: 1480, y: 1880 };
+const fuseTime = r => 30000 * (RORDER.indexOf(r) + 1);
+const BASES = Array.from({ length: 8 }, (_, i) => {
+  const left = i < 4, row = i % 4;
+  const x = left ? 120 : 1480, y = 60 + row * 440, w = 800, h = 380;
+  const doorY = y + h / 2;
+  return { i, left, x, y, w, h, doorY,
+    door: left ? { x: x + w, y: doorY } : { x, y: doorY },
+    outside: left ? { x: x + w + 70, y: doorY } : { x: x - 70, y: doorY },
+    inside: left ? { x: x + w - 70, y: doorY } : { x: x + 70, y: doorY },
+    lockBtn: left ? { x: x + 70, y: doorY } : { x: x + w - 70, y: doorY },
+    color: ["#93c5fd", "#fca5a5", "#86efac", "#fde68a", "#c4b5fd", "#f9a8d4", "#5eead4", "#fdba74"][i] };
+});
+const MAX_SLOTS = 16;
+function slotPos(b, s) { // 4 rows x 4 columns, filled from the back wall toward the door
+  const col = Math.floor(s / 4), row = s % 4;
+  const x = b.left ? b.x + 190 + col * 140 : b.x + b.w - 190 - col * 140;
+  return { x, y: b.y + 62 + row * 86 };
+}
+const DOOR_H = 130, WALL = 16;
+// walls of a base as rectangles (the door is a gap in the wall that faces the carpet)
+function baseWalls(b, withDoor) {
+  const r = [
+    { x: b.x, y: b.y, w: b.w, h: WALL }, { x: b.x, y: b.y + b.h - WALL, w: b.w, h: WALL },
+    b.left ? { x: b.x, y: b.y, w: WALL, h: b.h } : { x: b.x + b.w - WALL, y: b.y, w: WALL, h: b.h },
+  ];
+  const dx = b.left ? b.x + b.w - WALL : b.x;
+  r.push({ x: dx, y: b.y, w: WALL, h: b.h / 2 - DOOR_H / 2 }, { x: dx, y: b.doorY + DOOR_H / 2, w: WALL, h: b.h / 2 - DOOR_H / 2 });
+  if (withDoor) r.push({ x: dx, y: b.doorY - DOOR_H / 2, w: WALL, h: DOOR_H, door: true });
+  return r;
+}
+const inBase = (b, x, y) => x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h;
+
+// ---------------- carpet spawns (every player sees the same ones: they come from the server clock) ----------------
+const SPAWN_MS = 2300, CARPET_SPEED = 46;
+const TRAVEL_MS = ((WH + 120) / CARPET_SPEED) * 1000;
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// Server events: every 8 minutes one of these runs for 2 minutes. They come from the server clock,
+// so everyone in the game gets the same event at the same time (and the same brainrots on the carpet).
+const EVENTS = [
+  { k: "lucky", n: "🍀 Lucky Hour", d: "Legendary and rarer brainrots show up 3x as often", c: "#22c55e" },
+  { k: "rainbow", n: "🌈 Rainbow Rain", d: "Mutations are 4x as likely", c: "#ec4899" },
+  { k: "lava", n: "🌋 Lava Storm", d: "1 in 5 brainrots is Lava (x6 cash)", c: "#f97316" },
+  { k: "candy", n: "🍬 Candy Party", d: "1 in 3 brainrots is Candy (x2 cash)", c: "#f472b6" },
+  { k: "god", n: "👑 Brainrot God Rush", d: "Brainrot Gods and Secrets are 8x as likely", c: "#facc15" },
+  { k: "galaxy", n: "🌌 Galaxy Night", d: "1 in 6 brainrots is Galaxy (x4 cash)", c: "#7c3aed" },
+];
+const EV_EVERY = 480000, EV_LEN = 120000;
+/** The event running at server time `t` (or null), plus how many ms it has left. */
+function eventAt(t) {
+  if (t % EV_EVERY >= EV_LEN) return null;
+  const i = Math.floor(t / EV_EVERY) % EVENTS.length;
+  return { ...EVENTS[i], left: EV_LEN - (t % EV_EVERY) };
+}
+const nextEventIn = t => EV_EVERY - (t % EV_EVERY);
+function spawnFor(key) {
+  const r = rng(key * 2654435761 + 97);
+  const ev = eventAt(key * SPAWN_MS)?.k;
+  const rarBoost = n => (ev === "lucky" && RORDER.indexOf(n) >= 3 ? 3 : ev === "god" && RORDER.indexOf(n) >= 5 ? 8 : 1);
+  let tot = 0; const ws = RORDER.map(n => { const w = RAR[n].w * rarBoost(n); tot += w; return w; });
+  let x = r() * tot, rar = RORDER[0];
+  for (let i = 0; i < ws.length; i++) { x -= ws[i]; if (x <= 0) { rar = RORDER[i]; break; } }
+  const pool = BR.filter(b => b.r === rar);
+  const b = pool[Math.floor(r() * pool.length)];
+  const mr = r();
+  const m = rollMut(mr, ev === "rainbow" ? 4 : 1, { lava: "Lava", candy: "Candy", galaxy: "Galaxy" }[ev] || null, { lava: 0.2, candy: 0.33, galaxy: 0.17 }[ev] || 0);
+  return { key, k: b.k, m, ox: (r() - 0.5) * 90 };
+}
+function carpetItems(now, bought) {
+  const out = [];
+  const k1 = Math.floor(now / SPAWN_MS), k0 = Math.floor((now - TRAVEL_MS) / SPAWN_MS);
+  for (let k = k0; k <= k1; k++) {
+    if (bought.has(k)) continue;
+    const y = ((now - k * SPAWN_MS) / 1000) * CARPET_SPEED - 60;
+    if (y < -60 || y > WH + 60) continue;
+    const s = spawnFor(k);
+    out.push({ ...s, x: CARPET.x + CARPET.w / 2 + s.ox, y });
+  }
+  return out;
+}
+
+// ---------------- save ----------------
+const fresh = () => ({ cash: 60, total: 0, slots: [], reb: 0, gear: { speed: 0, slap: 0, lock: 0 }, seen: {}, last: Date.now(), n: 0 });
+let S = fresh();
+const slotCount = () => Math.min(MAX_SLOTS, 8 + S.reb * 2);
+const rebMult = () => 1 + 0.5 * S.reb;
+const boostOn = () => (S.boost || 0) > Date.now();
+const cashMult = () => rebMult() * (hasPass("cash2x") ? 2 : 1) * (boostOn() ? 2 : 1);
+const income = () => S.slots.reduce((n, s) => n + (s ? baseIncome(s.k, s.m) : 0), 0) * cashMult();
+const rebCost = () => 1e6 * Math.pow(8, S.reb);
+const lockTime = () => 60 + S.gear.lock * 30;
+const SLAPS = [
+  { n: "Hand Slap", p: 0, range: 70, knock: 160, c: "#fcd34d" }, { n: "Iron Slap", p: 4000, range: 85, knock: 210, c: "#9ca3af" },
+  { n: "Gold Slap", p: 150000, range: 100, knock: 270, c: "#facc15" }, { n: "Diamond Slap", p: 6e6, range: 120, knock: 340, c: "#67e8f9" },
+  { n: "Galaxy Slap", p: 2e8, range: 145, knock: 420, c: "#a78bfa" },
+];
+const SPEEDS = [{ n: "Running Shoes", p: 0, m: 1 }, { n: "Speed Coil", p: 8000, m: 1.2 }, { n: "Turbo Coil", p: 400000, m: 1.4 }, { n: "Hyper Coil", p: 3e7, m: 1.6 }];
+const LOCKS = [{ n: "Basic Lock", p: 0 }, { n: "Steel Lock", p: 50000 }, { n: "Laser Lock", p: 5e6 }, { n: "Quantum Lock", p: 5e8 }];
+const newId = () => Math.random().toString(36).slice(2, 10);
+let dirty = false;
+
+// ---------------- state ----------------
+const view = createView($("c"));
+const input = createInput($("stage"));
+const pops = createPops();
+let room = null, myBase = 0, ready = false;
+const me = { x: 0, y: 0, vx: 0, vy: 0, kx: 0, ky: 0, stun: 0, carry: null, moving: false, lockUntil: 0, slapCd: 0, slapAnim: 0 };
+let walkers = [];          // brainrots you bought, walking to your base
+const myBought = [];       // carpet keys you bought (shared so others see them gone)
+let bots = {};             // base index -> bot
+let lastSlapSeen = {};     // uid -> time of the last slap on you we handled
+let raidTimer = 70;        // seconds until a bot may try to rob you
+let t = 0;
+
+// ---------------- bots ----------------
+const BOT_NAMES = ["Noob_Builder", "xXSlayerXx", "BrainrotFan99", "PastaPal", "TurboTim", "LuckyLuca", "MemeQueen", "Bacon_Bob", "SneakySam", "ToastyTina"];
+const BOT_COLORS = ["#ef4444", "#3b82f6", "#22c55e", "#a855f7", "#f97316", "#14b8a6", "#ec4899", "#eab308"];
+function myLevel() { let l = 0; for (const s of S.slots) if (s) l = Math.max(l, RORDER.indexOf(BRK[s.k].r)); return l; }
+function makeBot(i) {
+  const r = rng(i * 7777 + Math.floor(Date.now() / 600000));
+  const b = BASES[i];
+  const lvl = Math.min(RORDER.length - 1, myLevel() + 1);
+  const n = 3 + Math.floor(r() * 7);
+  const slots = [];
+  for (let s = 0; s < n; s++) {
+    const rar = RORDER[Math.max(0, Math.min(lvl, Math.floor(Math.pow(r(), 1.8) * (lvl + 1.4))))];
+    const pool = BR.filter(x => x.r === rar);
+    const k = pool[Math.floor(r() * pool.length)].k;
+    slots.push({ id: "bot" + i + "_" + s + "_" + newId(), k, m: rollMut(r() * 1.1) });
+  }
+  const c = BOT_COLORS[i % BOT_COLORS.length];
+  return { i, name: BOT_NAMES[(i + Math.floor(r() * 10)) % BOT_NAMES.length], av: { head: "#ffcf9e", torso: c, arms: "#ffcf9e", legs: shade(c, -0.4) },
+    x: b.inside.x, y: b.doorY + 40, slots, lockUntil: 0, path: [], state: "home", wait: 2 + r() * 4, stun: 0, carry: null, target: null, kx: 0, ky: 0, slapCd: 0 };
+}
+function humanBases() { const s = new Set(); if (room) for (const [, o] of room.others) if (room.live(o) && Number.isInteger(o.d.base)) s.add(o.d.base); return s; }
+function syncBots() {
+  const humans = humanBases();
+  for (let i = 0; i < 8; i++) {
+    if (i === myBase || humans.has(i)) { if (bots[i]) { if (bots[i].carry) returnBotCarry(bots[i]); delete bots[i]; } }
+    else if (!bots[i]) bots[i] = makeBot(i);
+  }
+}
+const pathTo = (from, to) => [from.outside || null, to.outside, to.inside].filter(Boolean);
+function botStep(bot, dt) {
+  const b = BASES[bot.i];
+  bot.slapCd -= dt;
+  if (bot.stun > 0) { bot.stun -= dt; bot.x += bot.kx * dt; bot.y += bot.ky * dt; bot.kx *= 0.9; bot.ky *= 0.9; return; }
+  // lock its base now and then
+  if (bot.lockUntil < serverNow() && Math.random() < dt / 40) bot.lockUntil = serverNow() + 30000 + Math.random() * 30000;
+  const speed = 175;
+  // chase you if you're carrying its brainrot
+  if (me.carry && me.carry.bot === bot.i) {
+    bot.state = "chase";
+    const d = dist(bot.x, bot.y, me.x, me.y);
+    moveToward(bot, me.x, me.y, speed * 0.92, dt);
+    if (d < 55 && bot.slapCd <= 0) { bot.slapCd = 1.4; slapMe(bot.x, bot.y, 220); }
+    return;
+  }
+  if (bot.state === "chase") { bot.state = "home"; bot.path = [b.outside, b.inside]; }
+  if (bot.path.length) {
+    const p = bot.path[0];
+    if (moveToward(bot, p.x, p.y, bot.carry ? speed * 0.8 : speed, dt)) bot.path.shift();
+    if (!bot.path.length) arrive(bot);
+    return;
+  }
+  bot.wait -= dt;
+  if (bot.wait > 0) return;
+  bot.wait = 3 + Math.random() * 6;
+  // pick something to do
+  const myB = BASES[myBase];
+  if (bot.state === "home" && raidTimer <= 0 && !Object.values(bots).some(x => x.state === "raid") && S.slots.some(s => s && !s.away) && me.lockUntil < serverNow()) {
+    const opts = S.slots.map((s, i) => (s && !s.away ? i : -1)).filter(i => i >= 0);
+    // they like the expensive ones
+    opts.sort((a, z) => baseIncome(S.slots[z].k, S.slots[z].m) - baseIncome(S.slots[a].k, S.slots[a].m));
+    const slot = opts[Math.floor(Math.pow(Math.random(), 2) * Math.min(3, opts.length))];
+    bot.state = "raid"; bot.target = slot;
+    const sp = slotPos(myB, slot);
+    bot.path = [b.outside, myB.outside, myB.inside, sp];
+    raidTimer = 60 + Math.random() * 70;
+    return;
+  }
+  // wander: visit the carpet or walk around inside
+  if (Math.random() < 0.35) bot.path = [b.outside, { x: CARPET.x + Math.random() * CARPET.w, y: b.doorY + (Math.random() - 0.5) * 300 }, b.outside, b.inside];
+  else { const s = slotPos(b, Math.floor(Math.random() * 12)); bot.path = [{ x: s.x + 30, y: s.y + 20 }]; }
+}
+function moveToward(o, x, y, sp, dt) {
+  const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
+  o.moving = d > 2;
+  if (d <= sp * dt) { o.x = x; o.y = y; return true; }
+  o.x += (dx / d) * sp * dt; o.y += (dy / d) * sp * dt;
+  return false;
+}
+function arrive(bot) {
+  const b = BASES[bot.i], myB = BASES[myBase];
+  if (bot.state === "raid") {
+    const s = S.slots[bot.target];
+    if (s && !s.away && me.lockUntil < serverNow() + 0 && inBase(myB, bot.x, bot.y)) {
+      s.away = bot.i; // being carried off
+      bot.carry = { slot: bot.target, k: s.k, m: s.m, id: s.id };
+      bot.state = "escape";
+      bot.path = [myB.inside, myB.outside, b.outside, b.inside];
+      toast(`🚨 ${esc(bot.name)} is stealing your ${esc(BRK[s.k].n)}! Slap them (F)!`, "err");
+    } else { bot.state = "home"; bot.path = [myB.inside, myB.outside, b.outside, b.inside]; }
+    return;
+  }
+  if (bot.state === "escape" && bot.carry) {
+    // made it home: it's theirs now
+    const c = bot.carry;
+    const s = S.slots[c.slot];
+    if (s && s.id === c.id) { S.slots[c.slot] = null; dirty = true; sendSlots(); }
+    bot.slots.push({ id: c.id, k: c.k, m: c.m });
+    toast(`😭 ${esc(bot.name)} stole your ${esc(BRK[c.k].n)}. Steal it back!`, "err");
+    bot.carry = null;
+  }
+  bot.state = "home";
+}
+function returnBotCarry(bot) {
+  const c = bot.carry;
+  if (!c) return;
+  const s = S.slots[c.slot];
+  if (s && s.id === c.id) delete s.away;
+  bot.carry = null;
+  bot.state = "home";
+  bot.path = [BASES[myBase].outside, BASES[bot.i].outside, BASES[bot.i].inside];
+}
+
+// ---------------- you ----------------
+function walls(forMe) {
+  const out = [];
+  const others = room ? [...room.others.values()].filter(o => room.live(o)) : [];
+  for (const b of BASES) {
+    let locked = false;
+    if (b.i === myBase) locked = false;
+    else if (bots[b.i]) locked = bots[b.i].lockUntil > serverNow();
+    else { const o = others.find(o => o.d.base === b.i); locked = !!o && (o.d.lock || 0) > serverNow(); }
+    // a locked door only stops you from coming in (you can always leave)
+    out.push(...baseWalls(b, locked && forMe && !inBase(b, me.x, me.y)));
+  }
+  return out;
+}
+const R = 14;
+function moveMe(dt) {
+  me.slapCd -= dt; me.slapAnim -= dt;
+  let { x: mx, y: my } = me.stun > 0 ? { x: 0, y: 0 } : input.move();
+  if (me.stun > 0) me.stun -= dt;
+  const sp = 235 * SPEEDS[S.gear.speed].m * (hasPass("speed") ? 1.25 : 1) * (me.carry ? 0.78 : 1);
+  let vx = mx * sp + me.kx, vy = my * sp + me.ky;
+  const kd = Math.exp(-dt * 5); me.kx *= kd; me.ky *= kd;
+  me.moving = Math.hypot(mx, my) > 0.1;
+  const W = walls(true);
+  for (const ax of ["x", "y"]) {
+    me[ax] += (ax === "x" ? vx : vy) * dt;
+    for (const w of W) {
+      if (me.x + R > w.x && me.x - R < w.x + w.w && me.y + R > w.y && me.y - R < w.y + w.h) {
+        if (ax === "x") me.x = vx > 0 ? w.x - R : w.x + w.w + R;
+        else me.y = vy > 0 ? w.y - R : w.y + w.h + R;
+      }
+    }
+  }
+  me.x = clamp(me.x, R, WW - R); me.y = clamp(me.y, R, WH - R);
+}
+function slapMe(fx, fy, knock) {
+  const dx = me.x - fx, dy = me.y - fy, d = Math.hypot(dx, dy) || 1;
+  me.kx = (dx / d) * knock * 2.4; me.ky = (dy / d) * knock * 2.4; me.stun = 0.9;
+  if (me.carry) dropCarry("You got slapped and dropped it!");
+  pops.add(me.x, me.y - 60, "SLAP!", "#fca5a5");
+}
+function dropCarry(why) {
+  const c = me.carry;
+  if (!c) return;
+  if (c.bot != null && bots[c.bot]) { const bs = bots[c.bot].slots.find(s => s.id === c.id); if (bs) delete bs.away; }
+  me.carry = null;
+  room?.sendNow({ carry: null });
+  if (why) toast(why, "err");
+}
+// ---------------- Fusion Machine ----------------
+function startFuse(r) {
+  const next = RORDER[RORDER.indexOf(r) + 1];
+  if (!next || S.fuse) return;
+  // use the 3 cheapest ones of that rarity
+  const picks = [];
+  for (let s = 0; s < slotCount(); s++) { const it = S.slots[s]; if (it && !it.away && BRK[it.k].r === r) picks.push(s); }
+  if (picks.length < 3) return toast(`You need 3 ${r} brainrots.`, "err");
+  picks.sort((a, b) => baseIncome(S.slots[a].k, S.slots[a].m) - baseIncome(S.slots[b].k, S.slots[b].m));
+  let acc = 0;
+  for (const s of picks.slice(0, 3)) { acc += S.slots[s].acc || 0; S.slots[s] = null; }
+  if (acc > 0) earn(acc);
+  const pool = BR.filter(b => b.r === next), roll = Math.random();
+  S.fuse = { k: pool[Math.floor(Math.random() * pool.length)].k, m: rollMut(roll, 2.5), at: Date.now() + fuseTime(r) };
+  dirty = true; sendSlots(); closePanel();
+  sfx("powerup");
+  toast(`⚗️ Fusing 3 ${r} brainrots… come back in ${fuseTime(r) / 1000}s!`);
+}
+function collectFuse() {
+  if (!S.fuse || Date.now() < S.fuse.at) return;
+  const s = freeSlot();
+  if (s < 0) return toast("Your base is full! Make room first.", "err");
+  const { k, m } = S.fuse;
+  S.slots[s] = { id: newId(), k, m, acc: 0 };
+  S.fuse = null; dirty = true; sendSlots();
+  discover(k); sfx("levelup");
+  pops.add(FUSE.x, FUSE.y - 70, `${mutName(m)}${BRK[k].n}!`, "#fde047");
+  toast(`✨ You fused a ${mutName(m)}${esc(BRK[k].n)} (${BRK[k].r})! It's in your base.`);
+}
+
+function doSlap() {
+  if (me.slapCd > 0 || me.stun > 0) return;
+  const sl = SLAPS[S.gear.slap];
+  me.slapCd = 0.8; me.slapAnim = 0.25; sfx("swoosh", 0.3);
+  let hit = false;
+  for (const bot of Object.values(bots)) {
+    if (dist(bot.x, bot.y, me.x, me.y) < sl.range && bot.stun <= 0) {
+      const dx = bot.x - me.x, dy = bot.y - me.y, d = Math.hypot(dx, dy) || 1;
+      bot.kx = (dx / d) * sl.knock * 2.4; bot.ky = (dy / d) * sl.knock * 2.4; bot.stun = 1.6;
+      if (bot.carry) { returnBotCarry(bot); toast("You got your brainrot back!"); }
+      pops.add(bot.x, bot.y - 60, "SLAP!", "#fde68a");
+      hit = true;
+    }
+  }
+  if (room) for (const [uid, o] of room.others) {
+    if (!room.live(o) || dist(o.x, o.y, me.x, me.y) > sl.range) continue;
+    room.sendNow({ sp: [uid, serverNow(), sl.knock] });
+    pops.add(o.x, o.y - 60, "SLAP!", "#fde68a");
+    hit = true;
+  }
+  if (!hit) pops.add(me.x, me.y - 60, "👋", "#fff");
+}
+
+// ---------------- interactions ----------------
+let action = null;
+function findAction(items) {
+  if (me.stun > 0) return null;
+  const myB = BASES[myBase];
+  // lock button
+  if (dist(me.x, me.y, myB.lockBtn.x, myB.lockBtn.y) < 55) {
+    const left = me.lockUntil - serverNow();
+    return left > 0 ? { text: `Locked for ${Math.ceil(left / 1000)}s`, fn: null } : { text: `Lock your base (${lockTime()}s)`, fn: () => { me.lockUntil = serverNow() + lockTime() * 1000; room?.sendNow({ lock: me.lockUntil }); toast("🔒 Base locked!"); } };
+  }
+  if (dist(me.x, me.y, SHOP.x, SHOP.y) < 100) return { text: "Open the Gear Shop", fn: () => openPanel("shop") };
+  if (dist(me.x, me.y, FUSE.x, FUSE.y) < 100) {
+    if (S.fuse && Date.now() >= S.fuse.at) return { text: `Collect your ${mutName(S.fuse.m)}${BRK[S.fuse.k].n}!`, fn: collectFuse };
+    if (S.fuse) return { text: `Fusing… ${Math.ceil((S.fuse.at - Date.now()) / 1000)}s`, fn: null };
+    return { text: "Open the Fusion Machine", fn: () => openPanel("fuse") };
+  }
+  if (!me.carry) {
+    // buy from the carpet
+    let best = null, bd = 75;
+    for (const it of items) { const d = dist(me.x, me.y, it.x, it.y); if (d < bd) { bd = d; best = it; } }
+    if (best) {
+      const p = priceOf(best.k, best.m);
+      return { text: `Buy ${mutName(best.m)}${BRK[best.k].n} for $${short(p)}`, fn: () => buy(best) };
+    }
+    // your own podium: sell
+    for (let s = 0; s < slotCount(); s++) {
+      const it = S.slots[s], p = slotPos(myB, s);
+      if (it && !it.away && dist(me.x, me.y, p.x, p.y) < 45) return { text: `Sell ${BRK[it.k].n} for $${short(priceOf(it.k, it.m) / 2)}`, fn: () => sell(s), sell: true };
+    }
+    // steal from a bot
+    for (const bot of Object.values(bots)) {
+      const b = BASES[bot.i];
+      if (!inBase(b, me.x, me.y)) continue;
+      for (let s = 0; s < bot.slots.length; s++) {
+        const it = bot.slots[s], p = slotPos(b, s);
+        if (!it.away && dist(me.x, me.y, p.x, p.y) < 50) return { text: `Steal ${mutName(it.m)}${BRK[it.k].n}!`, fn: () => stealBot(bot, s) };
+      }
+    }
+    // steal from a player
+    if (room) for (const [uid, o] of room.others) {
+      if (!room.live(o) || !BASES[o.d.base]) continue;
+      const b = BASES[o.d.base];
+      if (!inBase(b, me.x, me.y)) continue;
+      const sl = Array.isArray(o.d.sl) ? o.d.sl : Object.values(o.d.sl || {});
+      for (let s = 0; s < sl.length; s++) {
+        const it = sl[s];
+        if (!it || !BRK[it[1]]) continue;
+        const p = slotPos(b, s);
+        if (dist(me.x, me.y, p.x, p.y) < 50) {
+          if (carriedByAnyone(it[0])) return { text: "Someone is already stealing that one", fn: null };
+          return { text: `Steal ${mutName(it[2])}${BRK[it[1]].n} from ${o.d.n}!`, fn: () => stealPlayer(uid, o, it) };
+        }
+      }
+    }
+  }
+  return null;
+}
+const mutName = m => (m ? m + " " : "");
+function carriedByAnyone(id) {
+  if (!room) return false;
+  for (const o of room.others.values()) if (room.live(o) && Array.isArray(o.d.carry) && o.d.carry[0] === id) return true;
+  return false;
+}
+function freeSlot() { for (let s = 0; s < slotCount(); s++) if (!S.slots[s]) return s; return -1; }
+function buy(it) {
+  const p = priceOf(it.k, it.m);
+  if (S.cash < p) return toast(`You need $${short(p - S.cash)} more.`, "err");
+  const reserved = walkers.length;
+  let free = 0; for (let s = 0; s < slotCount(); s++) if (!S.slots[s]) free++;
+  if (free - reserved <= 0) return toast("Your base is full! Sell one, or rebirth for more space.", "err");
+  S.cash -= p; dirty = true; sfx("pop");
+  myBought.push(it.key); while (myBought.length > 12) myBought.shift();
+  room?.sendNow({ bk: myBought });
+  const b = BASES[myBase];
+  walkers.push({ k: it.k, m: it.m, x: it.x, y: it.y, path: [{ x: it.x, y: b.doorY }, b.outside, b.inside] });
+  discover(it.k);
+  pops.add(it.x, it.y - 50, "-$" + short(p), "#fca5a5");
+}
+function sell(s) {
+  const it = S.slots[s];
+  if (!it) return;
+  if (!confirm(`Sell ${BRK[it.k].n} for $${short(priceOf(it.k, it.m) / 2)}?`)) return;
+  const v = priceOf(it.k, it.m) / 2 + (it.acc || 0);
+  S.slots[s] = null; earn(v); dirty = true; sendSlots();
+}
+function stealBot(bot, s) {
+  if (freeSlot() < 0) return toast("Your base is full, so you can't carry anything home.", "err");
+  if (bot.lockUntil > serverNow() && !inBase(BASES[bot.i], me.x, me.y)) return;
+  const it = bot.slots[s];
+  it.away = true;
+  me.carry = { k: it.k, m: it.m, id: it.id, bot: bot.i, slot: s };
+  room?.sendNow({ carry: [it.id, it.k, it.m, "bot"] });
+  toast(`You grabbed ${esc(BRK[it.k].n)}! Run home!`);
+}
+function stealPlayer(uid, o, it) {
+  if (freeSlot() < 0) return toast("Your base is full, so you can't carry anything home.", "err");
+  me.carry = { k: it[1], m: it[2] || "", id: it[0], from: uid };
+  room?.sendNow({ carry: [it[0], it[1], it[2] || "", uid] });
+  toast(`You grabbed ${esc(BRK[it[1]].n)} from ${esc(o.d.n)}! Run home!`);
+}
+function deliver() {
+  const c = me.carry, s = freeSlot();
+  if (!c || s < 0) return;
+  // remember who it came from: they still list it until their game notices, and that's not them stealing it back
+  S.slots[s] = { id: c.id, k: c.k, m: c.m, acc: 0, from: c.from || null };
+  if (c.bot != null && bots[c.bot]) bots[c.bot].slots = bots[c.bot].slots.filter(x => x.id !== c.id);
+  me.carry = null;
+  discover(c.k);
+  dirty = true;
+  room?.sendNow({ carry: null, sl: slotsData() });
+  toast(`🎉 Stole ${esc(BRK[c.k].n)}! It's yours now.`); sfx("win", 0.35);
+  S.n = (S.n || 0) + 1;
+  if (S.n === 1) reward(10, "First steal");
+}
+function earn(v) { if (!(v > 0)) return; S.cash += v; S.total += v; dirty = true; }
+const slotsData = () => { const a = []; for (let s = 0; s < slotCount(); s++) { const it = S.slots[s]; a.push(it ? [it.id, it.k, it.m || ""] : 0); } return a; };
+const sendSlots = () => room?.send({ sl: slotsData() });
+
+// first time you own each kind: it goes in the Index, and rare ones pay Bricks
+const FIRST_PAY = { Legendary: 25, Mythic: 50, "Brainrot God": 120, Secret: 300 };
+function discover(k) {
+  if (S.seen[k]) return;
+  S.seen[k] = 1; dirty = true;
+  const r = BRK[k].r;
+  if (RORDER.indexOf(r) >= 3) sfx("levelup");
+  if (FIRST_PAY[r]) reward(FIRST_PAY[r], `First ${r}!`);
+  toast(`📖 New in your Index: ${esc(BRK[k].n)} (${r})`);
+}
+
+// ---------------- other players ----------------
+function handleOthers() {
+  if (!room) return;
+  const mineIds = new Map(S.slots.map((s, i) => (s ? [s.id, i] : null)).filter(Boolean));
+  const carriedNow = new Set();
+  for (const [uid, o] of room.others) {
+    if (!room.live(o)) continue;
+    const d = o.d;
+    // someone slapped you
+    if (Array.isArray(d.sp) && d.sp[0] === G.user.uid && d.sp[1] > (lastSlapSeen[uid] || 0)) {
+      lastSlapSeen[uid] = d.sp[1];
+      if (serverNow() - d.sp[1] < 5000) slapMe(o.x, o.y, +d.sp[2] || 160);
+    }
+    // someone is carrying your brainrot
+    if (Array.isArray(d.carry) && d.carry[3] === G.user.uid && mineIds.has(d.carry[0])) carriedNow.add(d.carry[0]);
+    // ...and got it home: it's gone
+    const sl = Array.isArray(d.sl) ? d.sl : Object.values(d.sl || {});
+    for (const it of sl) {
+      if (it && mineIds.has(it[0]) && S.slots[mineIds.get(it[0])].from !== uid) {
+        const i = mineIds.get(it[0]);
+        toast(`😭 ${esc(d.n)} stole your ${esc(BRK[S.slots[i].k].n)}!`, "err");
+        S.slots[i] = null; mineIds.delete(it[0]); dirty = true; sendSlots();
+      }
+    }
+    // base clash (two players picked the same base at once): the lower uid keeps it
+    if (d.base === myBase && uid < G.user.uid) pickBase(true);
+  }
+  for (const s of S.slots) if (s && s.away !== undefined && typeof s.away !== "number") { if (!carriedNow.has(s.id)) delete s.away; }
+  for (const s of S.slots) if (s && carriedNow.has(s.id)) { if (s.away === undefined) toast(`🚨 Someone is stealing your ${esc(BRK[s.k].n)}! Slap them!`, "err"); s.away = s.away ?? "player"; }
+  // what you're carrying from a player who left (or got it back): drop it
+  if (me.carry?.from) {
+    const o = room.others.get(me.carry.from);
+    const sl = o ? (Array.isArray(o.d.sl) ? o.d.sl : Object.values(o.d.sl || {})) : [];
+    if (!o || !room.live(o) || !sl.some(it => it && it[0] === me.carry.id)) { me.carry = null; room.sendNow({ carry: null }); toast("It got away.", "err"); }
+  }
+}
+function pickBase(force) {
+  const used = humanBases();
+  if (!force && !used.has(myBase)) return;
+  for (let i = 0; i < 8; i++) if (!used.has(i)) { myBase = i; break; }
+  const b = BASES[myBase];
+  me.x = b.inside.x + (b.left ? -100 : 100); me.y = b.doorY + 60;
+  room?.sendNow({ base: myBase, x: me.x, y: me.y });
+  syncBots();
+}
+
+// ---------------- drawing ----------------
+function draw(items) {
+  const ctx = view.ctx;
+  view.begin();
+  const now = serverNow();
+  // grass
+  ctx.fillStyle = "#4b9a45"; ctx.fillRect(-2000, -2000, WW + 4000, WH + 4000);
+  ctx.fillStyle = "#57a84f";
+  for (let x = 0; x < WW; x += 120) for (let y = 0; y < WH; y += 120) if ((x + y) % 240 === 0) ctx.fillRect(x, y, 120, 120);
+  ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 8; ctx.strokeRect(0, 0, WW, WH);
+  // carpet
+  const evNow = eventAt(now);
+  ctx.fillStyle = "#b91c1c"; ctx.fillRect(CARPET.x, 0, CARPET.w, WH - 120);
+  if (evNow) { ctx.fillStyle = evNow.c; ctx.globalAlpha = 0.25 + 0.15 * Math.sin(t * 4); ctx.fillRect(CARPET.x, 0, CARPET.w, WH - 120); ctx.globalAlpha = 1; }
+  ctx.fillStyle = "#facc15"; ctx.fillRect(CARPET.x - 6, 0, 6, WH - 120); ctx.fillRect(CARPET.x + CARPET.w, 0, 6, WH - 120);
+  ctx.fillStyle = "rgba(0,0,0,.08)";
+  for (let y = (t * CARPET_SPEED) % 60 - 60; y < WH - 120; y += 60) ctx.fillRect(CARPET.x, y, CARPET.w, 6);
+  // gear shop booth
+  roundRect(ctx, SHOP.x - 110, SHOP.y - 50, 220, 90, 14); ctx.fillStyle = "#1e3a8a"; ctx.fill();
+  ctx.fillStyle = "#fde047"; ctx.fillRect(SHOP.x - 110, SHOP.y - 50, 220, 22);
+  label(ctx, "🛒 GEAR SHOP", SHOP.x, SHOP.y + 8, "#fff", 20);
+  // the Fusion Machine: a tank that bubbles while it works
+  {
+    const busy = S.fuse && Date.now() < S.fuse.at, ready = S.fuse && !busy, tt = performance.now() / 1000;
+    roundRect(ctx, FUSE.x - 70, FUSE.y - 70, 140, 110, 16); ctx.fillStyle = "#312e81"; ctx.fill();
+    roundRect(ctx, FUSE.x - 46, FUSE.y - 58, 92, 58, 12); ctx.fillStyle = busy ? `hsl(${(tt * 120) % 360},80%,55%)` : ready ? "#22c55e" : "#4c1d95"; ctx.fill();
+    if (busy) for (let i = 0; i < 6; i++) { ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.beginPath(); ctx.arc(FUSE.x - 30 + i * 12, FUSE.y - 8 - ((tt * 40 + i * 13) % 46), 3 + (i % 2), 0, 7); ctx.fill(); }
+    if (ready) label(ctx, "READY!", FUSE.x, FUSE.y - 29, "#fff", 18);
+    label(ctx, "⚗️ FUSION", FUSE.x, FUSE.y + 22, "#fff", 18);
+  }
+  // bases
+  const others = room ? [...room.others.entries()].filter(([, o]) => room.live(o)) : [];
+  for (const b of BASES) {
+    const owner = b.i === myBase ? "me" : bots[b.i] ? "bot" : others.find(([, o]) => o.d.base === b.i);
+    const name = owner === "me" ? (G.profile?.username || "You") + " (you)" : owner === "bot" ? bots[b.i].name : owner ? owner[1].d.n : "";
+    const lockUntil = owner === "me" ? me.lockUntil : owner === "bot" ? bots[b.i].lockUntil : owner ? owner[1].d.lock || 0 : 0;
+    ctx.fillStyle = shade(b.color, -0.35); ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.fillStyle = b.color; ctx.globalAlpha = 0.45;
+    for (let x = b.x; x < b.x + b.w; x += 40) for (let y = b.y; y < b.y + b.h; y += 40) if (((x - b.x) / 40 + (y - b.y) / 40) % 2 === 0) ctx.fillRect(x, y, 40, 40);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#374151";
+    for (const w of baseWalls(b, false)) ctx.fillRect(w.x, w.y, w.w, w.h);
+    // laser door
+    const dx = b.left ? b.x + b.w - WALL : b.x;
+    if (lockUntil > now) {
+      ctx.fillStyle = `rgba(239,68,68,${0.55 + 0.3 * Math.sin(t * 10)})`; ctx.fillRect(dx, b.doorY - DOOR_H / 2, WALL, DOOR_H);
+      for (let k = 0; k < 5; k++) { ctx.fillStyle = "#fecaca"; ctx.fillRect(dx + 4, b.doorY - DOOR_H / 2 + 10 + k * 26, WALL - 8, 4); }
+      label(ctx, `🔒 ${Math.ceil((lockUntil - now) / 1000)}s`, b.outside.x + (b.left ? -10 : 10), b.doorY - DOOR_H / 2 - 18, "#fecaca", 16);
+    }
+    // owner sign
+    label(ctx, name || "Empty base", b.x + b.w / 2, b.y - 14, owner === "me" ? "#fde047" : "#fff", 18);
+    // lock button
+    const lb = b.lockBtn;
+    ctx.fillStyle = lockUntil > now ? "#16a34a" : "#dc2626";
+    ctx.beginPath(); ctx.arc(lb.x, lb.y, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.stroke();
+    label(ctx, "🔒", lb.x, lb.y + 1, "#fff", 18);
+    // podiums
+    let slots = [];
+    if (owner === "me") slots = S.slots;
+    else if (owner === "bot") slots = bots[b.i].slots;
+    else if (owner) { const sl = owner[1].d.sl; slots = (Array.isArray(sl) ? sl : Object.values(sl || {})).map(x => (x && BRK[x[1]] ? { id: x[0], k: x[1], m: x[2] } : null)); }
+    const n = owner === "me" ? slotCount() : Math.max(8, slots.length);
+    for (let s = 0; s < Math.min(MAX_SLOTS, n); s++) {
+      const p = slotPos(b, s);
+      ctx.fillStyle = "#e5e7eb"; ctx.fillRect(p.x - 30, p.y - 6, 60, 22);
+      ctx.fillStyle = "#9ca3af"; ctx.fillRect(p.x - 30, p.y + 12, 60, 5);
+      const it = slots[s];
+      if (!it || !BRK[it.k]) continue;
+      if (it.away) { ctx.globalAlpha = 0.25 + 0.2 * Math.sin(t * 8); }
+      drawBrainrot(ctx, BRK[it.k], p.x, p.y + 4, 44, it.m, t + s);
+      ctx.globalAlpha = 1;
+      if (owner === "me") {
+        const inc = baseIncome(it.k, it.m) * cashMult();
+        label(ctx, `$${short(inc)}/s`, p.x, p.y + 30, "#bbf7d0", 11);
+        if (it.acc >= 1) label(ctx, `$${short(it.acc)}`, p.x, p.y - 52, "#fde047", 13);
+      } else label(ctx, BRK[it.k].r === "Common" ? "" : BRK[it.k].r, p.x, p.y + 30, rarColor(BRK[it.k].r, t), 10);
+    }
+  }
+  // carpet brainrots
+  for (const it of items) {
+    const b = BRK[it.k];
+    drawBrainrot(ctx, b, it.x, it.y, 54, it.m, t + it.key, true);
+    label(ctx, (it.m ? it.m + " " : "") + b.n, it.x, it.y - 70, "#fff", 12);
+    label(ctx, b.r, it.x, it.y - 56, rarColor(b.r, t), 11);
+    label(ctx, "$" + short(priceOf(it.k, it.m)), it.x, it.y + 14, "#86efac", 13);
+  }
+  // your brainrots walking home
+  for (const w of walkers) drawBrainrot(ctx, BRK[w.k], w.x, w.y, 46, w.m, t, true);
+  // people (sorted so lower ones draw in front)
+  const people = [];
+  people.push({ y: me.y, f: () => {
+    drawPerson(ctx, G.profile?.avatar, me.x, me.y, 46, G.profile?.username || "You", { moving: me.moving, nameColor: "#fde047", flash: me.stun > 0 });
+    if (me.carry) drawBrainrot(ctx, BRK[me.carry.k], me.x, me.y - 52, 38, me.carry.m, t);
+    if (me.slapAnim > 0) { ctx.fillStyle = SLAPS[S.gear.slap].c; ctx.globalAlpha = me.slapAnim * 4; ctx.beginPath(); ctx.arc(me.x, me.y - 22, SLAPS[S.gear.slap].range * (1 - me.slapAnim * 2), 0, Math.PI * 2); ctx.lineWidth = 4; ctx.strokeStyle = SLAPS[S.gear.slap].c; ctx.stroke(); ctx.globalAlpha = 1; }
+  } });
+  for (const bot of Object.values(bots)) people.push({ y: bot.y, f: () => {
+    drawPerson(ctx, bot.av, bot.x, bot.y, 46, bot.name + " 🤖", { moving: bot.moving, flash: bot.stun > 0 });
+    if (bot.carry) drawBrainrot(ctx, BRK[bot.carry.k], bot.x, bot.y - 52, 38, bot.carry.m, t);
+  } });
+  for (const [, o] of others) people.push({ y: o.y, f: () => {
+    drawPerson(ctx, o.d.a, o.x, o.y, 46, o.d.n || "Player", { moving: !!o.d.mv });
+    if (Array.isArray(o.d.carry) && BRK[o.d.carry[1]]) drawBrainrot(ctx, BRK[o.d.carry[1]], o.x, o.y - 52, 38, o.d.carry[2], t);
+  } });
+  people.sort((a, b) => a.y - b.y).forEach(p => p.f());
+  pops.draw(ctx);
+  // where your base is (arrow when it's off screen)
+  view.screen();
+  const b = BASES[myBase];
+  const sx = (b.x + b.w / 2 - view.cam.x) * view.cam.zoom + view.W / 2, sy = (b.y + b.h / 2 - view.cam.y) * view.cam.zoom + view.H / 2;
+  if (sx < 0 || sx > view.W || sy < 0 || sy > view.H) {
+    const a = Math.atan2(sy - view.H / 2, sx - view.W / 2);
+    const ax = view.W / 2 + Math.cos(a) * (Math.min(view.W, view.H) / 2 - 50), ay = view.H / 2 + Math.sin(a) * (Math.min(view.W, view.H) / 2 - 50);
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(a);
+    ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-12, -12); ctx.lineTo(-12, 12); ctx.fill();
+    ctx.restore();
+    label(ctx, "Your base", ax, ay + 24, "#fde047", 12);
+  }
+}
+
+// ---------------- spin the wheel ----------------
+// A free spin every 4 hours. The prize is picked first (by weight), then the wheel animates to land on it.
+const SPIN_EVERY = 4 * 3600 * 1000;
+const spinReady = () => Date.now() >= (S.spinAt || 0);
+const PRIZES = [
+  { n: "Cash x2 min", c: "#22c55e", w: 26, give: () => { const v = Math.max(500, income() * 120); earn(v); return `$${short(v)}`; } },
+  { n: "Epic brainrot", c: "#a855f7", w: 18, give: () => giveBrainrot("Epic") },
+  { n: "2x Cash 15 min", c: "#f59e0b", w: 16, give: () => { S.boost = Math.max(Date.now(), S.boost || 0) + 15 * 60000; return "2x cash for 15 minutes"; } },
+  { n: "25 Bricks", c: "#ef4444", w: 14, give: () => { reward(25, "Spin the wheel"); return "25 Bricks"; } },
+  { n: "Cash x10 min", c: "#10b981", w: 12, give: () => { const v = Math.max(3000, income() * 600); earn(v); return `$${short(v)}`; } },
+  { n: "Legendary", c: "#f97316", w: 9, give: () => giveBrainrot("Legendary") },
+  { n: "Mythic!", c: "#dc2626", w: 4, give: () => giveBrainrot("Mythic") },
+  { n: "RAINBOW", c: "#ec4899", w: 1, give: () => giveBrainrot("Legendary", "Rainbow") },
+];
+registerHacks({ give: [
+  { label: "Cash", kind: "number", value: 1e9, get: () => S.cash, set: v => { S.cash = v; dirty = true; } },
+  { label: "Brainrot", kind: "select", options: BR.map(b => [b.k, `${b.n} (${b.r})`]), run: k => { const b = BR.find(x => x.k === k); if (b) toast(esc("🎁 " + giveBrainrot(b.r, "", b.k))); } },
+  { label: "Rainbow brainrot (random Secret)", kind: "none", run: () => toast(esc("🎁 " + giveBrainrot("Secret", "Rainbow"))) },
+] });
+function giveBrainrot(r, m, only) {
+  const pool = BR.filter(b => b.r === r && (!only || b.k === only)), b = pool[Math.floor(Math.random() * pool.length)];
+  const mut = m ?? rollMut(Math.random(), 2);
+  const slot = freeSlot();
+  if (slot < 0) { const v = priceOf(b.k, mut); earn(v); return `${mutName(mut)}${b.n} (base full, so you got $${short(v)})`; }
+  S.slots[slot] = { id: newId(), k: b.k, m: mut, acc: 0 }; sendSlots(); discover(b.k);
+  return `${mutName(mut)}${b.n}!`;
+}
+function drawWheel(cv, rot) {
+  const x = cv.getContext("2d"), R = 150, tot = PRIZES.reduce((a, p) => a + p.w, 0);
+  x.clearRect(0, 0, 300, 300);
+  // every slice is the same size on screen (the weights only decide what you win, like a real prize wheel's odds)
+  const n = PRIZES.length;
+  PRIZES.forEach((p, i) => {
+    const a0 = rot + (i / n) * Math.PI * 2 - Math.PI / 2, a1 = a0 + Math.PI * 2 / n;
+    x.beginPath(); x.moveTo(R, R); x.arc(R, R, R - 4, a0, a1); x.closePath();
+    x.fillStyle = p.c; x.fill(); x.strokeStyle = "#111827"; x.lineWidth = 3; x.stroke();
+    x.save(); x.translate(R, R); x.rotate((a0 + a1) / 2); x.fillStyle = "#fff"; x.font = "900 15px system-ui"; x.textAlign = "right";
+    x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 3; x.fillText(p.n, R - 16, 5, R - 46); x.restore();   // stop before the middle
+  });
+  x.beginPath(); x.arc(R, R, 22, 0, 7); x.fillStyle = "#111827"; x.fill(); x.fillStyle = "#fde047"; x.font = "900 18px system-ui"; x.textAlign = "center"; x.fillText("🎡", R, R + 6);
+}
+let spinning = false;
+function spin() {
+  if (spinning || !spinReady()) return;
+  spinning = true;
+  const tot = PRIZES.reduce((a, p) => a + p.w, 0);
+  let r = Math.random() * tot, idx = 0;
+  for (let i = 0; i < PRIZES.length; i++) { r -= PRIZES[i].w; if (r <= 0) { idx = i; break; } }
+  S.spinAt = Date.now() + SPIN_EVERY; dirty = true;
+  const n = PRIZES.length, target = Math.PI * 2 * 6 - ((idx + 0.5) / n) * Math.PI * 2;   // 6 full turns, then stop with the prize under the pointer
+  const cv = $("wheel"), t0 = performance.now(), dur = 4200;
+  let lastTick = -1;
+  const step = now2 => {
+    const k = Math.min(1, (now2 - t0) / dur), e = 1 - Math.pow(1 - k, 4);    // starts fast, slows down at the end
+    const rot = target * e;
+    if (cv.isConnected) drawWheel(cv, rot);
+    const tick = Math.floor(rot / (Math.PI * 2 / n)); if (tick !== lastTick) { lastTick = tick; sfx("click", 0.4); }
+    if (k < 1) return requestAnimationFrame(step);
+    const won = PRIZES[idx].give();
+    spinning = false; save();
+    sfx(idx >= 5 ? "win" : "coin"); toast(`🎡 You won: ${esc(won)}`);
+    if (!$("panel").hidden && $("wheel")) openPanel("spin");
+  };
+  requestAnimationFrame(step);
+}
+
+// ---------------- panels ----------------
+function openPanel(which) {
+  const p = $("panel");
+  p.hidden = false;
+  const close = `<button class="x" data-x>✕</button>`;
+  if (which === "fuse") {
+    const count = {};
+    for (let s = 0; s < slotCount(); s++) { const it = S.slots[s]; if (it && !it.away) count[BRK[it.k].r] = (count[BRK[it.k].r] || 0) + 1; }
+    p.innerHTML = `<h2>⚗️ Fusion Machine ${close}</h2><p class="muted" style="font-weight:700">Put in 3 brainrots of the same rarity and get a random brainrot of the <b>next</b> rarity (it might even come out Gold, Diamond or Rainbow). The 3 cheapest ones you have of that rarity are used.</p>` +
+      RORDER.slice(0, -1).map(r => `<div class="td-row"><div class="info"><b style="color:${RAR[r].c === "rainbow" ? "#f0abfc" : RAR[r].c}">3 ${r} → 1 ${RORDER[RORDER.indexOf(r) + 1]}</b><small>You have ${count[r] || 0} · takes ${fuseTime(r) / 1000}s</small></div><button class="btn btn-sm btn-primary" data-fuse="${r}" ${(count[r] || 0) < 3 ? "disabled" : ""}>Fuse</button></div>`).join("");
+    p.querySelectorAll("[data-fuse]").forEach(b => (b.onclick = () => startFuse(b.dataset.fuse)));
+    p.querySelector("[data-x]").onclick = closePanel;
+    return;
+  }
+  if (which === "spin") {
+    const left = Math.max(0, (S.spinAt || 0) - Date.now());
+    p.innerHTML = `<h2>🎡 Spin the Wheel ${close}</h2><p class="muted" style="font-weight:700;margin:0">One free spin every 4 hours. Prizes: cash, brainrots, a 2x cash boost and Bricks.</p>
+      <div class="wheel-wrap"><canvas id="wheel" width="300" height="300"></canvas><div class="ptr"></div></div>
+      <button class="btn btn-block" id="dospin" style="background:linear-gradient(90deg,#f59e0b,#ec4899);color:#fff" ${left ? "disabled" : ""}>${left ? `Next free spin in ${Math.floor(left / 3600000)}h ${Math.floor(left / 60000) % 60}m` : "SPIN!"}</button>
+      ${boostOn() ? `<p style="font-weight:800;color:#fbbf24;text-align:center">⚡ 2x cash boost: ${Math.ceil((S.boost - Date.now()) / 60000)} min left</p>` : ""}`;
+    drawWheel($("wheel"), 0);
+    $("dospin").onclick = spin;
+    p.querySelector("[data-x]").onclick = closePanel;
+    return;
+  }
+  if (which === "shop") {
+    const row = (list, key, i, extra) => {
+      const it = list[i], owned = S.gear[key] >= i;
+      return `<div class="td-row"><div class="info"><b>${it.n}</b><small>${extra}</small></div>${owned ? `<span class="muted" style="font-weight:900">${S.gear[key] === i ? "Equipped" : "Owned"}</span>` : i === S.gear[key] + 1 ? `<button class="btn btn-sm btn-primary" data-g="${key}:${i}" ${S.cash < it.p ? "disabled" : ""}>$${short(it.p)}</button>` : `<span class="muted">Buy the one above first</span>`}</div>`;
+    };
+    p.innerHTML = `<h2>🛒 Gear Shop ${close}</h2>
+      <h3 class="muted">Slaps (F) knock people back and make them drop what they stole</h3>${SLAPS.map((x, i) => row(SLAPS, "slap", i, `Reach ${x.range} · Knockback ${x.knock}`)).join("")}
+      <h3 class="muted">Speed</h3>${SPEEDS.map((x, i) => row(SPEEDS, "speed", i, `${Math.round((x.m - 1) * 100)}% faster`)).join("")}
+      <h3 class="muted">Base lock</h3>${LOCKS.map((x, i) => row(LOCKS, "lock", i, `Locks for ${60 + i * 30} seconds`)).join("")}`;
+    p.querySelectorAll("[data-g]").forEach(b => (b.onclick = () => {
+      const [key, i] = b.dataset.g.split(":"), list = key === "slap" ? SLAPS : key === "speed" ? SPEEDS : LOCKS, it = list[+i];
+      if (S.cash < it.p) return;
+      S.cash -= it.p; S.gear[key] = +i; dirty = true; toast(`Bought ${esc(it.n)}!`); openPanel("shop");
+    }));
+  } else if (which === "index") {
+    const have = Object.keys(S.seen).length;
+    p.innerHTML = `<h2>📖 Brainrot Index (${have}/${BR.length}) ${close}</h2><p class="muted" style="font-weight:700">Buy or steal each brainrot to add it. Your first Legendary, Mythic, Brainrot God and Secret pay Bricks!</p>
+      ${RORDER.map(r => `<h3 style="color:${RAR[r].c === "rainbow" ? "#f472b6" : RAR[r].c}">${r}</h3><div class="td-grid">${BR.filter(b => b.r === r).map(b => `<div class="td-card"><canvas width="90" height="80" data-draw="${b.k}" data-have="${S.seen[b.k] ? 1 : 0}"></canvas>${S.seen[b.k] ? esc(b.n) : "???"}<br><small class="muted">$${short(b.i)}/s</small></div>`).join("")}</div>`).join("")}`;
+    p.querySelectorAll("[data-draw]").forEach(c => {
+      const x = c.getContext("2d");
+      if (c.dataset.have === "1") drawBrainrot(x, BRK[c.dataset.draw], 45, 74, 66, "", 0);
+      else { x.filter = "brightness(0)"; drawBrainrot(x, BRK[c.dataset.draw], 45, 74, 66, "", 0); }
+    });
+  } else if (which === "reb") {
+    const cost = rebCost();
+    p.innerHTML = `<h2>♻️ Rebirth ${close}</h2>
+      <p style="font-weight:700">Rebirth resets your cash and the brainrots in your base, but you keep your gear and get:</p>
+      <ul style="font-weight:800;line-height:1.8"><li>+50% cash forever (now x${rebMult()}, next x${rebMult() + 0.5})</li><li>+2 base slots (now ${slotCount()}, max ${MAX_SLOTS})</li><li>${100 * (S.reb + 1)} Bricks</li></ul>
+      <div class="progress" style="height:10px;background:#14151a;border-radius:5px;overflow:hidden"><i style="display:block;height:100%;width:${Math.min(100, (S.cash / cost) * 100)}%;background:linear-gradient(90deg,#a855f7,#ec4899)"></i></div>
+      <p class="muted" style="font-weight:800">Needs $${short(cost)} cash · You have $${short(S.cash)} · Rebirths: ${S.reb}</p>
+      <button class="btn btn-block" style="background:#a855f7;color:#fff" id="doreb" ${S.cash < cost ? "disabled" : ""}>Rebirth</button>`;
+    $("doreb").onclick = () => {
+      if (S.cash < rebCost() || !confirm("Rebirth? Your cash and brainrots will be reset.")) return;
+      S.reb++; reward(100 * S.reb, "Rebirth " + S.reb);
+      S.cash = 0; S.slots = []; dirty = true; sendSlots(); save(); closePanel(); toast(`♻️ Rebirth ${S.reb}! Cash x${rebMult()}`);
+    };
+  } else if (which === "help") {
+    p.innerHTML = `<h2>❓ How to play ${close}</h2><div style="font-weight:700;line-height:1.7">
+      <p>🚶 Move with <b>WASD</b> / arrow keys (or the joystick on a phone).</p>
+      <p>🟥 Brainrots walk down the red carpet. Stand next to one and press <b>E</b> to buy it. It walks to your base and earns cash every second.</p>
+      <p>💰 Walk over your brainrots' stands to collect the cash they made.</p>
+      <p>🦹 Walk into someone else's base, press <b>E</b> next to a brainrot to steal it, and run it back to your base.</p>
+      <p>👋 Press <b>F</b> to slap anyone near you. Slapped thieves drop what they stole.</p>
+      <p>🔒 Stand on the red button in your base and press <b>E</b> to lock your door for a while.</p>
+      <p>🎉 Every 8 minutes there's a 2-minute server event (Lucky Hour, Rainbow Rain, Lava Storm, Candy Party, Galaxy Night, Brainrot God Rush). The banner at the top shows the countdown.</p>
+      <p>🧬 Mutations multiply cash: Gold x1.25, Diamond x1.5, Candy x2, Galaxy x4, Lava x6, Rainbow x10.</p>
+      <p>🎡 Spin the wheel for free every 4 hours.</p>
+      <p>🤖 Empty bases belong to bots. They lock up, chase thieves and sometimes try to rob you!</p></div><div class="panel" id="lbBox" style="margin-top:12px"></div>`;
+    mountLeaderboard($("lbBox"), "Most cash earned");
+  }
+  p.querySelector("[data-x]").onclick = closePanel;
+}
+function closePanel() { $("panel").hidden = true; }
+$("m-shop").onclick = () => openPanel("shop");
+$("m-index").onclick = () => openPanel("index");
+$("m-spin").onclick = () => openPanel("spin");
+$("m-reb").onclick = () => openPanel("reb");
+$("m-help").onclick = () => openPanel("help");
+$("b-slap").onclick = doSlap;
+const use = () => { if (action?.fn) action.fn(); };
+$("b-use").onclick = use;
+$("prompt").onclick = use;
+
+// ---------------- loop ----------------
+let last = performance.now(), hudT = 0, othersT = 0, lastEv = null;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const rawDt = (now - last) / 1000; last = now;
+  const dt = Math.min(0.05, rawDt);
+  if (!ready) return;
+  t += dt;
+  const sNow = serverNow();
+  const bought = new Set(myBought);
+  if (room) for (const o of room.others.values()) if (room.live(o) && Array.isArray(o.d.bk)) o.d.bk.forEach(k => bought.add(k));
+  const items = carpetItems(sNow, bought);
+  // earning (time in a background tab is added by onBackgroundTime below, so this only counts normal frames)
+  const mult = cashMult();
+  for (const s of S.slots) if (s && !s.away) s.acc = (s.acc || 0) + baseIncome(s.k, s.m) * mult * Math.min(rawDt, 1);
+  // you
+  moveMe(dt);
+  const myB = BASES[myBase];
+  if (inBase(myB, me.x, me.y)) {
+    for (let s = 0; s < slotCount(); s++) {
+      const it = S.slots[s];
+      if (it && it.acc >= 1 && dist(me.x, me.y, slotPos(myB, s).x, slotPos(myB, s).y) < 48) { pops.add(me.x, me.y - 60, "+$" + short(it.acc)); earn(it.acc); it.acc = 0; }
+    }
+    if (me.carry) deliver();
+  }
+  // walkers
+  for (let i = walkers.length - 1; i >= 0; i--) {
+    const w = walkers[i];
+    if (moveToward(w, w.path[0].x, w.path[0].y, 260, dt)) w.path.shift();
+    if (!w.path.length) {
+      walkers.splice(i, 1);
+      const s = freeSlot();
+      if (s >= 0) { S.slots[s] = { id: newId(), k: w.k, m: w.m, acc: 0 }; dirty = true; sendSlots(); }
+      else earn(priceOf(w.k, w.m)); // no room after all: money back
+    }
+  }
+  // bots
+  raidTimer -= dt;
+  for (const bot of Object.values(bots)) botStep(bot, dt);
+  // others
+  if (room) { room.smooth(dt); othersT -= dt; if (othersT <= 0) { othersT = 0.25; handleOthers(); syncBots(); } }
+  room?.send({ x: Math.round(me.x), y: Math.round(me.y), mv: me.moving ? 1 : 0 });
+  // actions
+  action = findAction(items);
+  const pr = $("prompt");
+  pr.classList.toggle("show", !!action);
+  if (action) pr.querySelector("span").textContent = action.text;
+  if (input.keyPressed("KeyE")) use();
+  if (input.keyPressed("KeyF")) doSlap();
+  if (input.keyPressed("Escape")) closePanel();
+  input.endFrame();
+  pops.step(dt);
+  view.follow(me.x, me.y, dt, { w: WW, h: WH });
+  draw(items);
+  hudT -= dt;
+  if (hudT <= 0) {
+    hudT = 0.25;
+    $("cash").textContent = "$" + short(S.cash);
+    $("rate").textContent = `$${short(income())}/s` + (S.reb ? ` · x${rebMult()} rebirth` : "") + (hasPass("cash2x") ? " · 2x Cash" : "") + (boostOn() ? ` · ⚡2x boost ${Math.ceil((S.boost - Date.now()) / 60000)}m` : "");
+    const used = S.slots.filter(Boolean).length;
+    $("slotsInfo").textContent = `Base ${used}/${slotCount()}` + (me.lockUntil > sNow ? ` · 🔒 ${Math.ceil((me.lockUntil - sNow) / 1000)}s` : "");
+    const ev = eventAt(sNow);
+    $("banner").classList.add("show");
+    $("banner").style.background = ev ? `linear-gradient(90deg, ${ev.c}, #111827)` : "rgba(10,11,14,.72)";
+    $("banner").textContent = ev ? `${ev.n}! ${ev.d} · ${Math.ceil(ev.left / 1000)}s` : `Next event in ${Math.floor(nextEventIn(sNow) / 60000)}:${String(Math.floor(nextEventIn(sNow) / 1000) % 60).padStart(2, "0")}`;
+    if (ev && lastEv !== ev.k) { lastEv = ev.k; sfx("bell"); toast(`${ev.n} started! ${ev.d}`); } else if (!ev) lastEv = null;
+    $("m-spin").classList.toggle("glow", spinReady());
+  }
+}
+
+async function save() {
+  if (!G.user) return;
+  S.last = Date.now();
+  const data = { ...S, slots: S.slots.map(s => (s ? { id: s.id, k: s.k, m: s.m || "", acc: Math.floor(s.acc || 0), ...(s.from ? { from: s.from } : {}) } : 0)) };
+  await writeSave(data);
+  dirty = false;
+  submitScore(Math.floor(S.total));
+}
+setInterval(() => { if (dirty) save(); }, 10000);
+addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
+addEventListener("pagehide", () => { save(); room?.leave(); });
+
+startGame("brainrot", async () => {
+  const saved = await loadSave();
+  if (saved) {
+    S = { ...fresh(), ...saved, gear: { ...fresh().gear, ...(saved.gear || {}) }, seen: saved.seen || {} };
+    if (S.fuse && !BRK[S.fuse.k]) S.fuse = null;
+    S.slots = (Array.isArray(saved.slots) ? saved.slots : Object.values(saved.slots || {})).map(s => (s && BRK[s.k] ? { id: s.id || newId(), k: s.k, m: s.m || "", acc: +s.acc || 0, from: s.from || null } : null));
+    // cash made while you were away (half speed, up to 3 hours)
+    const away = Math.min((Date.now() - (saved.last || Date.now())) / 1000, 10800);
+    const mult = cashMult() * 0.5;
+    let made = 0;
+    for (const s of S.slots) if (s) { const v = baseIncome(s.k, s.m) * mult * away; s.acc += v; made += v; }
+    if (made >= 1) toast(`Welcome back! Your brainrots made $${short(made)} while you were away. Walk over their stands to collect it.`);
+  }
+  // join the server and claim a free base
+  const prof = G.profile;
+  room = joinRoom("brainrot", G.user.uid, { n: prof.username || "Player", a: prof.avatar || null, x: 0, y: 0, base: -1, sl: [], lock: 0, carry: null, bk: [] });
+  await new Promise(r => setTimeout(r, 900)); // let the room load so we know which bases are taken
+  myBase = -1;
+  pickBase(true);
+  room.sendNow({ base: myBase, sl: slotsData() });
+  view.cam.x = me.x; view.cam.y = me.y;
+  onPasses(() => {});
+  ready = true;
+  // brainrots keep earning while you're in another tab (and it gets saved even if you close that tab)
+  onBackgroundTime(secs => { const mult = cashMult(); for (const s of S.slots) if (s && !s.away) s.acc = (s.acc || 0) + baseIncome(s.k, s.m) * mult * secs; dirty = true; });
+  $("loading").style.display = "none";
+  if (!saved) setTimeout(() => openPanel("help"), 600);
+});
+// (used by the automated tests)
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__br = { eventAt, spin, PRIZES, get S() { return S; }, me, get bots() { return bots; }, get room() { return room; }, get base() { return myBase; }, get action() { return action; }, use, doSlap, BASES, slotPos, get raid() { return raidTimer; }, set raid(v) { raidTimer = v; } };
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

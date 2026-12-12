@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brick Casino</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  body.game-page { overflow: auto; user-select: auto; -webkit-user-select: auto; touch-action: auto; }
+  .cs { max-width: 1180px; margin: 0 auto; padding: 72px 16px 40px; display: grid; grid-template-columns: 340px 1fr; gap: 18px; }
+  .cs-card { background: linear-gradient(180deg, #17301f, #10201a); border: 1px solid #2c5a3a; border-radius: 18px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  .cs-card h2 { font-size: 20px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .cs-bet { display: flex; align-items: center; gap: 8px; background: #0b1510; border: 1px solid #2c5a3a; border-radius: 12px; padding: 8px 10px; }
+  .cs-bet input { flex: 1; min-width: 0; background: none; border: 0; color: #fff; font-size: 22px; font-weight: 900; outline: none; }
+  .cs-quick { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 12px; }
+  .cs-quick button { padding: 5px 10px; border-radius: 8px; background: #1e3d2a; font-weight: 900; color: #bbf7d0; }
+  .cs-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .cs-sides button { padding: 12px 8px; border-radius: 14px; background: #0b1510; border: 2px solid #2c5a3a; font-weight: 900; font-size: 15px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .cs-sides button.on { border-color: #facc15; background: rgba(250,204,21,.12); }
+  .cs-sides .face { font-size: 34px; }
+  .cs-warn { font-size: 12.5px; color: #a7c4b0; font-weight: 700; margin: 10px 0 0; line-height: 1.4; }
+  .cs-list { display: flex; flex-direction: column; gap: 8px; }
+  .cs-flip { display: grid; grid-template-columns: auto 1fr auto auto; gap: 12px; align-items: center; background: #0b1510; border: 1px solid #23452f; border-radius: 14px; padding: 10px 12px; }
+  .cs-flip.mine { border-color: #3b82f6; }
+  .cs-flip .who b { display: block; font-size: 15px; } .cs-flip .who small { color: #8fb39a; font-weight: 700; }
+  .cs-flip .amt { font-weight: 900; font-size: 18px; color: #fde047; white-space: nowrap; }
+  .cs-flip .face { font-size: 28px; }
+  .cs-empty { color: #8fb39a; font-weight: 800; text-align: center; padding: 26px 10px; }
+  .cs-hist { margin-top: 18px; }
+  .cs-hist .row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 4px; border-bottom: 1px solid #1d3a28; font-weight: 700; font-size: 14px; }
+  .cs-hist .row b { color: #fde047; }
+  /* the coin */
+  .cs-stage { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(4,10,7,.82); }
+  .cs-stage .box { text-align: center; color: #fff; }
+  .cs-vs { display: flex; gap: 22px; align-items: center; justify-content: center; font-weight: 900; font-size: 18px; margin-bottom: 18px; }
+  .cs-vs span { padding: 6px 14px; border-radius: 999px; background: #1e3d2a; }
+  .coin { width: 160px; height: 160px; margin: 0 auto; position: relative; transform-style: preserve-3d; }
+  .coin .s { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; font-size: 74px; backface-visibility: hidden;
+    background: radial-gradient(circle at 35% 30%, #fde68a, #f59e0b 60%, #b45309); border: 6px solid #92400e; box-shadow: inset 0 0 0 6px #fbbf24; }
+  .coin .t { transform: rotateY(180deg); background: radial-gradient(circle at 35% 30%, #e2e8f0, #94a3b8 60%, #475569); border-color: #334155; box-shadow: inset 0 0 0 6px #cbd5e1; }
+  .coin.spin { animation: coinSpin 2.4s cubic-bezier(.15,.6,.2,1) forwards; }
+  @keyframes coinSpin { from { transform: rotateY(0) translateY(0); } 50% { transform: rotateY(calc(var(--end) / 2)) translateY(-60px); } to { transform: rotateY(var(--end)) translateY(0); } }
+  .cs-result { font-size: 32px; font-weight: 900; margin-top: 22px; min-height: 44px; }
+  .cs-result.win { color: #4ade80; text-shadow: 0 0 24px rgba(74,222,128,.6); } .cs-result.lose { color: #f87171; }
+  /* tabs (one per game) */
+  .csw { max-width: 1180px; margin: 0 auto; padding: 72px 16px 40px; }
+  .cs-tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+  .cs-tabs button { padding: 10px 16px; border-radius: 14px; background: #10201a; border: 2px solid #2c5a3a; font-weight: 900; font-size: 15px; color: #d1fae5; }
+  .cs-tabs button.on { border-color: #facc15; background: rgba(250,204,21,.14); color: #fff; }
+  .cs-bal { margin-left: auto; font-weight: 900; font-size: 18px; color: #fde047; background: #0b1510; border: 1px solid #2c5a3a; border-radius: 999px; padding: 8px 16px; }
+  .cs-panel[hidden] { display: none !important; }
+  .csw .cs { padding: 0; max-width: none; }
+  .hg-grid { display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start; }
+  .felt { background: radial-gradient(ellipse at 50% 30%, #1d6b3c, #0f3d22 75%); border-color: #3c7a50; min-height: 360px; }
+  .btn:disabled { opacity: .45; pointer-events: none; }
+  .bj-msg { text-align: center; font-weight: 900; font-size: 20px; min-height: 30px; margin: 10px 0; }
+  .bj-msg .win, .rl-result .win { color: #4ade80; }
+  .bj-acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; margin-top: 10px; }
+  /* blackjack */
+  .bj-row { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border-radius: 14px; border: 2px solid transparent; margin-bottom: 6px; }
+  .bj-row.on { border-color: #facc15; background: rgba(250,204,21,.06); }
+  .bj-row small { font-weight: 800; color: #bbf7d0; } .bj-row b { font-size: 18px; }
+  .bj-cards { display: flex; gap: 6px; min-height: 96px; }
+  .pc { width: 66px; height: 94px; border-radius: 8px; background: #fff; color: #111827; position: relative; box-shadow: 0 4px 10px rgba(0,0,0,.4); animation: cardIn .25s ease-out; font-family: system-ui; }
+  .pc.rd { color: #dc2626; }
+  .pc b { position: absolute; left: 6px; top: 3px; font-size: 18px; } .pc .su { position: absolute; left: 6px; top: 23px; font-size: 14px; }
+  .pc .bg { position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; font-style: normal; }
+  .pc.back { background: repeating-linear-gradient(45deg, #b91c1c 0 6px, #991b1b 6px 12px); border: 4px solid #fff; }
+  @keyframes cardIn { from { transform: translateY(-30px) rotate(-8deg); opacity: 0; } }
+  /* roulette */
+  .rl-wheelbox { position: relative; max-width: 300px; margin: 0 auto; }
+  .rl-wheel { width: 100%; display: block; overflow: visible; }
+  .rl-result { text-align: center; font-weight: 900; font-size: 18px; min-height: 40px; margin-top: 8px; display: flex; gap: 10px; align-items: center; justify-content: center; }
+  .rl-num { display: inline-grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border-radius: 8px; font-weight: 900; color: #fff; }
+  .rl-hist { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+  .rl-hist .rl-num { min-width: 28px; height: 28px; font-size: 13px; }
+  .rl-num.red, .rl-c.red { background: #dc2626; } .rl-num.black, .rl-c.black { background: #111827; } .rl-num.green, .rl-c.green { background: #16a34a; }
+  .felt .bj-acts .btn:not(.btn-green) { background: rgba(0,0,0,.35); }
+  .rl-board { display: grid; grid-template-columns: 44px repeat(12, 1fr) 50px; grid-template-rows: repeat(3, 46px); gap: 3px; }
+  .rl-board .zero { grid-row: 1 / 4; grid-column: 1; }
+  .rl-out { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin: 3px 47px 0 47px; }
+  .rl-out.six { grid-template-columns: repeat(6, 1fr); }
+  .rl-c { position: relative; border-radius: 6px; font-weight: 900; color: #fff; border: 1px solid rgba(255,255,255,.25); min-height: 40px; font-size: 14px; }
+  .rl-c.out { background: rgba(0,0,0,.25); } .rl-c.out.red { background: #dc2626; } .rl-c.out.black { background: #111827; }
+  .rl-c:hover { outline: 2px solid #facc15; z-index: 2; }
+  .rl-c .chip-on { position: absolute; right: -6px; top: -8px; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 999px; background: #facc15; color: #111827; border: 3px dashed #fff; font-size: 10px; font-style: normal; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.5); z-index: 3; }
+  .rl-chips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 14px; font-weight: 900; }
+  .rl-chip { width: 44px; height: 44px; border-radius: 50%; border: 4px dashed #fff; background: #2563eb; font-weight: 900; color: #fff; font-size: 13px; }
+  .rl-chip:nth-of-type(2) { background: #dc2626; } .rl-chip:nth-of-type(3) { background: #16a34a; } .rl-chip:nth-of-type(4) { background: #9333ea; } .rl-chip:nth-of-type(5) { background: #111827; } .rl-chip:nth-of-type(6) { background: #d97706; }
+  .rl-chip.on { outline: 3px solid #facc15; transform: scale(1.1); }
+  .rl-chips input { width: 80px; background: #0b1510; border: 1px solid #2c5a3a; border-radius: 10px; padding: 9px; color: #fff; font-weight: 900; }
+  /* slots */
+  .sl-machine { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+  .sl-jp { text-align: center; background: #0b1510; border: 2px solid #facc15; border-radius: 16px; padding: 10px 26px; box-shadow: 0 0 30px rgba(250,204,21,.25); }
+  .sl-jp small { display: block; font-weight: 900; letter-spacing: 3px; color: #facc15; } .sl-jp b { font-size: 34px; color: #fde047; } .sl-jp .lw { display: block; font-size: 12px; color: #a7c4b0; font-weight: 700; }
+  .sl-reels { display: flex; gap: 10px; padding: 14px; background: linear-gradient(#7f1d1d, #450a0a); border-radius: 18px; border: 4px solid #facc15; }
+  .sl-reel { width: 96px; height: 96px; overflow: hidden; background: linear-gradient(#e5e7eb, #fff 30%, #fff 70%, #e5e7eb); border-radius: 10px; }
+  .sl-reel .sy { height: 96px; display: grid; place-items: center; font-size: 56px; }
+  .sl-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin-top: 14px; font-size: 15px; }
+  .sl-pay .pr { display: flex; justify-content: space-between; align-items: center; background: #0b1510; padding: 4px 8px; border-radius: 8px; } .sl-pay b { color: #fde047; font-size: 13px; }
+  /* crash */
+  .cr-box { position: relative; height: 420px; padding: 0; overflow: hidden; background: radial-gradient(ellipse at 20% 100%, #1e293b, #0b1020 70%); border-color: #334155; }
+  .cr-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cr-mult { position: absolute; left: 0; right: 0; top: 28%; text-align: center; font-size: 56px; font-weight: 900; color: #fff; text-shadow: 0 4px 20px rgba(0,0,0,.6); pointer-events: none; }
+  .cr-mult .lose { color: #f87171; display: block; font-size: 40px; } .cr-mult small { display: block; font-size: 18px; color: #4ade80; }
+  .cr-rocket { position: absolute; font-size: 34px; transform: translate(-50%, -60%) rotate(0deg); pointer-events: none; }
+  .cr-box .rl-hist { position: absolute; left: 10px; top: 10px; right: 10px; justify-content: flex-start; }
+  /* group pot */
+  .gp-pot { background: #0b1510; border: 1px solid #23452f; border-radius: 14px; padding: 10px 12px; }
+  .gp-pot.mine { border-color: #3b82f6; }
+  .gp-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .gp-top .amt { font-weight: 900; color: #fde047; margin-left: auto; }
+  .gp-seats { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .gp-seats span { padding: 4px 10px; border-radius: 999px; background: #10201a; border: 1px dashed #2c5a3a; color: #5d7d68; font-weight: 800; font-size: 13px; }
+  .gp-seats span.full { background: #1e3d2a; border-style: solid; color: #d1fae5; } .gp-seats span.me { border-color: #3b82f6; }
+  .gp-reel { position: relative; overflow: hidden; height: 80px; border-radius: 16px; background: #0b1510; border: 3px solid #facc15; }
+  .gp-strip { display: flex; transition: transform 4s cubic-bezier(.12,.7,.15,1); }
+  .gp-strip span { flex: 0 0 140px; height: 74px; display: grid; place-items: center; font-weight: 900; font-size: 16px; border-right: 1px solid #23452f; overflow: hidden; }
+  .gp-strip span.me { color: #60a5fa; }
+  .gp-reel i { position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #facc15; box-shadow: 0 0 12px #facc15; }
+  /* crypto */
+  .cx-coins { display: flex; flex-direction: column; gap: 6px; }
+  .cx-coin { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: #0b1510; border: 2px solid transparent; text-align: left; color: #fff; }
+  .cx-coin.on { border-color: #facc15; } .cx-coin small { display: block; color: #8fb39a; font-weight: 700; font-size: 12px; }
+  .cx-coin .ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; flex: none; }
+  .cx-coin .r { margin-left: auto; text-align: right; }
+  .up { color: #4ade80 !important; } .dn { color: #f87171 !important; }
+  .cx-wallet h3 { font-size: 15px; margin: 16px 0 6px; } .cx-wallet h3 span { color: #fde047; }
+  .cx-wallet .row { display: flex; justify-content: space-between; padding: 6px 4px; border-bottom: 1px solid #1d3a28; font-weight: 700; font-size: 14px; } .cx-wallet .row > b { color: #fde047; }
+  .cx-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; }
+  .cx-head b { font-size: 22px; } .cx-head small { margin-left: 8px; color: #8fb39a; font-weight: 900; }
+  .cx-price { text-align: right; } .cx-price b { font-size: 26px; color: #fde047; display: block; } .cx-price span { font-weight: 900; }
+  .cx-ranges, .cx-mode { display: flex; gap: 6px; margin: 10px 0; }
+  .cx-ranges button, .cx-mode button { padding: 6px 12px; border-radius: 8px; background: #1e3d2a; font-weight: 900; color: #bbf7d0; }
+  .cx-ranges button.on, .cx-mode button.on { background: #facc15; color: #111827; }
+  .cx-chart { height: 280px; background: #0b1510; border-radius: 14px; } .cx-chart canvas { width: 100%; height: 100%; display: block; }
+  .cx-trade { max-width: 420px; margin: 12px auto 0; } .cx-mode button { flex: 1; }
+  .cx-preview { font-weight: 800; color: #a7c4b0; margin: 8px 2px 12px; min-height: 20px; }
+  #cs-lb { margin-top: 18px; }
+  @media (max-width: 820px) { .cs, .hg-grid { grid-template-columns: 1fr; } .csw { padding-top: 64px; } .rl-board { grid-template-columns: 30px repeat(12, 1fr) 34px; } .rl-out { margin: 3px 33px 0; } .rl-c { font-size: 11px; } }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<main class="csw">
+<div class="cs-tabs" id="tabs">
+  <button data-tab="coinflip" class="on">🪙 Coinflip</button><button data-tab="pots">👥 Group Pot</button><button data-tab="blackjack">🃏 Blackjack</button><button data-tab="roulette">🎡 Roulette</button><button data-tab="slots">🎰 Slots</button><button data-tab="crash">🚀 Crash</button><button data-tab="crypto">📈 Crypto</button>
+  <span class="cs-bal" id="bal">🧱 …</span>
+</div>
+<div class="cs-panel" data-panel="coinflip"><div class="cs">
+  <section>
+    <div class="cs-card">
+      <h2>🪙 Start a coinflip</h2>
+      <div class="cs-bet"><span>🧱</span><input id="bet" type="number" min="1" step="1" value="10" inputmode="numeric" aria-label="Bet"></div>
+      <div class="cs-quick"><button data-q="10">10</button><button data-q="50">50</button><button data-q="100">100</button><button data-q="half">½</button><button data-q="all">All in</button></div>
+      <div class="cs-sides"><button data-side="h" class="on"><span class="face">👑</span>Crowns</button><button data-side="t"><span class="face">🧱</span>Bricks</button></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="btn btn-green" id="create" style="font-size:16px;padding:12px">Flip a player</button><button class="btn" id="house" style="font-size:16px;padding:12px;background:#1e3d2a">Flip the house</button></div>
+      <p class="cs-warn"><b>Flip the house</b> flips straight away, no other player needed (50/50, win double). <b>Flip a player:</b> another player matches your bet and the coin is flipped. <b>The winner takes all the Bricks</b>, the loser really loses theirs. Only bet what you're OK losing. You can cancel your flip until someone joins.</p>
+    </div>
+    <div class="cs-card cs-hist"><h2>🏆 Recent flips</h2><div id="hist"><div class="cs-empty">No flips yet.</div></div></div>
+  </section>
+  <section class="cs-card">
+    <h2>🎲 Open flips <small style="color:#8fb39a;font-weight:800;font-size:13px;margin-left:auto" id="count"></small></h2>
+    <div class="cs-list" id="flips"><div class="cs-empty">Loading…</div></div>
+  </section>
+</div></div>
+<div class="cs-panel" data-panel="blackjack" hidden></div>
+<div class="cs-panel" data-panel="roulette" hidden></div>
+<div class="cs-panel" data-panel="slots" hidden></div>
+<div class="cs-panel" data-panel="crash" hidden></div>
+<div class="cs-panel" data-panel="pots" hidden></div>
+<div class="cs-panel" data-panel="crypto" hidden></div>
+<div id="cs-lb"></div>
+</main>
+<script src="../js/rescue.js"></script>
+<script type="module">
+// 🎰 Brick Casino. Coinflip (player vs player) lives here; the house games (Blackjack, Roulette, Slots, Crash)
+// are in js/casino-games.js. Each tab's game is only built the first time you open it.
+//
+// Coinflip: player-vs-player flips for real Bricks.
+// How it stays fair without a game server (all of it is checked by database.rules.json, "casino"):
+//  1. Making a flip takes your bet out of your Bricks in the SAME database write. No payment, no flip.
+//  2. Joining does the same for the other player, and stamps the flip with the SERVER's clock (flipT).
+//     Nobody controls the exact millisecond that lands on, so: even = Crowns, odd = Bricks.
+//  3. Only the player on the winning side can mark it paid, and only by adding exactly both bets to their Bricks.
+//  4. The maker can cancel (and get exactly their bet back) until someone joins.
+import { startGame, submitScore, mountLeaderboard, toast, esc, G } from "../js/game-common.js";
+import { db, ref, get, update, push, onValue, query, orderByChild, limitToLast, serverTimestamp } from "../js/firebase.js";
+import { fmtNum } from "../js/ui.js";
+import { initHouse, houseFlip, mountBlackjack, mountRoulette, mountSlots, mountCrash, mountPots, mountCrypto } from "../js/casino-games.js";
+
+// ---------------- tabs ----------------
+const MOUNT = { blackjack: mountBlackjack, roulette: mountRoulette, slots: mountSlots, crash: mountCrash, pots: mountPots, crypto: mountCrypto }, mounted = new Set();
+let ready = false;
+function openTab(name) {
+  if (!document.querySelector(`[data-panel="${name}"]`)) name = "coinflip";
+  document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll("[data-panel]").forEach(p => (p.hidden = p.dataset.panel !== name));
+  if (ready && MOUNT[name] && !mounted.has(name)) { mounted.add(name); MOUNT[name](document.querySelector(`[data-panel="${name}"]`)); }
+  try { localStorage.setItem("bh-casino-tab", name); } catch {}
+  history.replaceState(null, "", "#" + name);
+}
+document.querySelectorAll("[data-tab]").forEach(b => (b.onclick = () => openTab(b.dataset.tab)));
+
+const $ = id => document.getElementById(id);
+const FACE = { h: "👑", t: "🧱" }, NAME = { h: "Crowns", t: "Bricks" };
+let side = "h", flips = {}, uid = null, myName = "Player";
+const seen = new Map();       // flip id -> was it already finished when we first saw it? (only animate new ones)
+const claiming = new Set();
+const winnerSide = f => (f.flipT % 2 === 0 ? "h" : "t");
+const winnerOf = f => (winnerSide(f) === f.side ? f.host : f.joiner.uid);
+const myBricks = async () => +((await get(ref(db, `users/${uid}/bricks`))).val() || 0);
+
+// ---------------- making, joining, cancelling, claiming ----------------
+// (each one reads your Bricks fresh, then writes the change and the flip together; if your Bricks changed
+//  in between, the database says no and we simply try again)
+async function retry(fn) { for (let i = 0; i < 3; i++) { try { return await fn(); } catch (e) { if (i === 2 || !/permission/i.test(e.message || "")) throw e; } } }
+async function create() {
+  const bet = Math.floor(+$("bet").value);
+  if (!(bet >= 1)) return toast("Bet at least 1 Brick.", "err");
+  try {
+    await retry(async () => {
+      const b = await myBricks();
+      if (b < bet) throw new Error(`You only have ${fmtNum(b)} Bricks.`);
+      const id = push(ref(db, "casino/flips")).key;
+      await update(ref(db), { [`casino/flips/${id}`]: { host: uid, hostName: myName.slice(0, 20), bet, side, t: serverTimestamp() }, [`users/${uid}/bricks`]: b - bet });
+    });
+    toast(`Flip created: ${fmtNum(bet)} Bricks on ${NAME[side]}`);
+  } catch (e) { toast(esc(e.message || "Couldn't make the flip"), "err"); }
+}
+async function join(id) {
+  const f = flips[id];
+  if (!f || f.joiner) return;
+  try {
+    await retry(async () => {
+      const b = await myBricks();
+      if (b < f.bet) throw new Error(`You need ${fmtNum(f.bet)} Bricks to join (you have ${fmtNum(b)}).`);
+      await update(ref(db), { [`casino/flips/${id}/joiner`]: { uid, name: myName.slice(0, 20) }, [`casino/flips/${id}/flipT`]: serverTimestamp(), [`users/${uid}/bricks`]: b - f.bet });
+    });
+  } catch (e) { toast(/permission/i.test(e.message || "") ? "Too late! Someone else joined that one." : esc(e.message || "Couldn't join"), "err"); }
+}
+async function cancel(id) {
+  const f = flips[id];
+  if (!f || f.joiner || f.host !== uid) return;
+  try { await retry(async () => { const b = await myBricks(); await update(ref(db), { [`casino/flips/${id}`]: null, [`users/${uid}/bricks`]: b + f.bet }); }); toast("Flip cancelled, your Bricks are back"); }
+  catch { toast("Couldn't cancel (someone may have just joined).", "err"); }
+}
+async function claim(id) {
+  const f = flips[id];
+  if (!f || !f.joiner || f.paid || winnerOf(f) !== uid || claiming.has(id)) return;
+  claiming.add(id);
+  try {
+    await retry(async () => { const b = await myBricks(); await update(ref(db), { [`casino/flips/${id}/paid`]: true, [`users/${uid}/bricks`]: b + f.bet * 2 }); });
+    submitScore(f.bet * 2).catch(() => {});
+  } catch { claiming.delete(id); }
+}
+
+// ---------------- the coin ----------------
+let showing = false;
+function showFlip(f) {
+  showing = true;
+  const won = winnerOf(f) === uid, ws = winnerSide(f);
+  const st = document.createElement("div");
+  st.className = "cs-stage";
+  st.innerHTML = `<div class="box"><div class="cs-vs"><span>${FACE[f.side]} ${esc(f.hostName)}</span>vs<span>${FACE[f.side === "h" ? "t" : "h"]} ${esc(f.joiner.name)}</span></div>
+    <div class="coin" id="coin"><div class="s">👑</div><div class="s t">🧱</div></div>
+    <div class="cs-result" id="res"></div><div style="font-weight:800;color:#a7c4b0">${fmtNum(f.bet * 2)} Bricks in the pot</div></div>`;
+  document.body.appendChild(st);
+  const coin = st.querySelector("#coin");
+  coin.style.setProperty("--end", `${(6 + (ws === "t" ? 0.5 : 0)) * 360}deg`);   // 6 spins, then land on the right face
+  requestAnimationFrame(() => coin.classList.add("spin"));
+  setTimeout(() => {
+    const r = st.querySelector("#res");
+    r.className = "cs-result " + (won ? "win" : "lose");
+    r.textContent = won ? `You won ${fmtNum(f.bet * 2)} Bricks! 🎉` : `${NAME[ws]}! You lost ${fmtNum(f.bet)} Bricks.`;
+  }, 2500);
+  setTimeout(() => { st.remove(); showing = false; }, 5200);
+  st.onclick = () => { if (st.querySelector(".cs-result").textContent) { st.remove(); showing = false; } };
+}
+
+// ---------------- drawing ----------------
+function draw() {
+  const list = Object.entries(flips).map(([id, f]) => ({ id, ...f }));
+  const open = list.filter(f => !f.joiner).sort((a, b) => (b.host === uid) - (a.host === uid) || b.bet - a.bet);
+  $("count").textContent = open.length ? `${open.length} waiting` : "";
+  $("flips").innerHTML = open.map(f => `<div class="cs-flip ${f.host === uid ? "mine" : ""}">
+      <span class="face">${FACE[f.side]}</span>
+      <span class="who"><b>${esc(f.hostName)}</b><small>picked ${NAME[f.side]}${f.host === uid ? " · that's you" : ""}</small></span>
+      <span class="amt">🧱 ${fmtNum(f.bet)}</span>
+      ${f.host === uid ? `<button class="btn btn-sm" data-cancel="${esc(f.id)}">Cancel</button>` : `<button class="btn btn-sm btn-green" data-join="${esc(f.id)}">Join · ${FACE[f.side === "h" ? "t" : "h"]}</button>`}
+    </div>`).join("") || `<div class="cs-empty">No open flips. Start one on the left!</div>`;
+  const done = list.filter(f => f.joiner && f.flipT).sort((a, b) => b.flipT - a.flipT).slice(0, 12);
+  $("hist").innerHTML = done.map(f => { const w = winnerOf(f) === f.host ? f.hostName : f.joiner.name; return `<div class="row"><span>${FACE[winnerSide(f)]} <b>${esc(w)}</b> won vs ${esc(winnerOf(f) === f.host ? f.joiner.name : f.hostName)}</span><b>🧱 ${fmtNum(f.bet * 2)}</b></div>`; }).join("") || `<div class="cs-empty">No flips yet.</div>`;
+}
+document.addEventListener("click", e => {
+  const j = e.target.closest("[data-join]"), c = e.target.closest("[data-cancel]"), q = e.target.closest("[data-q]"), s = e.target.closest("[data-side]");
+  if (j) join(j.dataset.join);
+  if (c) cancel(c.dataset.cancel);
+  if (s) { side = s.dataset.side; document.querySelectorAll("[data-side]").forEach(b => b.classList.toggle("on", b === s)); }
+  if (q) (async () => { const b = await myBricks(); $("bet").value = q.dataset.q === "all" ? b : q.dataset.q === "half" ? Math.max(1, Math.floor(b / 2)) : q.dataset.q; })();
+});
+$("create").onclick = create;
+// no other player: flip against the house (the bet comes off first, the win is paid when the coin lands)
+$("house").onclick = async () => {
+  if (showing) return;
+  let r;
+  try { r = await houseFlip(Math.floor(+$("bet").value), side); } catch (e) { return toast(esc(e.message || "Couldn't flip"), "err"); }
+  const bet = Math.floor(+$("bet").value);
+  // pretend it's a flip vs a player called "House" so the same coin animation can show it
+  showFlip({ side, bet, hostName: myName, host: uid, joiner: { uid: "house", name: "🏦 House" }, flipT: r.land === "h" ? 0 : 1 });
+  setTimeout(() => r.done().catch(() => {}), 2500);
+};
+
+// ---------------- start ----------------
+startGame("casino", g => {
+  uid = g.user.uid; myName = g.profile?.username || "Player";
+  mountLeaderboard($("cs-lb"), "Biggest wins");
+  onValue(ref(db, `users/${uid}/bricks`), s => ($("bal").textContent = `🧱 ${(+s.val() || 0).toLocaleString()}`), () => {});
+  // the house games report every win here, so a big Blackjack or Slots win can top the Biggest wins board
+  initHouse({ uid, name: myName, onWin: n => submitScore(n).catch(() => {}) });
+  ready = true;
+  let start = location.hash.slice(1);
+  try { start = start || localStorage.getItem("bh-casino-tab") || "coinflip"; } catch {}
+  openTab(start || "coinflip");
+  onValue(query(ref(db, "casino/flips"), orderByChild("t"), limitToLast(80)), s => {
+    flips = s.val() || {};
+    for (const [id, f] of Object.entries(flips)) {
+      const finished = !!(f.joiner && f.flipT);
+      if (!seen.has(id)) seen.set(id, finished);
+      // a flip I'm in just finished: flip the coin (and if I won, collect the pot)
+      if (finished && !seen.get(id)) { seen.set(id, true); if ((f.host === uid || f.joiner.uid === uid) && !showing) showFlip(f); }
+      if (finished && !f.paid && winnerOf(f) === uid) claim(id);   // (also picks up wins from while you were away)
+      // tidy up: finished, paid flips older than 10 minutes can be removed by anyone
+      if (f.paid && f.flipT < Date.now() - 660000 && Math.random() < 0.2) update(ref(db), { [`casino/flips/${id}`]: null }).catch(() => {});
+    }
+    draw();
+  }, () => { $("flips").innerHTML = `<div class="cs-empty">Couldn't load the casino. Re-paste database.rules.json in Firebase.</div>`; });
+});
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__cs = { get flips() { return flips; }, join, create, cancel, winnerOf, openTab };
+</script>
+</body>
+</html>

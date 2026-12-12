@@ -1,0 +1,687 @@
+// 📰 Updates: the version number, the changelog, the "What's new" pop-up and the "reload for the update" banner.
+//
+// HOW TO SHIP AN UPDATE: add a new entry at the TOP of UPDATES (bump the version), then upload the site.
+//  - Everyone gets a "What's new" pop-up on the home page with every update they missed since they last looked
+//    (users/{uid}/seenVersion remembers it; guests use the browser's storage).
+//  - Pages that are already open notice by themselves: every minute (and when you come back to the tab) they
+//    download this file again and compare its version with the one they started with. If it's newer, a banner
+//    says "Update out! Reload to get it". In a game the banner is small and doesn't stop you playing.
+import { db, ref, get, update } from "./firebase.js";
+import { esc } from "./ui.js";
+
+export const UPDATES = [
+  {
+    v: "3.54", date: "2026-12-11", title: "Vehicle blocks + a suggestion box",
+    changes: [
+      "🌊 Build a Boat, Screwdriver: \"Stands on water\" lets blocks sit on top of the water like it's solid ground, and Floatiness (0% to 500%) changes how much a block floats",
+      "🔥 New engines: Jet Engine and Super Jet Engine (faster than any motor), Thruster and Super Thruster (the fastest things in the game, but they wobble all over the place)",
+      "🕹️ Pilot Seat: steer anywhere, even in the air (A/D turn, E nose up, Q nose down). Without one, engines can't be steered in the air",
+      "🛞 Wheels: Classic Wheel, Wheel and Monster Wheel roll the way they point when they touch the ground. Wheels and Monster Wheels steer from the new Car Seat. The Screwdriver sets torque, speed and spin direction",
+      "⚙️ Servo: whatever is on its plate turns with A/D from any seat, up to its max turn. The Screwdriver sets torque, speed, max turn and direction",
+      "🔩 Hinge: whatever is on its pin spins freely",
+      "🌀 Suspension: place the bottom end, then the top end, and a real spring joins them. The Screwdriver sets its power and max length",
+      "💡 Suggestion box on the home page: tell the owner what you'd like added next",
+    ],
+  },
+  {
+    v: "3.53", date: "2026-12-11", title: "Bigger balloons",
+    changes: [
+      "🎈 Build a Boat: use the Scale tool on balloons. A bigger balloon is bigger in the sky and pulls your boat up harder",
+      "A balloon lifts by its size: twice as big in every direction lifts 8 times as much (and uses 8 balloon blocks)",
+    ],
+  },
+  {
+    v: "3.52", date: "2026-12-11", title: "3D Accessories for any body part",
+    changes: [
+      "🧊 New in the Marketplace: 3D Accessories. Make them with 3D Blocks or 3D Mesh and wear them anywhere: back, shoulders, neck, chest, torso, waist, hands, feet, face or head",
+      "Pick where it goes and how big it is while you make it, and see it on your avatar in 3D right away",
+      "Wear several at once: they're in Avatar → 3D Gear → Accessories, and show in every 3D game",
+    ],
+  },
+  {
+    v: "3.51", date: "2026-12-11", title: "Loop part of an animation",
+    changes: [
+      "🔁 Animation Editor: an animation can loop just a part of itself. It plays from the start once, then repeats the part forever (like raising an arm, then waving it over and over)",
+      "Pick keyframes and press 🔁 Loop picked, or choose Loops → A part and drag the green handles on the timeline",
+    ],
+  },
+  {
+    v: "3.50", date: "2026-12-11", title: "Chest and torso 3D gear",
+    changes: [
+      "🧊 3D gear has two new spots: Chest (on the front of your chest) and Torso (replaces just your torso, instead of your whole body)",
+    ],
+  },
+  {
+    v: "3.49", date: "2026-12-11", title: "Custom tags",
+    changes: [
+      "🏷️ The owner can give anyone a tag next to their name, in any words and any color (Admin → Tags)",
+      "Tags show in chat, DMs, friends, profiles, the Players lists and over people's heads in games",
+    ],
+  },
+  {
+    v: "3.48", date: "2026-12-11", title: "Weekly promotion price, owner payouts",
+    changes: [
+      "📣 The price to promote a game goes back to 5,000 Bricks every Monday at midnight (Pacific time). The game in the spot stays until someone takes it",
+      "💰 The owner can now choose who gets the Bricks when someone buys something: the creator's % and a % for each person (Admin → Payouts)",
+      "Promotions can pay the owners too, if the owner turns that on",
+    ],
+  },
+  {
+    v: "3.47", date: "2026-12-11", title: "Build a Boat: no more lag",
+    changes: [
+      "⚡ Build a Boat stays smooth with thousands of blocks: each boat's blocks are drawn as a few big pieces instead of one piece per block (a 3000-block boat went from about 9000 draws per frame to under 200)",
+      "The treasure ruin is drawn in far fewer pieces too",
+      "Building, deleting, painting and moving blocks work the same as before",
+    ],
+  },
+  {
+    v: "3.46", date: "2026-12-11", title: "Lost treasure, isolation and co-owner",
+    changes: [
+      "🏴‍☠️ Build a Boat: the end of the river is a lost treasure ruin: a broken gate, old pillars with torches, a shipwreck, gold piles, gems, a waterfall and light from the sky",
+      "The treasure chest has a rounded lid and floats on an altar. Opening it shakes the chest, bursts the lid open and shoots a gold beam into the sky with a fountain of coins",
+      "🔒 Isolation: turn it on and nobody outside your team can come onto your plot. Anyone already on it is sent back to their own plot",
+      "💥 Cannon hits on other players' sailing boats always count now, and every block that takes damage flashes red",
+      "🪑 Other players now see you sitting when you sit on a seat on your plot",
+      "💾 Save / Load: Update saves your plot over a save you already have",
+      "⚙️ Build a Boat has the same Graphics settings as the other games: resolution, frame rate, FPS, shadows, detail, view distance, textures and more",
+      "🤝 RealHumanName has a co-owner tag",
+    ],
+  },
+  {
+    v: "3.45", date: "2026-12-11", title: "Balloons sit in the middle",
+    changes: [
+      "🎈 Build a Boat: balloons (and other small blocks) go in the middle of the spot you point at, not on its corner",
+      "The block menu stops above the chat box (it scrolls) instead of going behind it",
+    ],
+  },
+  {
+    v: "3.44", date: "2026-12-11", title: "Vertex arrows, safer saves, owner tag",
+    changes: [
+      "🔺 Vertex tool: click a corner dot to pick it, then drag the Trowel-style arrows to move it",
+      "💾 Build a Boat keeps a backup of your save. If your save ever goes missing or breaks, your boat comes back from the backup",
+      "Boats from the old Build a Boat (before 3.36) are brought over if you haven't played the new one yet: the first on your plot, all of them in Save / Load",
+      "👑 Worm's tag says \"owner\" now",
+    ],
+  },
+  {
+    v: "3.43", date: "2026-12-11", title: "Vertex tool, pixel art and clickable balloons",
+    changes: [
+      "🔺 Vertex tool: drag a block's corners to reshape it, like in Blockbench",
+      "🖌️ Pixel tool: paint pixel art right onto any side of a block, with pen, eraser, fill and color pick, and choose 4, 8, 16 or 32 pixels per side",
+      "🎈 Balloons are small white blocks now. Click one to let its balloon out on a string (or back in). F in a seat still does all of them",
+      "The block menu opens by itself with the Build tool and closes when you pick another tool or open another menu",
+      "Gold only comes from reaching stages now (more for later stages), not from smashing obstacles",
+      "Stage arches don't block boats anymore",
+    ],
+  },
+  {
+    v: "3.42", date: "2026-12-11", title: "A much more dangerous river",
+    changes: [
+      "⛵ Build a Boat: rocks fall from the cliffs from stage 2 (a red ring shows where)",
+      "💣 Floating mines from stage 4, 🌀 whirlpools from stage 8 that pull you in and chew up blocks",
+      "🎯 Cannons on the cliffs shoot at you from stage 10, and 🌋 lava geysers blast up in the lava canyon",
+      "The current gets faster every stage, and obstacles hit harder further down",
+    ],
+  },
+  {
+    v: "3.41", date: "2026-12-11", title: "Camera passes through your own blocks",
+    changes: [
+      "⛵ Build a Boat: the camera goes through your own plot and boat, so standing inside your boat doesn't pull the camera in. It still stops at walls, rocks and other players' boats",
+    ],
+  },
+  {
+    v: "3.40", date: "2026-12-11", title: "Bigger blocks cost more and are stronger",
+    changes: [
+      "⛵ Build a Boat: a block uses as many blocks as its size holds (width × height × length, rounded up, at least 1)",
+      "Stretching a block takes the extra blocks from your inventory, and shrinking it gives them back",
+      "Bigger blocks are stronger by the same amount (a 2×2×2 wood block has 8× the health)",
+      "Press = to zoom the camera in one step and - to zoom out",
+    ],
+  },
+  {
+    v: "3.39", date: "2026-12-11", title: "Drag handles for the Trowel and Scale tool",
+    changes: [
+      "🛠️ Trowel: drag the arrows sticking out of your selection to move it. In ⟳ Rotate, drag a ring to turn it around that axis",
+      "Blocks can now be turned to any angle (15° steps with Snap on, any angle with Snap off)",
+      "📐 Scale: drag a ball on any side of a block to stretch it that way",
+      "✋ Hand: drag with the left mouse button to look around. Holding the right mouse button still turns the camera with any tool",
+    ],
+  },
+  {
+    v: "3.38", date: "2026-12-11", title: "Bigger Build a Boat plots, no grid",
+    changes: [
+      "⛵ Build a Boat plots are bigger again: 48 × 100, still with no height limit",
+      "The grid lines on your plot are gone. Blocks you place still snap to the grid",
+      "🛠️ Trowel has a Snap to grid switch: turn it off to drag blocks anywhere, not just onto grid spots",
+      "Scale tool and block sizes now go up to 100",
+    ],
+  },
+  {
+    v: "3.37", date: "2026-12-10", title: "Build a Boat's real start island",
+    changes: [
+      "⛵ Build a Boat's start island now looks like the real one: a river down the middle with 3 plots on each side and 1 at the far end",
+      "Plots are much bigger (32 × 80) and you can build as high as you want",
+      "Launching turns your plot's grass into flowing water that carries your boat into the river (no teleporting)",
+      "Team trees and banners at each plot, brown paths, bushes and purple flowers",
+      "🎧 The headphones (like Grandpa Gamer's) now go over the head ear to ear instead of sideways",
+    ],
+  },
+  {
+    v: "3.36", date: "2026-12-10", title: "Build a Boat rebuilt: real physics, a long river and Build a Boat tools",
+    changes: [
+      "⛵ Build a Boat is now Worm's Block Boat: every block floats or sinks by its weight, motors push, balloons lift, and broken pieces fall off",
+      "One long straight river: 20 stages through 10 themes (meadow, log jam, frozen river, scrap yard, coral reef, lava canyon, pirate cove, crystal caves…)",
+      "Obstacles everywhere (bushes, logs, ice, crates, magma, TNT barrels, boulders, crystals, gold rocks), and walls across the river to smash through. Breaking them pays gold",
+      "Cannons break obstacles and other players' boats (not your teammates')",
+      "Everyone gets their own colored team plot, side by side",
+      "New tools: 🎨 Paint, 📐 Scale (any size, decimals too), 🪛 Screwdriver (see-through, collision, anchored, shadow, glow) and 🛠️ Trowel (move, turn, copy)",
+      "Select lots of blocks with Shift+Click, or drag a box across the screen (hold Shift to add more boxes)",
+      "New blocks: Ice, Rubber, Pontoon, Spike, Obsidian, Turbo motor and Diamond, a Mythic Chest, and buying single blocks",
+      "Your Blockhaven avatar, textures, sparkly water, sounds, and touch controls on phones. Saves go to your account; old Build a Boat gold comes with you (up to 10,000)",
+    ],
+  },
+  {
+    v: "3.35", date: "2026-12-10", title: "A simpler home page, and promote your game to the top",
+    changes: [
+      "The home page shows Continue playing (one row) and then Popular: every game, the most played first",
+      "📣 Promote your game: pay 5,000 Bricks to put it in the big spot at the top of the home page",
+      "It stays there until someone pays at least 500 Bricks more than the last person",
+    ],
+  },
+  {
+    v: "3.34", date: "2026-12-10", title: "Studio thumbnails aren't black anymore",
+    changes: [
+      "📷 “Use current view” in Studio takes a real picture on every computer. On some (like Chromebooks) it used to come out completely black",
+      "Uploaded 3D HTML games get proper thumbnails too",
+    ],
+  },
+  {
+    v: "3.33", date: "2026-12-10", title: "12 ready-made characters, and a hand crank that really cranks",
+    changes: [
+      "Avatar → Characters: 12 whole looks you can put on in one tap, 6 cool and 6 funny (Lawn Boss, Code Wizard, Banana Buddy, Traffic Cone...)",
+      "New 3D gear: Worm Buddy, Monocle, Bow Tie, Leaf Blower, Watering Can, Laptop and a Rubber Chicken",
+      "Brick Factory Tycoon: the Hand Crank is a real machine now. The handle turns, gears spin, the flywheel spins, steam puffs out, and your character turns it with their arm",
+      "Long names in the Avatar editor wrap instead of being cut off, and the upload button in Create Experience reads properly",
+    ],
+  },
+  {
+    v: "3.32", date: "2026-12-10", title: "Announcements, and a small tag for the person who made Blockhaven",
+    changes: [
+      "📢 Announcements from Worm now show at the top of the screen, on the home page and in games. Close one and it stays closed",
+      "Worm's name has a small 🛠 dev tag in chat, DMs, profiles and over his head in games, so you know it's really him",
+      "Worm can message anyone (not just friends), and you can reply to him",
+      "Game chat and DMs are saved, and Worm can check them to keep Blockhaven safe",
+    ],
+  },
+  {
+    v: "3.31", date: "2026-12-10", title: "AI friends and an AI helper in Studio (optional)",
+    changes: [
+      "Make up to 4 AI friends in the account menu (🤖 AI friends): pick a personality and a look, then chat with them from the 🤖 button",
+      "In 3D games your AI friends walk next to you, talk in speech bubbles, and react when you die, win Bricks or set a best score",
+      "Studio has a 🤖 AI helper that can write scripts, build parts, change settings and explain how it all works",
+      "🧪 Test it for me: it plays your game, reads the Output, checks every jump can be reached, and fixes what's broken",
+      "🎮 Play with me: test your game with your AI friend, and the helper looks at any errors that show up",
+      "No key needed: it uses Pollinations' free mode right away. Paste a free Pollinations key (or your own OpenAI, OpenRouter or Claude key) for faster replies. Keys stay in your browser",
+    ],
+  },
+  {
+    v: "3.30", date: "2026-12-10", title: "A health bar, like Roblox",
+    changes: [
+      "Every game where you play a character has a health bar at the top, like Roblox's: green when you're healthy, red when you're not",
+      "It empties when you die and fills up again when you respawn",
+      "Studio games with Lua scripts: Humanoid.Health, MaxHealth and TakeDamage move the bar",
+      "Zombie Apocalypse now uses it for your health",
+    ],
+  },
+  {
+    v: "3.29", date: "2026-12-07", title: "Upload HTML and Scratch games to Studio",
+    changes: [
+      "Upload a game you made somewhere else: an .html file, a .zip of an HTML game, or a Scratch .sb3 project",
+      "Zips are packed into one page (pictures, sounds, scripts and all), so multi-file games just work",
+      "Scratch games play with TurboWarp's player, with a green flag and a stop button",
+      "Test it, give it a description and a thumbnail, then publish it to the home page like any Studio game",
+      "Uploaded games run in a locked box, so they can't touch anyone's account or Bricks. Their saves still work",
+    ],
+  },
+  {
+    v: "3.28", date: "2026-12-06", title: "A walkthrough for every game",
+    changes: [
+      "The first time you play a game, a short walkthrough shows you how it works, one step at a time",
+      "Some steps wait for you to try it (walk, jump, look around, press a key) and tick green when you do",
+      "Skip it any time. Want it again? ⚙️ Settings → How to play",
+    ],
+  },
+  {
+    v: "3.27", date: "2026-12-06", title: "Faster Body Paint, make-your-own 3D gear, new thumbnails",
+    changes: [
+      "Body Paint is much lighter: it only redraws when something changes, and painting updates just the pixels you touch",
+      "Body Paint has a 3D brush outline in your color, a Grid, a Swap color tool, Shift-click lines, Alt-click to pick a color, brush size 5 and [ ] keys",
+      "Avatar → 3D Gear → My uploads → Make one with points: build your own backpack, hat or pet out of points and faces. No Blockbench needed",
+      "Every game has a new thumbnail: real scenes with players doing the thing the game is about, and no big title text",
+    ],
+  },
+  {
+    v: "3.26", date: "2026-12-06", title: "Studio: one game, two modes, and Mesh art",
+    changes: [
+      "Switch any game between Beginner and Advanced at the top of Studio. Your parts, scripts and GUIs come with you",
+      "Mesh art: build your own 3D models out of points and faces (extrude, cut up, soften, mirror, paint), in Studio and as 3D Mesh hats in the Marketplace",
+      "Shift-click to pick lots of parts, then move, copy, group or delete them together",
+      "Ctrl+C and Ctrl+V copy and paste, even between games and modes. Copies land in the same spot and stay picked",
+      "Middle-drag pans the camera in every direction",
+      "The numbers on the right update while you drag, and typing in them moves the part straight away",
+    ],
+  },
+  {
+    v: "3.25", date: "2026-12-06", title: "A cleaner home page",
+    changes: [
+      "The newest updated game is shown big at the top, with a Play button",
+      "Games are sorted onto shelves by what you do in them",
+      "Game tiles only show real numbers (players and rating) instead of dashes and zeros",
+      "What's new is a short list now, and the site uses the same rounded font as the game logos",
+    ],
+  },
+  {
+    v: "3.24", date: "2026-12-06", title: "Build a Boat: smash everything + a new harbour",
+    // (feature: the game shown big at the top of the dashboard, with one plain line about what changed)
+    feature: { game: "boat", line: "The river is full of obstacles to smash now, and the new harbour has a shop, upgrades, quests and a daily chest." },
+    changes: [
+      "💥 No more dodging: the river is now packed with obstacles that break your boat when you hit them, and they take damage too. They shrink and show a health bar until they break, and every one drops gold",
+      "🪨 Each stage has its own obstacles: bushes, rocks, log walls, ice, scrap, coral, magma (burns wood!), crates, TNT barrels that blow up their neighbours, boulders and crystals, plus rare gold rocks worth a lot",
+      "🏘️ The spawn is now a harbour: a brick plaza with a fountain, a lighthouse, stalls, lamps, flowers, a welcome arch and a little sailboat, with hills and snowy mountains behind",
+      "🛒 4 stalls (walk up and press F): Block Shop, ⚙️ Upgrades (hull, ram power, engine, treasure hunter, coin magnet: 5 levels each), 📜 Quests (3 at a time, they get harder and pay more) and a 🎁 Daily Chest with a streak bonus",
+      "🧱 New blocks: Spike (a ram: hits 7× harder), Pontoon (a tough float) and Diamond (the toughest block)",
+      "🪙 Rows of gold coins float down the river to steer through",
+      "⚖️ New boat physics: heavy boats speed up and turn slowly but hit harder, and your boat sits lower in the water the closer it is to sinking",
+      "🧍 You don't glitch on your boat any more: the engine now carries you with whatever moving part you stand on, and jumping off keeps the boat's speed so you land back on it",
+      "🎬 Animation editor: with several keyframes picked, the sliders and buttons now change all of them together (each keeps its own pose), even if you change them while it's playing",
+    ],
+  },
+  {
+    v: "3.23", date: "2026-12-05", title: "Build a Boat: 10 wild stages",
+    changes: [
+      "⛵ The river is now 10 themed stages: Meadow Creek, Rocky Rapids (the current pushes you!), Log Jam, Frozen River, Hammer Falls, Whirlpool Bay, Lava Canyon, Cannon Cove, Boulder Pass and The Gauntlet",
+      "🔨 New moving hazards: drifting logs and icebergs, giant swinging hammers, whirlpools that pull you in, lava geysers that burn wood (stone and metal are fireproof), pirate cannons with red target rings, and boulders that fall where the shadows grow",
+      "🧱 5 new blocks: Rubber (bounces, half damage), Balloon (floats a LOT, pops in one hit), Helm (steer 60% faster), Turbo (+3 speed) and Obsidian (super tough)",
+      "🪞 Building tools: Mirror mode (M), Undo (Ctrl+Z), 3 saved boats, 8 layers tall, and a panel that shows if your boat floats, its speed and health",
+      "👀 You can see other players' boats: see-through on the dock, solid when they sail",
+      "💥 Crashing hurts more the faster you hit, and your boat slides round rocks instead of grinding on them. A life ring saves you once per run if you fall in",
+      "🎁 The treasure chest now also gives 2 random bonus block packs. Stage banners, a river map and a run summary (time and blocks lost)",
+    ],
+  },
+  {
+    v: "3.22", date: "2026-12-05", title: "New thumbnails",
+    changes: [
+      "🖼️ Every game has a new thumbnail: a real 3D shot from inside the game (players, droppers, zombies, spinners...) with its logo on top",
+      "🎨 Brick Casino and Draw Me got their own drawn pictures (a casino room with a 777 slot machine, and a sketchbook full of doodles)",
+      "🖼️ Garden Grow, Brainrot Heist and Pet Haven use their drawn pictures as full-size images, so they look sharp too",
+    ],
+  },
+  {
+    v: "3.21", date: "2026-12-04", title: "Frame rate setting",
+    changes: [
+      "🎞️ New in ⚙️ Settings → Graphics: Frame rate. Synced to screen (vsync, the default), Uncapped (as many frames as your computer can draw), or a limit of 30 / 60 / 120 / 144 to save battery",
+    ],
+  },
+  {
+    v: "3.20", date: "2026-12-04", title: "Emotes on top of your animation",
+    changes: [
+      "🎬 Emotes you make in the Animation Editor now play on top of your animation pack: parts the emote doesn't move keep doing what your pack does, and its whole-body moves are added to the pack's (an upside-down pack stays upside down)",
+      "🎬 When an emote ends, your animation eases back in instead of snapping you upright for a moment",
+    ],
+  },
+  {
+    v: "3.19", date: "2026-12-04", title: "Smoother steps",
+    changes: [
+      "🚶 Walking down small ledges and stairs keeps your walk animation instead of flashing the jump pose. Only real jumps and falls use it now",
+    ],
+  },
+  {
+    v: "3.18", date: "2026-12-04", title: "Calls follow you everywhere",
+    changes: [
+      "📞 Calls keep going when you change page: from a game to the dashboard, Studio, the Creator Hub, the Animation Editor or another game. It reconnects by itself in a second or two",
+      "🔔 A call that's still ringing keeps ringing on the next page too, for both of you",
+      "📞 Calls now work on the Studio pages as well",
+    ],
+  },
+  {
+    v: "3.17", date: "2026-12-04", title: "Way better animations",
+    changes: [
+      "🕺 Every animation pack was redone: the whole body now leans, bounces, twists and tilts, the head moves, and there are separate jump, fall and landing poses",
+      "🚶 The normal walk everyone uses got the same upgrade",
+      "🆕 5 new packs in the Marketplace: Astronaut, Sneaky, Old Timer, Werewolf and Bubbly",
+      "🦶 Feet stay on the ground when you lean or take big steps",
+      "🐛 Fixed: stopping an emote could leave your head stuck sideways",
+    ],
+  },
+  {
+    v: "3.16", date: "2026-12-04", title: "Endless floors with random droppers",
+    changes: [
+      "🏢 Dropper Tycoon: floors 5 and up are built with pads on your top floor. Step on 12 dropper pads, 2 forge pads, then the Build Next Floor pad, forever",
+      "🎲 Every dropper up there is random, and the higher the floor the luckier you are. 20 droppers, each with its own 3D model (lava cracks, ice, wings, a black hole, a galaxy...)",
+      "🛗 The blue pads on every floor take you straight to your top floor (and the one up there takes you back down)",
+      "🧱 Finished floors are now one coloured block each, and one calculator works out what every floor makes",
+      "📦 Crates and the roof are gone: old lucky droppers were sold for cash and stay in your Dropper Index",
+      "⚡ Less lag: every dropper with the same model is drawn in one go, merged parts leave the scene, other people's bricks are halved and the HUD only redraws when it changes",
+    ],
+  },
+  {
+    v: "3.15", date: "2026-12-04", title: "New droppers",
+    changes: [
+      "🏭 Dropper Tycoon: every dropper is now a real 3D model made in Blockbench, with hazard stripes, a control panel, a hopper full of bricks and a glowing nozzle",
+      "✨ Neon droppers and better (and the droppers on floors 5+) get the deluxe model: a raised rim, a warning beacon, a copper feed pipe and a chrome nozzle ring",
+    ],
+  },
+  {
+    v: "3.14", date: "2026-12-04", title: "Typing fix",
+    changes: [
+      "⌨️ Every key works when you type in DMs, chat and any text box, in every game. Game keys (E, Q, WASD, Space...) no longer get in the way while you type",
+    ],
+  },
+  {
+    v: "3.13", date: "2026-12-04", title: "Edit every game in Studio + Blockbench",
+    changes: [
+      "🧩 Studio: the owner can open the code of every Blockhaven game, test it, save drafts and publish changes for everyone (Creator Hub → Blockhaven's games)",
+      "🧊 Export to Blockbench: Studio games (🧊 Blockbench button), the 3D world of any game (⚙️ Settings in the game) and your avatar with its gear (🧊 in the Avatar editor)",
+    ],
+  },
+  {
+    v: "3.12", date: "2026-12-04", title: "Admin powers",
+    changes: [
+      "👑 A player's admin powers now have their own tab (🛠 Player | 👑 Admin powers) on their card in Manage, so they're out of the way",
+      "🎚️ Pick exactly what someone can use: single hacks, giving, game data, Bricks, single control actions (just Kick, just Message...), bans, admins",
+      "📏 Limits: the most Bricks they can give or take at once, the longest ban they can give, and which games their panel works in",
+    ],
+  },
+  {
+    v: "3.11", date: "2026-12-04", title: "Admins can change anything",
+    changes: [
+      "🧬 New Game data tab in the admin panel: change any value in anyone's save for the game you're in (for you, or someone you find in Manage)",
+      "⚙️ Game settings for one player or everyone. Brick Factory Tycoon: pet storage, pets equipped at once, lucky dropper storage and roof slots, and a cash multiplier",
+    ],
+  },
+  {
+    v: "3.10", date: "2026-12-04", title: "Clearer floors",
+    changes: [
+      "⚡ Brick Factory Tycoon: Instant Hatch now skips the animation completely. You just see what you got",
+      "🏢 The Floors menu shows the 3 steps for every floor (12 droppers → 2 forges → next floor), which step you're on, and what each buy gives you",
+      "⏱️ It also says how many things you can buy right now and how long until you can afford the next one. Click \"🏢 Open Floors\" at the top to open it",
+    ],
+  },
+  {
+    v: "3.9", date: "2026-12-04", title: "Voice chat, calls & spectating",
+    changes: [
+      "🎙️ Voice chat in every game: press the mic button in the top bar to join. Mute yourself, mute anyone, or only talk with friends",
+      "📞 Call your friends from Messages: voice calls or video calls, with a ringtone and a window you can drag around",
+      "📺 Blitz Arena: a Spectate board in the lobby. Watch any friend's match in first person, third person or free cam",
+      "⚡ Brick Factory Tycoon: new Instant Hatch gamepass (500 Bricks) opens eggs and dropper crates instantly",
+      "🥚 The egg menu stays open after you hatch, so you can keep going (click outside to close it)",
+      "💰 Sell a whole stack of pets (or lucky droppers) with one button",
+    ],
+  },
+  {
+    v: "3.8", date: "2026-12-04", title: "Endless towers & lucky droppers",
+    changes: [
+      "🏢 Brick Factory Tycoon: floors never end! Floor 5 and up are bought in the new 🏢 Floors menu, and their droppers are just counted and paid into your Bank every second",
+      "🛗 Elevators: step on a blue pad (or use the Floors menu) to jump between floors",
+      "🎰 Lucky Droppers: open crates for 20 special droppers, from Pebble to the secret Big Bang. They stand on your roof and combine into Golden, Rainbow, Cosmic and Galactic",
+      "🌌 New Galactic grade for pets: combine 5 Cosmic pets for 16x",
+      "🏭 More detailed factories: brick pillars, a door awning, window sills, pipes, crates, hedges and a path",
+    ],
+  },
+  {
+    v: "3.7", date: "2026-12-04", title: "Admin powers & animation speed",
+    changes: [
+      "👑 Admins can control other players in games: bring them to you, freeze, launch, kick out, or send them a message",
+      "🎚️ Admin powers can be given one by one: just Speed, only Bricks for yourself, giving stuff to others, and more",
+      "🎬 Animation Editor: type any speed (like 0.37 or 1.5). It's saved with the animation and used in games",
+    ],
+  },
+  {
+    v: "3.6", date: "2026-12-04", title: "Smoother timeline",
+    changes: [
+      "🎬 Animation Editor: the timeline always shows 1 second past the end, and it doesn't jump when you grab the end handle. Push it to the right edge to make the animation longer",
+    ],
+  },
+  {
+    v: "3.5", date: "2026-12-04", title: "Updates everywhere",
+    changes: [
+      "📰 The update log, the What's new button and the Reload button now show on every page: games, the Animation Editor, Studio and Create",
+      "🎉 When a new version comes out while you're playing, the banner shows what changed before you reload",
+    ],
+  },
+  {
+    v: "3.4", date: "2026-12-04", title: "Animation Editor: pick many keyframes",
+    changes: [
+      "🎬 Shift+click keyframes to pick everything in between, Ctrl+click to pick one more. Picked keyframes move, change and delete together",
+      "📋 Ctrl+C / Ctrl+V copies and pastes keyframes, Ctrl+A picks them all",
+      "🧲 The playhead and the end handle snap right onto keyframes, so the end can sit exactly on the last one",
+    ],
+  },
+  {
+    v: "3.3", date: "2026-12-04", title: "Research Tree & a bigger Rebirth shop",
+    changes: [
+      "🔬 Brick Factory Tycoon: Research is now a full upgrade tree: 42 upgrades in 7 branches, ending in Omega Tech (drag and zoom around it)",
+      "♻️ 11 new Rebirth shop upgrades: Token Printer, Savings Account, Momentum, Rebirth Power, Lab Grant and more",
+      "🥚 Auto-sell: tap a pet in the egg shop and it's sold the moment it hatches",
+      "⛏️ Rocks grow back in a few seconds now (every miner has their own rocks)",
+      "👑 Admins can change other players' cash, pets, ore, rebirths and research from the admin panel",
+      "🛟 Pages that get stuck after an update fix themselves (Fix & reload)",
+    ],
+  },
+  {
+    v: "3.2", date: "2026-12-04", title: "3D gear, Spin Clash & a smarter Animation Editor",
+    changes: [
+      "🎒 3D Gear on the Avatar page: backpacks, shoulder pets, hiking gear, wings, capes, headlamps and more (plus one-tap kits)",
+      "🧊 Upload your own 3D models from Blockbench (.bbmodel) or .obj: wear them anywhere, or as a whole new avatar",
+      "🌀 New game: Spin Clash. Build a battle top, launch it and knock out 6 rivals",
+      "🎬 Animation Editor: snapping (pick how many snap points), move any body part anywhere (even off the body), and turn or move the whole body",
+      "📰 The update log is on the home page and in every game (the 📰 button)",
+      "🏭 Brick Factory Tycoon: fixed rebirth getting stuck at \"Infinity\" with huge amounts of money",
+      "🧱 Bricks spent inside games now go 70% to the game's creator and 15% to each owner",
+    ],
+  },
+  {
+    v: "3.1", date: "2026-12-04", title: "Tax Evasion Tycoon & pet selling",
+    changes: [
+      "🕶️ New game: Tax Evasion Tycoon. Build businesses, hide your cash and chase off Agent Audit",
+      "🐾 Brick Factory Tycoon: sell pets for Bricks (one tap, no \"are you sure\"), plus a Multi-sell button",
+      "🥚 Hatch 10 eggs at once with cash, or Buy max: fill your whole pet storage for 100 Bricks",
+      "🌈 7 new Divine and Celestial pets, way stronger than anything else... and insanely rare (up to 1 in 100,000)",
+      "🎬 Animation Editor: interpolation (smooth, linear, snap, bounce, elastic and more) and a handle to drag the timeline longer or shorter",
+    ],
+  },
+  {
+    v: "3.0", date: "2026-12-04", title: "Updates, passes & new games",
+    changes: [
+      "📰 This changelog! You'll see what's new every time Blockhaven updates, plus a banner if an update comes out while you're playing",
+      "🎟️ New gamepasses in Lava Rising, Block Rain, Color Floor, Build a Boat, PLS DONATE, Candy Speedway and Sky Spiral",
+      "🏷️ Marketplace sales have ended: everything is back to its normal price",
+      "🪐 New game: Orbit Idle. Spin up 10 rings around a sun, upgrade them, then go Supernova",
+      "🪙 New game: Collect 1M Coins. Run through 5 zones grabbing coins, then rebirth",
+      "💵 New game: Shred 1B Dollars. Print money, send it down the belts and shred it",
+      "🎨 New game: Draw Me. Take turns drawing a secret word while everyone guesses",
+      "🎤 New game: Beat Battle. Your opponent sings a pattern of arrows, you sing it back on the beat",
+      "🌙 New game: Night Shift at Bricky's. Guard the toy factory for 5 nights (a little spooky!)",
+      "👑 Owner tools: reset everyone's Bricks, end every sale",
+    ],
+  },
+  {
+    v: "2.6", date: "2026-12-03", title: "Admin tools",
+    changes: ["👑 Admins can find anyone on Blockhaven (not just in their server), and ban people from the Bans tab or from their profile", "🐛 Lots of bug checks across every game"],
+  },
+  {
+    v: "2.5", date: "2026-12-03", title: "Game upgrades",
+    changes: [
+      "🌋 Lava Rising: a new tower every day (the same for everyone), 5 zones, freeze and super-jump orbs, a climb meter",
+      "🧱 Block Rain: waves, bombs, shadows, power-ups, dashing and coin streaks",
+      "🍬 Candy Speedway part 2 \"Sugar Rush\" and a twice-as-tall Sky Spiral (new leaderboards)",
+      "🟥 Color Floor bots are smarter",
+    ],
+  },
+  {
+    v: "2.4", date: "2026-12-03", title: "Account settings",
+    changes: ["⚙️ Change your display name and password any time, and your username once a week (avatar menu → Account settings)"],
+  },
+  {
+    v: "2.3", date: "2026-12-03", title: "Fair play",
+    changes: ["⛔ Banned players get kicked out of games straight away", "🛠️ Admin panel fixes"],
+  },
+  {
+    v: "2.2", date: "2026-12-03", title: "Build a Boat",
+    changes: ["⛵ New game: Build a Boat. Build on your dock, launch down the river, dodge rocks and find the treasure"],
+  },
+  {
+    v: "2.1", date: "2026-12-03", title: "Casino & PLS DONATE",
+    changes: ["🎰 Brick Casino: Blackjack, Roulette, Slots with a shared jackpot, Crash, Group Pots and a Crypto Exchange", "🙏 New game: PLS DONATE. Claim a booth and get donations"],
+  },
+  {
+    v: "2.0", date: "2026-12-02", title: "The big one",
+    changes: ["✉️ Messages with friends", "🎨 Drawn art everywhere instead of emojis", "🕺 Animation Editor: make your own animation packs and emotes", "🪙 Brick Casino opens with Coinflip"],
+  },
+];
+export const VERSION = UPDATES[0].v;
+
+/** Compare versions like "2.10" > "2.9". */
+export function newer(a, b) {
+  const x = String(a || "0").split(".").map(Number), y = String(b || "0").split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+  return false;
+}
+
+const css = `
+.upd-back { position: fixed; inset: 0; z-index: 9000; background: rgba(4,6,10,.6); display: grid; place-items: center; padding: 16px; }
+.upd-box { width: min(520px, 100%); max-height: 84vh; overflow: auto; background: #15181f; color: #fff; border: 1px solid #2a2f3a; border-radius: 20px; padding: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.6); font-family: inherit; }
+.upd-box h2 { font-size: 26px; font-weight: 900; margin: 0 0 4px; }
+.upd-box .sub { color: #9aa3b5; font-weight: 700; margin-bottom: 14px; }
+.upd-v { border-top: 1px solid #2a2f3a; padding: 12px 0 4px; }
+.upd-v h3 { font-size: 17px; font-weight: 900; margin: 0 0 6px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.upd-v h3 span { background: #facc15; color: #111827; border-radius: 999px; padding: 1px 9px; font-size: 13px; }
+.upd-v h3 small { color: #9aa3b5; font-weight: 700; font-size: 12px; }
+.upd-v ul { margin: 0; padding-left: 4px; list-style: none; } .upd-v li { font-weight: 700; margin: 5px 0; line-height: 1.4; }
+.upd-box .go { margin-top: 14px; width: 100%; padding: 12px; border-radius: 12px; background: #22c55e; color: #052e16; font-weight: 900; font-size: 16px; border: 0; cursor: pointer; }
+.upd-bar { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 9500; display: flex; gap: 10px; align-items: center; background: #1d4ed8; color: #fff; border-radius: 14px; padding: 10px 12px 10px 16px; font-weight: 900; box-shadow: 0 10px 30px rgba(0,0,0,.45); max-width: calc(100vw - 24px); animation: updIn .4s ease-out; }
+.upd-bar.small { top: auto; bottom: 12px; font-size: 13px; padding: 7px 8px 7px 12px; }
+.upd-bar button { border: 0; border-radius: 10px; padding: 7px 12px; font-weight: 900; cursor: pointer; white-space: nowrap; }
+.upd-bar .r { background: #fff; color: #1d4ed8; } .upd-bar .x { background: transparent; color: #bfdbfe; padding: 7px 6px; }
+.upd-bar .w { background: #1e3a8a; color: #fff; }
+.upd-bar ul { margin: 4px 0 0; padding-left: 18px; font-weight: 700; font-size: 13px; color: #dbeafe; max-width: 520px; }
+.upd-bar.small ul { display: none; }
+.upd-pagebtn { border: 0; border-radius: 10px; padding: 7px 11px; font-weight: 900; font-size: 13px; background: #1d4ed8; color: #fff; cursor: pointer; white-space: nowrap; }
+.upd-pagebtn.float { position: fixed; left: 12px; bottom: 12px; z-index: 9400; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+@keyframes updIn { from { transform: translate(-50%, -20px); opacity: 0; } }`;
+let styled = false;
+const style = () => { if (styled) return; styled = true; const s = document.createElement("style"); s.textContent = css; document.head.appendChild(s); };
+
+/** The changelog window. Shows the updates in `list` (default: all of them). */
+export function openChangelog(list = UPDATES, heading = "📰 What's new") {
+  style();
+  document.querySelector(".upd-back")?.remove();
+  const el = document.createElement("div"); el.className = "upd-back";
+  el.innerHTML = `<div class="upd-box" role="dialog" aria-label="What's new"><h2>${esc(heading)}</h2>
+    <div class="sub">Blockhaven is on version ${esc(VERSION)}${list.length > 1 && list !== UPDATES ? ` · you missed ${list.length} updates` : ""}</div>
+    ${list.map(u => `<div class="upd-v"><h3><span>v${esc(u.v)}</span>${esc(u.title)}<small>${esc(new Date(u.date + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }))}</small></h3>
+      <ul>${u.changes.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>`).join("")}
+    <button class="go">${list === UPDATES ? "Close" : "Let's go!"}</button></div>`;
+  const close = () => el.remove();
+  el.onclick = e => { if (e.target === el || e.target.closest(".go")) close(); };
+  document.body.appendChild(el);
+}
+
+/**
+ * Call once when someone is logged in. home = true on the home page (shows the "What's new" pop-up there;
+ * games only get the small reload banner so nobody gets interrupted mid-game).
+ */
+let inited = false;
+/** A 📰 button in a game's top bar that opens the changelog (and shows a dot if there's an update you haven't read). */
+function addGameButton() {
+  const bar = document.querySelector("#gamebar .gb-right");
+  if (!bar || bar.querySelector(".gb-news")) return;
+  const b = document.createElement("button");
+  b.className = "gb-chat gb-news"; b.type = "button"; b.title = `What's new (v${VERSION})`; b.textContent = "📰";
+  b.onclick = () => openChangelog(UPDATES, "📰 Update log");
+  bar.prepend(b);
+}
+
+/**
+ * For every other page (Animation Editor, Studio, Create...): watch for new versions, add a 📰 button, and show
+ * the updates you missed. rescue.js (which is on every page) calls this. The home page and games do their own.
+ */
+export function autoUpdates() {
+  if (document.getElementById("gamebar") || document.getElementById("landing")) return;   // (games and the home page do this themselves)
+  watchForNewVersion(false);
+  style();
+  if (!document.querySelector(".upd-pagebtn")) {
+    const b = document.createElement("button"), head = document.querySelector("header");
+    b.className = "upd-pagebtn" + (head ? "" : " float"); b.type = "button"; b.title = "What's new on Blockhaven"; b.textContent = `📰 v${VERSION}`;
+    b.onclick = () => openChangelog(UPDATES, "📰 Update log");
+    (head || document.body).appendChild(b);
+  }
+  let seen = null; try { seen = localStorage.getItem("bh-seen-version"); } catch {}
+  if (seen && newer(VERSION, seen)) {
+    try { localStorage.setItem("bh-seen-version", VERSION); } catch {}
+    const missed = UPDATES.filter(u => newer(u.v, seen));
+    openChangelog(missed, missed.length > 1 ? "📰 While you were gone…" : "📰 Blockhaven updated!");
+  }
+}
+
+export async function initUpdates(user, profile, home) {
+  watchForNewVersion(!home);
+  if (!home) addGameButton();   // (📰 in the game bar: the changelog, any time)
+  if (!user || inited) return;
+  inited = true;
+  let seen = profile?.seenVersion;
+  try { seen = seen || localStorage.getItem("bh-seen-version"); } catch {}
+  const mark = () => {
+    try { localStorage.setItem("bh-seen-version", VERSION); } catch {}
+    update(ref(db, `users/${user.uid}`), { seenVersion: VERSION }).catch(() => {});
+  };
+  if (!seen) {
+    // first time this changelog shows up for you (or you're new): just the newest update, not the whole history
+    mark();
+    openChangelog([UPDATES[0]], "📰 Blockhaven updated!");
+    return;
+  }
+  if (!newer(VERSION, seen)) return;
+  const missed = UPDATES.filter(u => newer(u.v, seen));
+  mark();
+  openChangelog(missed, missed.length > 1 ? "📰 While you were gone…" : "📰 Blockhaven updated!");
+}
+
+// every minute: download this file again (skipping the browser's cache) and read the version at the top
+let watching = false, shown = false;
+function watchForNewVersion(small) {
+  if (watching) return; watching = true;
+  const url = new URL("./updates.js", import.meta.url);
+  const check = async () => {
+    if (shown) return;
+    try {
+      const txt = await (await fetch(`${url}?t=${Date.now()}`, { cache: "no-store" })).text();
+      const m = txt.match(/v:\s*"([\d.]+)"/);
+      if (m && newer(m[1], VERSION)) showReload(m[1], small, url);
+    } catch {}
+  };
+  setInterval(check, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+}
+// read the NEW updates.js (skipping the saved copy) to find out what changed, so the banner can show it
+async function newEntries(url) {
+  try { const m = await import(`${url}?t=${Date.now()}`); return (m.UPDATES || []).filter(u => newer(u.v, VERSION)); }
+  catch { return []; }
+}
+function showReload(v, small, url) {
+  shown = true; style();
+  const bar = document.createElement("div"); bar.className = "upd-bar" + (small ? " small" : "");
+  bar.innerHTML = `<div><span>🎉 Blockhaven v${esc(v)} is out!${small ? "" : " Reload to get the update."}</span><ul></ul></div><button class="w" hidden>📰 What's new</button><button class="r">Reload</button><button class="x" title="Later">✕</button>`;
+  // download every file fresh before reloading (see rescue.js): a plain reload can mix old saved files with new ones
+  bar.querySelector(".r").onclick = () => { bar.querySelector(".r").textContent = "Updating…"; (window.bhFreshReload || (() => location.reload()))(); };
+  bar.querySelector(".x").onclick = () => bar.remove();
+  document.body.appendChild(bar);
+  // then fill in what changed: the first few changes right in the banner, and the full list behind "What's new"
+  newEntries(url).then(list => {
+    if (!list.length) return;
+    const changes = list.flatMap(u => u.changes);
+    bar.querySelector("ul").innerHTML = changes.slice(0, 3).map(c => `<li>${esc(c)}</li>`).join("") + (changes.length > 3 ? `<li>…and ${changes.length - 3} more</li>` : "");
+    const w = bar.querySelector(".w"); w.hidden = false;
+    w.onclick = () => openChangelog(list, `🎉 New in v${list[0].v} (reload to get it)`);
+  });
+}

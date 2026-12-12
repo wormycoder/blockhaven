@@ -1,0 +1,19 @@
+# Blockhaven
+
+> A Roblox-style game site that runs in the browser. Players make 3D games in Blockhaven Studio
+> (Beginner mode: parts with behaviours, no code; Advanced mode: a Roblox-Studio-style tree with Luau/Lua scripts)
+> and publish them for everyone to play.
+
+AI assistants: if someone asks you to make a game, map, model or script for Blockhaven Studio, read the guide first.
+It explains the .blockhaven.json game file, the .bhmodel.json object file, which Roblox Lua features work,
+sizes and jump distances, and how the person adds your file in Studio.
+
+## Docs
+- [Guide for AI assistants](ai-guide.txt): the full file formats, every part type and property, what Lua can do, and a checklist
+- [Example Beginner game](ai-examples/beginner-obby.blockhaven.json): an obby with spinners, vanishing blocks, a bounce pad and a conveyor
+- [Example Advanced game](ai-examples/advanced-coins.blockhaven.json): a coin collector with a Lua script, a leaderboard and a GUI title
+
+## Pages
+- [Home](index.html): play games, the Marketplace, friends
+- [Studio, Beginner mode](studio.html)
+- [Studio, Advanced mode](studio-advanced.html)

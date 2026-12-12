@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>PLS DONATE</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  .dn-prompt { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; background: rgba(10,11,14,.82); border: 2px solid #facc15; border-radius: 14px; padding: 8px 14px 8px 8px; font-weight: 900; font-size: 16px; cursor: pointer; }
+  .dn-prompt kbd { background: #facc15; color: #111827; border-radius: 8px; padding: 4px 10px; font: inherit; }
+  .dn-panel { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(4,6,10,.55); }
+  .dn-box { width: min(440px, 94vw); background: #15181f; border: 1px solid #2a2f3a; border-radius: 18px; padding: 18px; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .dn-box h2 { margin: 0 0 4px; font-size: 22px; } .dn-box .sub { color: #9aa3b5; font-weight: 700; margin-bottom: 14px; }
+  .dn-sign { border-radius: 14px; padding: 14px; text-align: center; font-weight: 900; font-size: 18px; margin-bottom: 14px; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
+  .dn-amts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .dn-amts button { padding: 12px 6px; border-radius: 12px; background: #22c55e; color: #052e16; font-weight: 900; font-size: 17px; }
+  .dn-amts button:hover { filter: brightness(1.1); }
+  .dn-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .dn-row input, .dn-box textarea, .dn-box input[type=text] { flex: 1; min-width: 0; background: #0e1015; border: 1px solid #2a2f3a; border-radius: 10px; padding: 10px; color: #fff; font: inherit; font-weight: 700; }
+  .dn-box textarea { width: 100%; resize: none; height: 64px; box-sizing: border-box; }
+  .dn-box label { display: block; font-weight: 800; font-size: 13px; color: #9aa3b5; margin: 10px 0 4px; }
+  .dn-colors { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dn-colors button { width: 30px; height: 30px; border-radius: 50%; border: 3px solid transparent; }
+  .dn-colors button.on { border-color: #fff; }
+  .dn-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+  .dn-feed { position: absolute; right: 12px; bottom: 14px; width: 260px; z-index: 5; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+  .dn-feed div { background: rgba(10,11,14,.78); border-radius: 10px; padding: 7px 10px; font-weight: 800; font-size: 13px; animation: dnIn .4s ease-out; }
+  .dn-feed b { color: #fde047; }
+  @keyframes dnIn { from { transform: translateX(30px); opacity: 0; } }
+  .dn-mine { position: absolute; top: 12px; right: 12px; z-index: 5; background: rgba(10,11,14,.78); border-radius: 12px; padding: 8px 14px; font-weight: 900; text-align: right; }
+  .dn-mine small { display: block; color: #9aa3b5; font-size: 12px; }
+  .dn-mine b { color: #4ade80; font-size: 20px; }
+  .dn-big { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 30; font-size: clamp(24px, 5vw, 44px); font-weight: 900; color: #fde047; text-align: center; text-shadow: 0 4px 20px rgba(0,0,0,.7), 0 0 30px rgba(250,204,21,.6); pointer-events: none; animation: dnBig 3.6s ease-out forwards; white-space: nowrap; }
+  @keyframes dnBig { 0% { transform: translateX(-50%) scale(.3); opacity: 0; } 12% { transform: translateX(-50%) scale(1.15); opacity: 1; } 20% { transform: translateX(-50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) translateY(-30px); } }
+  .dn-conf { position: absolute; top: -20px; width: 10px; height: 16px; z-index: 29; pointer-events: none; animation: dnFall linear forwards; }
+  @keyframes dnFall { to { transform: translateY(110vh) rotate(720deg); } }
+  .gstage .hud-left { width: 230px; }
+  .hud-left .row { display: flex; justify-content: space-between; gap: 8px; font-weight: 800; font-size: 13px; padding: 3px 0; } .hud-left .row b { color: #fde047; }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <div id="world" class="world-host"></div>
+  <div class="hud-left panel"><h3>💸 Top donators</h3><div id="top"><small style="color:#9aa3b5">Loading…</small></div></div>
+  <div class="dn-mine" id="mine"><small>You've raised</small><b id="raised">🧱 0</b><small id="donated"></small></div>
+  <button class="toggle-lb btn btn-ghost btn-sm" id="toggle-lb">🏆</button>
+  <div class="hud-right panel" id="lb"></div>
+  <div class="dn-feed" id="feed"></div>
+  <div class="dn-prompt" id="prompt" hidden><kbd>E</kbd><span id="prompt-t"></span></div>
+  <div class="hint" id="hint">Walk up to an empty booth and press E to claim it · Visit other booths to donate</div>
+  <div class="loading-overlay" id="loading">Setting up the booths…</div>
+</div>
+<script type="module">
+// 🙏 PLS DONATE: claim a booth, write a sign, and other players walk up and donate Bricks to you.
+//
+// How the Bricks move safely (database.rules.json, "donate"):
+//  1. Donating writes a gift into donate/gifts/{receiver} AND takes the Bricks off you, in ONE write.
+//     The rules only allow it if your Bricks go down by exactly the gift's amount.
+//  2. The receiver's game sees the gift and collects it: deletes it and adds exactly that amount to their Bricks.
+//     Only the receiver can collect it. If they're offline, it waits until they come back.
+//  3. A line in donate/feed tells everyone about it (the rules only accept it next to a real gift of that amount).
+// Booths: donate/booths/{0-11}. The owner's game stamps the booth with the server time every 25 s; if a booth
+// hasn't been stamped for 90 s (owner left or closed the tab), anyone can claim it.
+import { startGame, submitScore, mountLeaderboard, toast, esc, G, hasPass } from "../js/game-common.js";
+import { startWorld } from "../js/engine.js";
+import { db, ref, get, set, update, onValue, onDisconnect, query, orderByChild, limitToLast, push, increment, serverTimestamp } from "../js/firebase.js";
+import { fmtNum } from "../js/ui.js";
+
+const $ = id => document.getElementById(id);
+const N = 12, R = 26;                         // 12 booths in a ring, 26 studs from the middle
+const COLORS = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899", "#64748b", "#111827"];
+const DEFAULT_AMTS = "5,10,25,50,100,500";
+const parseAmts = s => [...new Set(String(s || DEFAULT_AMTS).split(",").map(x => Math.floor(+x)).filter(x => x >= 1 && x <= 1e7))].slice(0, 6).sort((a, b) => a - b);
+
+// where booth i is: on a ring, turned to face the middle. f = the way its front faces, r = its right side.
+function boothFrame(i) {
+  const a = (i / N) * Math.PI * 2, cx = Math.cos(a) * R, cz = Math.sin(a) * R;
+  const f = { x: -Math.cos(a), z: -Math.sin(a) }, rt = { x: -f.z, z: f.x };
+  const ry = Math.atan2(f.x, f.z);           // turn so the booth's "front" (+z) points at the middle
+  return { cx, cz, f, rt, ry, at: (lx, lz) => ({ x: cx + rt.x * lx + f.x * lz, z: cz + rt.z * lx + f.z * lz }) };
+}
+// the parts of booth i: [part, does it take the booth's colour?]
+function boothParts(i) {
+  const b = boothFrame(i), deg = (b.ry * 180) / Math.PI, out = [];
+  const part = (lx, y, lz, w, h, d, c, tint) => { const p = b.at(lx, lz); out.push([{ t: "normal", x: p.x, y, z: p.z, w, h, d, c, ry: deg }, tint]); };
+  part(0, 0.2, 0, 7, 0.3, 5, "#64748b", true);          // floor
+  part(0, 1.1, 2, 6, 1.5, 1, "#f8fafc", false);         // counter (at the front)
+  part(0, 2.45, -2.35, 7, 4.6, 0.3, "#64748b", true);   // back wall (the sign hangs on it)
+  part(-3.35, 2.45, 2.35, 0.3, 4.6, 0.3, "#e2e8f0", false);
+  part(3.35, 2.45, 2.35, 0.3, 4.6, 0.3, "#e2e8f0", false);
+  part(0, 4.9, 0, 7.6, 0.35, 5.6, "#64748b", true);     // roof
+  return out;
+}
+function mapParts() {
+  const P = [
+    { t: "normal", x: 0, y: -0.5, z: 0, w: 160, h: 1, d: 160, c: "#4ade80", mat: "grass" },
+    // (cylinders lie along X like in Roblox, so a flat disc is a short cylinder turned 90°)
+    { t: "normal", x: 0, y: 0.05, z: 0, w: 0.1, h: 76, d: 76, c: "#d6d3d1", shape: "cylinder", rz: 90, mat: "concrete", nc: true },
+    { t: "spawn", x: 0, y: 0.15, z: 0, w: 8, h: 0.2, d: 8, c: "#fde047" },
+    { t: "normal", x: 0, y: 0.12, z: 0, w: 0.15, h: 14, d: 14, shape: "cylinder", rz: 90, c: "#38bdf8", neon: true, nc: true },
+  ];
+  // trees around the edge
+  for (let k = 0; k < 18; k++) {
+    const a = (k / 18) * Math.PI * 2 + 0.17, d = 50 + (k % 3) * 6, x = Math.cos(a) * d, z = Math.sin(a) * d;
+    P.push({ t: "normal", x, y: 2, z, w: 1, h: 4, d: 1, c: "#92400e", mat: "wood" }, { t: "normal", x, y: 5, z, w: 5, h: 5, d: 5, c: "#16a34a", shape: "ball" });
+  }
+  return P;
+}
+
+startGame("donate", async () => {
+  const me = G.user.uid, myName = (G.profile.username || "Player").slice(0, 20);
+  let world, THREE, booths = {}, myBooth = -1, near = -1, raised = 0, donated = 0;
+  const parts = mapParts(), signs = [];
+  try {
+    world = await startWorld($("world"), {
+      parts, settings: { sky: "#9bd7ff" }, avatar: G.profile.avatar, name: G.profile.username, room: "rooms/donate", uid: me,
+      shiftKey: G.game.shiftLockKey,
+      hooks: {
+        onFrame() { if (!signs.length) return; checkNear(); tickFloaters(); },   // (the first frames run before the booths exist)
+        onKey(code, down) { if (down && code === "KeyE" && !$("dn-panel")) openBooth(near); },
+      },
+    });
+  } catch (e) { console.error(e); $("loading").textContent = "Your browser doesn't support WebGL, so this 3D game can't run here."; return; }
+  THREE = world.THREE;
+  // add the booths; addPart gives back the engine's own copy of each part, which we keep so we can recolour it
+  const tinted = [];
+  for (let i = 0; i < N; i++) tinted[i] = boothParts(i).map(([p, tint]) => { const o = world.addPart(p); return tint ? o : null; }).filter(Boolean);
+
+  // ---------------- the signs (a canvas drawn as a picture on the booth's back wall) ----------------
+  for (let i = 0; i < N; i++) {
+    const b = boothFrame(i), cv = document.createElement("canvas"); cv.width = 512; cv.height = 300;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 3.6), new THREE.MeshBasicMaterial({ map: tex }));
+    const p = b.at(0, -2.18); m.position.set(p.x, 2.75, p.z); m.rotation.y = b.ry;
+    world.scene.add(m); signs.push({ cv, tex });
+  }
+  function drawSign(i) {
+    const { cv, tex } = signs[i], g = cv.getContext("2d"), bt = booths[i];
+    g.fillStyle = bt ? bt.color || "#3b82f6" : "#475569"; g.fillRect(0, 0, 512, 300);
+    g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 0, 512, 64);
+    g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "900 38px system-ui, sans-serif";
+    if (!bt) {
+      g.fillText("Free booth", 256, 46);
+      g.font = "800 30px system-ui, sans-serif"; g.fillText("Walk up and press E", 256, 150); g.fillText("to claim it!", 256, 192);
+    } else {
+      g.fillText(`${bt.name}'s booth`, 256, 46, 490);
+      g.font = "800 32px system-ui, sans-serif";
+      const words = String(bt.text || "").split(/\s+/), lines = []; let line = "";
+      for (const w of words) { const t = line ? line + " " + w : w; if (g.measureText(t).width > 470 && line) { lines.push(line); line = w; } else line = t; }
+      if (line) lines.push(line);
+      lines.slice(0, 4).forEach((l, k) => g.fillText(l, 256, 110 + k * 40, 490));
+      g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(0, 250, 512, 50);
+      g.fillStyle = "#fde047"; g.font = "900 32px system-ui, sans-serif"; g.fillText(`🧱 ${fmtNum(bt.raised || 0)} raised`, 256, 287);
+      if (bt.gold) {   // 🎟️ Golden Booth pass: a gold frame with sparkles
+        g.strokeStyle = "#facc15"; g.lineWidth = 14; g.strokeRect(7, 7, 498, 286);
+        g.font = "28px system-ui"; ["✨", "👑", "✨"].forEach((e, k) => g.fillText(e, 40 + k * 216, 50));
+      }
+    }
+    tex.needsUpdate = true;
+    const col = bt ? (bt.gold ? "#eab308" : bt.color || "#3b82f6") : "#64748b";
+    tinted[i].forEach(o => world.updatePart(o, { c: col }));
+  }
+  for (let i = 0; i < N; i++) drawSign(i);
+
+  // ---------------- floating "+50 🧱" over a booth when it gets a donation ----------------
+  const floaters = [];
+  function floatAt(i, text) {
+    const cv = document.createElement("canvas"); cv.width = 256; cv.height = 96;
+    const g = cv.getContext("2d"); g.font = "900 64px system-ui, sans-serif"; g.textAlign = "center"; g.lineWidth = 10; g.strokeStyle = "#14532d"; g.strokeText(text, 128, 72); g.fillStyle = "#4ade80"; g.fillText(text, 128, 72);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false }));
+    const b = boothFrame(i); sp.position.set(b.cx, 6, b.cz); sp.scale.set(5, 1.9, 1);
+    world.scene.add(sp); floaters.push({ sp, t: performance.now() });
+  }
+  function tickFloaters() {
+    const now = performance.now();
+    for (let k = floaters.length - 1; k >= 0; k--) {
+      const f = floaters[k], a = (now - f.t) / 3000;
+      f.sp.position.y += 0.02; f.sp.material.opacity = Math.max(0, 1 - a);
+      if (a >= 1) { world.scene.remove(f.sp); f.sp.material.map.dispose(); f.sp.material.dispose(); floaters.splice(k, 1); }
+    }
+  }
+  function celebrate(text) {
+    const big = document.createElement("div"); big.className = "dn-big"; big.textContent = text; document.querySelector(".gstage").appendChild(big);
+    setTimeout(() => big.remove(), 3700);
+    for (let k = 0; k < 70; k++) {
+      const c = document.createElement("div"); c.className = "dn-conf";
+      c.style.left = Math.random() * 100 + "vw"; c.style.background = COLORS[k % 8]; c.style.animationDuration = 1.8 + Math.random() * 1.8 + "s"; c.style.animationDelay = Math.random() * 0.6 + "s";
+      document.querySelector(".gstage").appendChild(c); setTimeout(() => c.remove(), 4200);
+    }
+  }
+
+  // ---------------- which booth are you standing at? ----------------
+  function checkNear() {
+    const p = world.player.pos;
+    let best = -1, bd = 6.5;
+    for (let i = 0; i < N; i++) { const b = boothFrame(i), c = b.at(0, 1.5), d = Math.hypot(p.x - c.x, p.z - c.z); if (d < bd) { bd = d; best = i; } }
+    if (best === near) return;
+    near = best;
+    const bt = booths[near];
+    $("prompt").hidden = near < 0;
+    if (near >= 0) $("prompt-t").textContent = !bt ? (myBooth >= 0 ? "Free booth (you already have one)" : "Claim this booth") : bt.uid === me ? "Edit your booth" : `Donate to ${bt.name}`;
+  }
+  $("prompt").onclick = () => openBooth(near);
+
+  // ---------------- the booth panel ----------------
+  function panel(html) {
+    closePanel();
+    const el = document.createElement("div"); el.className = "dn-panel"; el.id = "dn-panel";
+    el.innerHTML = `<div class="dn-box">${html}</div>`;
+    el.onclick = e => { if (e.target === el) closePanel(); };
+    document.querySelector(".gstage").appendChild(el);
+    document.exitPointerLock?.();
+    return el;
+  }
+  const closePanel = () => $("dn-panel")?.remove();
+  addEventListener("keydown", e => { if (e.key === "Escape") closePanel(); });
+  function openBooth(i) {
+    if (i < 0) return;
+    const bt = booths[i];
+    if (!bt) return myBooth >= 0 ? toast("You already have a booth. Leave it first to claim another one.", "err") : claim(i);
+    if (bt.uid === me) return editBooth(i);
+    const el = panel(`<h2>🙏 ${esc(bt.name)}'s booth</h2><div class="sub">🧱 ${fmtNum(bt.raised || 0)} raised</div>
+      <div class="dn-sign" style="background:${esc(bt.color || "#3b82f6")}">${esc(bt.text || "Please donate!")}</div>
+      <div class="dn-amts">${parseAmts(bt.amts).map(a => `<button data-amt="${a}">🧱 ${fmtNum(a)}</button>`).join("")}</div>
+      <div class="dn-row"><input id="dn-custom" type="number" min="1" step="1" placeholder="Any amount"><button class="btn btn-green" id="dn-send">Donate</button></div>
+      <div class="sub" style="margin:0;font-size:13px">Donations can't be undone. You have 🧱 <span id="dn-have">…</span>.</div>
+      <div class="dn-btns"><button class="btn btn-ghost" id="dn-close">Close</button></div>`);
+    get(ref(db, `users/${me}/bricks`)).then(s => { const h = el.querySelector("#dn-have"); if (h) h.textContent = fmtNum(+s.val() || 0); });
+    el.querySelectorAll("[data-amt]").forEach(b => (b.onclick = () => donate(i, +b.dataset.amt)));
+    el.querySelector("#dn-send").onclick = () => donate(i, Math.floor(+el.querySelector("#dn-custom").value));
+    el.querySelector("#dn-close").onclick = closePanel;
+  }
+  function editBooth(i) {
+    const bt = booths[i]; let color = bt.color || COLORS[5];
+    const el = panel(`<h2>✏️ Your booth</h2><div class="sub">🧱 ${fmtNum(bt.raised || 0)} raised</div>
+      <label>Sign text</label><textarea id="dn-text" maxlength="80">${esc(bt.text || "")}</textarea>
+      <label>Colour</label><div class="dn-colors">${COLORS.map(c => `<button data-c="${c}" style="background:${c}" class="${c === color ? "on" : ""}"></button>`).join("")}</div>
+      <label>Donation buttons (amounts, separated by commas, up to 6)</label><input type="text" id="dn-amts" maxlength="60" value="${esc(bt.amts || DEFAULT_AMTS)}">
+      <div class="dn-btns"><button class="btn btn-ghost" id="dn-leave" style="margin-right:auto">Leave booth</button><button class="btn btn-ghost" id="dn-close">Cancel</button><button class="btn btn-green" id="dn-save">Save</button></div>`);
+    el.querySelectorAll("[data-c]").forEach(b => (b.onclick = () => { color = b.dataset.c; el.querySelectorAll("[data-c]").forEach(x => x.classList.toggle("on", x === b)); }));
+    el.querySelector("#dn-close").onclick = closePanel;
+    el.querySelector("#dn-save").onclick = () => {
+      const amts = parseAmts(el.querySelector("#dn-amts").value).join(",") || DEFAULT_AMTS;
+      update(ref(db, `donate/booths/${i}`), { text: el.querySelector("#dn-text").value.slice(0, 80), color, amts, t: serverTimestamp() })
+        .then(() => { closePanel(); toast("Booth updated"); }).catch(() => toast("Couldn't save the booth", "err"));
+    };
+    el.querySelector("#dn-leave").onclick = () => { set(ref(db, `donate/booths/${i}`), null).then(closePanel).catch(() => {}); };
+  }
+
+  // ---------------- claiming a booth (and keeping it while you're here) ----------------
+  async function claim(i) {
+    try {
+      await set(ref(db, `donate/booths/${i}`), { uid: me, name: myName, text: "Please donate! Every Brick helps 🙏", color: COLORS[Math.floor(Math.random() * 8)], amts: DEFAULT_AMTS, raised, gold: hasPass("goldbooth") || null, t: serverTimestamp() });
+      onDisconnect(ref(db, `donate/booths/${i}`)).remove();   // the server frees it if you close the game
+      toast("🎉 You claimed a booth! Press E at it to change your sign.");
+      near = -2;   // (refresh the prompt)
+    } catch { toast("Someone just claimed that booth.", "err"); }
+  }
+  setInterval(() => { if (myBooth >= 0) update(ref(db, `donate/booths/${myBooth}`), { t: serverTimestamp(), gold: hasPass("goldbooth") || null }).catch(() => {}); }, 25000);
+
+  // ---------------- donating ----------------
+  async function retry(fn) { for (let k = 0; ; k++) { try { return await fn(); } catch (e) { if (k >= 3 || !/permission/i.test(e.message || "")) throw e; } } }
+  async function donate(i, amt) {
+    const bt = booths[i];
+    if (!bt || bt.uid === me) return;
+    if (!(amt >= 1)) return toast("Pick an amount.", "err");
+    try {
+      await retry(async () => {
+        const b = +(await get(ref(db, `users/${me}/bricks`))).val() || 0;
+        if (b < amt) throw new Error(`You only have ${fmtNum(b)} Bricks.`);
+        const id = push(ref(db, "donate/feed")).key;
+        await update(ref(db), {
+          [`donate/gifts/${bt.uid}/${id}`]: { from: me, fromName: myName, amt, t: serverTimestamp() },
+          [`donate/feed/${id}`]: { from: me, fromName: myName, to: bt.uid, toName: bt.name.slice(0, 20), amt, t: serverTimestamp() },
+          [`users/${me}/bricks`]: b - amt,
+        });
+      });
+      donated += amt;
+      update(ref(db, `donate/stats/${me}`), { name: myName, donated: increment(amt), raised: increment(0) }).catch(() => {});
+      closePanel(); toast(`💸 You donated ${fmtNum(amt)} Bricks to ${esc(bt.name)}!`);
+    } catch (e) { toast(esc(e.message || "Couldn't donate"), "err"); }
+  }
+
+  // ---------------- collecting donations people gave you ----------------
+  const collecting = new Set();
+  onValue(ref(db, `donate/gifts/${me}`), s => {
+    for (const [id, gft] of Object.entries(s.val() || {})) {
+      if (collecting.has(id)) continue;
+      collecting.add(id);
+      retry(async () => {
+        const b = +(await get(ref(db, `users/${me}/bricks`))).val() || 0;
+        await update(ref(db), { [`donate/gifts/${me}/${id}`]: null, [`users/${me}/bricks`]: b + gft.amt });
+      }).then(() => {
+        raised += gft.amt;
+        update(ref(db, `donate/stats/${me}`), { name: myName, raised: increment(gft.amt), donated: increment(0) }).catch(() => {});
+        if (myBooth >= 0) update(ref(db, `donate/booths/${myBooth}`), { raised: increment(gft.amt), t: serverTimestamp() }).catch(() => {});
+        submitScore(raised).catch(() => {});
+        celebrate(`🎉 ${gft.fromName} donated 🧱 ${fmtNum(gft.amt)}!`);
+      }).catch(() => collecting.delete(id));
+    }
+  }, () => {});
+
+  // ---------------- everyone's booths, the feed and the boards ----------------
+  onValue(ref(db, "donate/booths"), s => {
+    const v = s.val() || {}, prev = booths;
+    booths = {}; for (let i = 0; i < N; i++) if (v[i]) booths[i] = v[i];
+    myBooth = -1; for (const i in booths) if (booths[i].uid === me) myBooth = +i;
+    for (let i = 0; i < N; i++) if (JSON.stringify(prev[i]) !== JSON.stringify(booths[i])) drawSign(i);
+    near = -2;
+  }, () => toast("Couldn't load the booths. Re-paste database.rules.json in Firebase.", "err"));
+  // free booths whose owner's game stopped stamping them (they left without the server noticing)
+  setInterval(() => {
+    const off = world._clockOff || 0;
+    for (const [i, bt] of Object.entries(booths)) if (bt.uid !== me && bt.t < Date.now() + off - 120000 && Math.random() < 0.3) set(ref(db, `donate/booths/${i}`), null).catch(() => {});
+  }, 30000);
+  onValue(ref(db, ".info/serverTimeOffset"), s => (world._clockOff = +s.val() || 0), () => {});
+
+  let feedSeen = null;
+  onValue(query(ref(db, "donate/feed"), orderByChild("t"), limitToLast(8)), s => {
+    const v = s.val() || {}, list = Object.entries(v).sort((a, b) => a[1].t - b[1].t);
+    $("feed").innerHTML = list.slice(-5).map(([, f]) => `<div>💸 ${esc(f.fromName)} donated <b>🧱 ${fmtNum(f.amt)}</b> to ${esc(f.toName)}</div>`).join("");
+    for (const [id, f] of list) {
+      if (feedSeen && !feedSeen.has(id)) { const i = Object.keys(booths).find(k => booths[k].uid === f.to); if (i != null) floatAt(+i, `+${fmtNum(f.amt)} 🧱`); }
+      if (f.t < Date.now() - 90000000 && Math.random() < 0.3) set(ref(db, `donate/feed/${id}`), null).catch(() => {});
+    }
+    feedSeen = new Set(list.map(x => x[0]));
+  }, () => {});
+  onValue(query(ref(db, "donate/stats"), orderByChild("donated"), limitToLast(8)), s => {
+    const rows = Object.entries(s.val() || {}).filter(([, x]) => x.donated > 0).sort((a, b) => b[1].donated - a[1].donated);
+    $("top").innerHTML = rows.map(([u, x], k) => `<div class="row"><span>${k + 1}. ${esc(x.name)}${u === me ? " (you)" : ""}</span><b>🧱 ${fmtNum(x.donated)}</b></div>`).join("") || `<small style="color:#9aa3b5">Nobody has donated yet. Be the first!</small>`;
+  }, () => {});
+  onValue(ref(db, `donate/stats/${me}`), s => {
+    const x = s.val() || {}; raised = +x.raised || 0; donated = +x.donated || 0;
+    $("raised").textContent = `🧱 ${fmtNum(raised)}`; $("donated").textContent = donated ? `donated 🧱 ${fmtNum(donated)}` : "";
+  }, () => {});
+
+  mountLeaderboard($("lb"), "Most raised");
+  $("toggle-lb").onclick = () => $("lb").classList.toggle("show");
+  setTimeout(() => { $("hint").style.opacity = "0"; }, 14000);
+  $("loading").style.display = "none";
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__dn = { get booths() { return booths; }, claim, donate, openBooth, world, boothFrame };
+});
+</script>
+</body>
+</html>

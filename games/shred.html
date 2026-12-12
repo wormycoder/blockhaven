@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Shred 1B Dollars</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  .gstage { background: #0f172a; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .sd-top { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 5; text-align: center; width: min(520px, 92vw); pointer-events: none; }
+  .sd-top b { display: block; font-size: clamp(26px, 4.2vw, 44px); font-weight: 900; color: #4ade80; text-shadow: 0 3px 0 #14532d, 0 8px 20px rgba(0,0,0,.4); }
+  .sd-bar { height: 14px; border-radius: 8px; background: rgba(0,0,0,.45); overflow: hidden; border: 2px solid rgba(255,255,255,.2); margin-top: 4px; }
+  .sd-bar i { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #facc15); }
+  .sd-top small { font-weight: 900; color: #e2e8f0; font-size: 13px; text-shadow: 0 2px 4px #000; }
+  .sd-panel { position: absolute; right: 12px; top: 12px; bottom: 12px; width: 320px; z-index: 6; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+  .sd-cash { background: rgba(15,23,42,.9); border: 1px solid #334155; border-radius: 14px; padding: 10px 12px; font-weight: 900; font-size: 20px; color: #fde047; }
+  .sd-cash small { display: block; color: #94a3b8; font-size: 12px; }
+  .sd-up { background: rgba(15,23,42,.9); border: 1px solid #334155; border-radius: 14px; padding: 10px 12px; display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; align-items: center; }
+  .sd-up .ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 20px; }
+  .sd-up b { font-size: 14px; } .sd-up small { display: block; color: #94a3b8; font-weight: 700; font-size: 11px; }
+  .sd-up button { border: 0; border-radius: 10px; padding: 8px 10px; font-weight: 900; font-size: 12px; background: #16a34a; color: #fff; cursor: pointer; min-width: 74px; }
+  .sd-up button:disabled { background: #1e293b; color: #64748b; cursor: default; }
+  .sd-melt { border: 0; border-radius: 14px; padding: 12px; font-weight: 900; color: #fff; background: linear-gradient(135deg, #dc2626, #f97316); cursor: pointer; }
+  .sd-melt:disabled { background: #1e293b; color: #64748b; cursor: default; }
+  .sd-melt small { display: block; font-size: 12px; font-weight: 800; }
+  .sd-turbo { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 5; font-weight: 900; background: rgba(15,23,42,.85); border-radius: 999px; padding: 8px 16px; color: #fde047; pointer-events: none; }
+  .sd-left { position: absolute; left: 12px; top: 12px; width: 250px; z-index: 5; }
+  .sd-left .panel { max-height: 38vh; overflow: auto; }
+  .sd-pop { position: absolute; z-index: 7; pointer-events: none; font-weight: 900; color: #4ade80; text-shadow: 0 2px 0 #14532d, 0 2px 8px #000; animation: sdPop .9s ease-out forwards; }
+  @keyframes sdPop { to { transform: translateY(-46px); opacity: 0; } }
+  @media (max-width: 760px) { .sd-panel { top: auto; height: 44%; left: 8px; right: 8px; width: auto; } .sd-left { display: none; } }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <canvas id="gl"></canvas>
+  <div class="sd-top"><b id="total">$0</b><div class="sd-bar"><i id="bar" style="width:0%"></i></div><small id="goal">$0 / $1B shredded</small></div>
+  <div class="sd-left"><div class="panel" id="lb"></div></div>
+  <div class="sd-panel" id="panel"></div>
+  <div class="sd-turbo" id="turbo">Click bills to shred them faster · click the shredder for TURBO</div>
+  <div class="loading-overlay" id="loading">Printing money…</div>
+</div>
+<script type="module">
+// 💸 Shred 1B Dollars: a money printer drops bills on conveyor belts that carry them into a giant shredder.
+//
+// How it works:
+//  - Every bill that goes into the shredder adds its value to "shredded" (your score, aiming for $1 billion)
+//    AND gives you that much scrap 🔩 to spend on upgrades.
+//  - Click a bill to fling it straight into the shredder (worth extra with Click Power).
+//  - Click the shredder for TURBO: everything prints 3× faster for 5 seconds.
+//  - Upgrades: Bill Type ($1 → $5 → … → gold bars), Print Speed, Click Power, more Belts (up to 4).
+//  - At $1 billion you can MELT DOWN: scrap and upgrades reset, but every bill is worth double forever.
+//  - Printing never stops: while you're away the machine keeps going at half speed (up to 8 hours).
+import { startGame, submitScore, reward, mountLeaderboard, toast, G, hasPass, loadSave, writeSave } from "../js/game-common.js";
+import * as THREE from "three";
+import { tuneRenderer } from "../js/gfx.js";
+import { sfx } from "../js/fx.js";
+
+const $ = id => document.getElementById(id);
+const GOAL = 1e9;
+const TIERS = [
+  [1, "$1 bill", "#86efac"], [5, "$5 bill", "#a7f3d0"], [10, "$10 bill", "#fde68a"], [20, "$20 bill", "#bbf7d0"], [50, "$50 bill", "#fecaca"],
+  [100, "$100 bill", "#bae6fd"], [1000, "Cash stack", "#4ade80"], [10000, "Briefcase", "#78350f"], [100000, "Money bag", "#a16207"], [1000000, "Gold bar", "#facc15"],
+];
+const UP = {
+  tier: { n: "Bill type", ic: "💵", c: "#16a34a", d: l => TIERS[l][1], cost: l => Math.floor(60 * Math.pow(14, l)), max: TIERS.length - 1 },
+  print: { n: "Print speed", ic: "🖨️", c: "#0ea5e9", d: l => `${printRate(l).toFixed(1)} bills/s per belt`, cost: l => Math.floor(25 * Math.pow(1.45, l)), max: 60 },
+  click: { n: "Click power", ic: "👆", c: "#a855f7", d: l => `clicked bills ×${1 + l}`, cost: l => Math.floor(40 * Math.pow(1.8, l)), max: 40 },
+  belts: { n: "Belts", ic: "🛤️", c: "#f97316", d: l => `${l + 1} belt${l ? "s" : ""}`, cost: l => [500, 50000, 5000000][l] ?? Infinity, max: 3 },
+};
+const printRate = l => 0.7 + l * 0.35;
+const fmt = n => n >= 1e12 ? (n / 1e12).toFixed(2) + "T" : n >= 1e9 ? (n / 1e9).toFixed(2) + "B" : n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e4 ? (n / 1e3).toFixed(1) + "K" : Math.floor(n).toLocaleString();
+let S = null;
+const fresh = () => ({ total: 0, scrap: 0, up: { tier: 0, print: 0, click: 0, belts: 0 }, melts: 0, paid: 0, t: Date.now(), best: 0 });
+const valueMul = () => (1 + S.melts) * (hasPass("shred2x") ? 2 : 1);
+const billValue = () => TIERS[S.up.tier][0] * valueMul();
+const lanes = () => S.up.belts + 1;
+const perSec = () => printRate(S.up.print) * lanes() * billValue();
+
+// ---------------- 3D ----------------
+const canvas = $("gl");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+tuneRenderer(renderer, { adaptive: false });
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1e293b);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.4));
+const sunL = new THREE.DirectionalLight(0xffffff, 1.6); sunL.position.set(-6, 14, 10); sunL.castShadow = true; sunL.shadow.mapSize.set(1024, 1024);
+Object.assign(sunL.shadow.camera, { left: -16, right: 16, top: 12, bottom: -12 }); scene.add(sunL);
+const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 });
+const box = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+// floor + back wall with a vault door
+box(40, 0.4, 24, 0x475569, 0, -0.2, 0); box(40, 14, 0.4, 0x334155, 0, 7, -7);
+const vault = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 0.4, 40), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.3 }));
+vault.rotation.x = Math.PI / 2; vault.position.set(-12, 6, -6.7); scene.add(vault);
+// the shredder: a big red machine with spinning teeth on the right
+const shredder = new THREE.Group(); scene.add(shredder);
+const body = box(3.2, 5, 9.5, 0xdc2626, 8.6, 2.5, 0); shredder.add(body);
+const hop = box(3.6, 0.6, 10, 0x7f1d1d, 8.6, 5.3, 0); shredder.add(hop);
+const teeth = [];
+for (let i = 0; i < 2; i++) {
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 9, 12), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8, roughness: 0.25 }));
+  t.rotation.x = Math.PI / 2; t.position.set(6.95, 1.35 + i * 0.9, 0); scene.add(t); teeth.push(t);
+}
+const slot = box(0.2, 2.2, 9, 0x111827, 7.0, 1.6, 0);
+// the printer on the left
+const printer = box(3, 3.6, 9.5, 0x1d4ed8, -9.4, 1.8, 0);
+box(3.2, 0.5, 9.7, 0x93c5fd, -9.4, 3.85, 0);
+const beltMeshes = [];
+function laneZ(i) { const n = lanes(); return (i - (n - 1) / 2) * 2.3; }
+function buildBelts() {
+  beltMeshes.forEach(m => scene.remove(m)); beltMeshes.length = 0;
+  for (let i = 0; i < lanes(); i++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(15, 0.3, 1.8), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 }));
+    b.position.set(-0.6, 0.9, laneZ(i)); b.receiveShadow = true; scene.add(b); beltMeshes.push(b);
+    for (const sx of [-1, 1]) { const r = new THREE.Mesh(new THREE.BoxGeometry(15, 0.4, 0.12), mat(0x94a3b8)); r.position.set(-0.6, 1.05, laneZ(i) + sx * 0.95); scene.add(r); beltMeshes.push(r); }
+    const leg = box(14, 0.75, 1.2, 0x64748b, -0.6, 0.37, laneZ(i)); beltMeshes.push(leg);
+  }
+}
+// a picture for each kind of bill
+const texCache = {};
+function billTex(tier) {
+  if (texCache[tier]) return texCache[tier];
+  const [v, name, c] = TIERS[tier], cv = document.createElement("canvas"); cv.width = 256; cv.height = 128;
+  const g = cv.getContext("2d");
+  g.fillStyle = c; g.fillRect(0, 0, 256, 128);
+  g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 8; g.strokeRect(8, 8, 240, 112);
+  g.fillStyle = "rgba(0,0,0,.6)"; g.font = "900 54px Arial Black, Arial"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(v >= 1000 ? (tier === 9 ? "GOLD" : tier === 8 ? "💰" : tier === 7 ? "💼" : "$$$") : "$" + v, 128, 66);
+  return (texCache[tier] = new THREE.CanvasTexture(cv));
+}
+const billGeo = { flat: new THREE.BoxGeometry(1.5, 0.04, 0.72), stack: new THREE.BoxGeometry(1.4, 0.45, 0.7), bag: new THREE.SphereGeometry(0.5, 16, 12), bar: new THREE.BoxGeometry(1.1, 0.4, 0.55) };
+const bills = [];
+function spawnBill(lane) {
+  const tier = S.up.tier;
+  const geo = tier >= 9 ? billGeo.bar : tier === 8 ? billGeo.bag : tier >= 6 ? billGeo.stack : billGeo.flat;
+  const m = new THREE.Mesh(geo, tier >= 9 ? new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.9, roughness: 0.2 }) : tier === 8 ? mat(0xa16207) : new THREE.MeshStandardMaterial({ map: billTex(tier), roughness: 0.8 }));
+  m.castShadow = true;
+  m.position.set(-7.6, 1.1 + (geo.parameters?.height || 0.4) / 2, laneZ(lane) + (Math.random() - 0.5) * 0.4);
+  m.rotation.y = (Math.random() - 0.5) * 0.3;
+  scene.add(m);
+  bills.push({ m, v: billValue(), lane, fast: 0, click: 1 });
+}
+// shreds: little strips that fly out of the bottom of the shredder
+const strips = [];
+const stripGeo = new THREE.BoxGeometry(0.06, 0.02, 0.7);
+function shredFx(z, color) {
+  for (let i = 0; i < 5; i++) {
+    const s = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ color }));
+    s.position.set(7.4, 0.9, z + (Math.random() - 0.5) * 0.6);
+    scene.add(s); strips.push({ s, vx: 1.5 + Math.random() * 2, vy: Math.random() * 2, vz: (Math.random() - 0.5) * 2, life: 1.4 });
+    if (strips.length > 260) { scene.remove(strips[0].s); strips.shift(); }
+  }
+}
+function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize);
+
+// ---------------- clicks: bills and the shredder ----------------
+let turboT = 0, turboCd = 0, shake = 0;
+const ray = new THREE.Raycaster();
+canvas.addEventListener("pointerdown", e => {
+  if (!S) return;
+  const r = canvas.getBoundingClientRect();
+  ray.setFromCamera({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 }, camera);
+  const hit = ray.intersectObjects(bills.map(b => b.m))[0];
+  if (hit) { const b = bills.find(x => x.m === hit.object); if (b && !b.fast) { b.fast = 1; b.click = 1 + S.up.click; sfx("whoosh", 0.25); } return; }
+  if (ray.intersectObjects([body, hop, slot, ...teeth]).length && turboCd <= 0) { turboT = 5; turboCd = 20; sfx("powerup", 0.45); }
+});
+
+// ---------------- panel ----------------
+function drawPanel() {
+  const meltOk = S.total >= GOAL * Math.pow(2, S.melts);
+  $("panel").innerHTML = `<div class="sd-cash">🔩 ${fmt(S.scrap)}<small>scrap to spend · ${fmt(perSec())}/s</small></div>` +
+    Object.entries(UP).map(([k, u]) => {
+      const l = S.up[k], maxed = l >= u.max, c = u.cost(l);
+      return `<div class="sd-up"><span class="ic" style="background:${u.c}">${u.ic}</span><div><b>${u.n}</b><small>${u.d(l)}${maxed ? " · MAX" : ` → ${u.d(l + 1)}`}</small></div>${maxed ? `<b style="color:#4ade80">MAX</b>` : `<button data-up="${k}" ${S.scrap >= c ? "" : "disabled"}>🔩 ${fmt(c)}</button>`}</div>`;
+    }).join("") +
+    `<button class="sd-melt" data-melt ${meltOk ? "" : "disabled"}>🔥 Melt down${S.melts ? ` (×${1 + S.melts} now)` : ""}<small>${meltOk ? `Reset scrap and upgrades for ×${2 + S.melts} money forever` : `Shred $${fmt(GOAL * Math.pow(2, S.melts))} in total to melt down`}</small></button>`;
+}
+$("panel").addEventListener("pointerdown", e => {
+  const b = e.target.closest("button"); if (!b || b.disabled) return;
+  if (b.dataset.up) {
+    const k = b.dataset.up, c = UP[k].cost(S.up[k]);
+    if (S.scrap < c || S.up[k] >= UP[k].max) return;
+    S.scrap -= c; S.up[k]++; sfx("coin", 0.3);
+    if (k === "belts") { buildBelts(); bills.forEach(x => scene.remove(x.m)); bills.length = 0; }
+    if (k === "tier") toast(`💵 Now printing ${TIERS[S.up.tier][1]}s!`);
+  }
+  if ("melt" in b.dataset) {
+    S.melts++; S.scrap = 0; S.up = fresh().up; buildBelts(); bills.forEach(x => scene.remove(x.m)); bills.length = 0;
+    sfx("explosion", 0.5); shake = 1; toast(`🔥 MELTDOWN ${S.melts}! Every bill is worth ×${1 + S.melts} now.`);
+    reward(Math.min(60, 20 + S.melts * 10), "Meltdown"); save(true);
+  }
+  drawPanel();
+});
+
+// ---------------- the loop ----------------
+let last = performance.now(), printAcc = [0, 0, 0, 0], panelT = 0, saveT = 0, popN = 0, t = 0;
+function pop(v, b) {
+  if ((popN = (popN + 1) % 3) && !b.fast) return;   // (only some pops, or it's a blizzard of numbers)
+  const p = b.m.position.clone().project(camera), r = canvas.getBoundingClientRect();
+  const el = document.createElement("div"); el.className = "sd-pop"; el.textContent = "+$" + fmt(v); el.style.fontSize = b.fast ? "22px" : "15px";
+  el.style.left = r.left + (p.x + 1) / 2 * r.width + "px"; el.style.top = r.top + (1 - p.y) / 2 * r.height - 40 + "px";
+  document.body.appendChild(el); setTimeout(() => el.remove(), 900);
+}
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; t += dt;
+  if (S) {
+    turboT = Math.max(0, turboT - dt); turboCd = Math.max(0, turboCd - dt);
+    const turbo = turboT > 0 ? 3 : 1;
+    // print: each belt spawns bills (at most ~7 a second each; past that each bill counts for more)
+    const rate = printRate(S.up.print) * turbo * (hasPass("auto") ? 1.25 : 1);
+    const shown = Math.min(rate, 7), extra = rate / shown;
+    for (let i = 0; i < lanes(); i++) {
+      printAcc[i] += shown * dt;
+      while (printAcc[i] >= 1) { printAcc[i]--; spawnBill(i); bills[bills.length - 1].v *= extra; }
+    }
+    // move bills; at the shredder they're shredded
+    for (let i = bills.length - 1; i >= 0; i--) {
+      const b = bills[i];
+      b.m.position.x += (b.fast ? 22 : 3.2 * turbo) * dt;
+      if (b.fast) b.m.position.y = Math.max(1.1, b.m.position.y + (b.m.position.x < 4 ? 4 : -6) * dt);
+      if (b.m.position.x >= 6.7) {
+        const v = b.v * b.click;
+        S.total += v; S.scrap += v;
+        shredFx(b.m.position.z, TIERS[S.up.tier][2]);
+        pop(v, b);
+        scene.remove(b.m); bills.splice(i, 1);
+        if (b.fast) sfx("hit", 0.2);
+      }
+    }
+    // Bricks: one for every 10× more shredded (from $1,000 up)
+    const m = S.total >= 1000 ? Math.floor(Math.log10(S.total)) : 0;
+    if (m > S.best) { if (S.best) reward(Math.min(15, m), `$${fmt(10 ** m)} shredded`); S.best = m; }
+    if (S.total >= GOAL && !S.paid) { S.paid = 1; reward(100, "You shredded a BILLION dollars!"); toast("🎉 $1,000,000,000 SHREDDED! You can melt down now."); sfx("levelup", 0.6); shake = 1; }
+    $("total").textContent = "$" + fmt(S.total);
+    $("bar").style.width = Math.min(100, (S.total / GOAL) * 100) + "%";
+    $("goal").textContent = S.total >= GOAL ? `🎉 Over $1B shredded! (${(S.total / GOAL).toFixed(1)}×)` : `$${fmt(S.total)} / $1B shredded`;
+    $("turbo").textContent = turboT > 0 ? `🔥 TURBO ${turboT.toFixed(1)}s` : turboCd > 0 ? `Turbo ready in ${Math.ceil(turboCd)}s · click bills to shred them faster` : "Click bills to shred them faster · click the shredder for TURBO";
+    if ((panelT -= dt) <= 0) { panelT = 0.3; drawPanel(); }
+    if ((saveT += dt) > 10) save();
+  }
+  // teeth spin, strips fall, shredder shakes
+  teeth.forEach((m, i) => (m.rotation.y += dt * (turboT > 0 ? 30 : 12) * (i ? -1 : 1)));
+  for (let i = strips.length - 1; i >= 0; i--) {
+    const s = strips[i]; s.vy -= 9 * dt; s.s.position.x += s.vx * dt; s.s.position.y = Math.max(0.02, s.s.position.y + s.vy * dt); s.s.position.z += s.vz * dt; s.s.rotation.y += dt * 4;
+    if ((s.life -= dt) <= 0) { scene.remove(s.s); strips.splice(i, 1); }
+  }
+  shake = Math.max(0, shake - dt);
+  const sh = (turboT > 0 ? 0.04 : 0.01) + shake * 0.3;
+  shredder.position.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, 0);
+  // (aim a bit right of the machines so they sit in the space left of the upgrade panel)
+  const wide = canvas.clientWidth > 760;
+  camera.position.set((wide ? 3 : 0) + (Math.random() - 0.5) * shake * 0.4, wide ? 15 : 19, wide ? 19 : 22);
+  camera.lookAt(wide ? 3.6 : 0, 0.8, wide ? 0 : 3);
+  renderer.render(scene, camera);
+}
+function save(score) { saveT = 0; S.t = Date.now(); writeSave(S); if (score || Math.random() < 0.3) submitScore(Math.floor(S.total)).catch(() => {}); }
+addEventListener("beforeunload", () => { if (S) { S.t = Date.now(); writeSave(S); } });
+
+startGame("shred", async () => {
+  const sv = await loadSave();
+  S = { ...fresh(), ...(sv || {}) }; S.up = { ...fresh().up, ...(sv?.up || {}) };
+  const away = Math.min(8 * 3600, Math.max(0, (Date.now() - (S.t || Date.now())) / 1000));
+  if (away > 60) { const got = perSec() * away * 0.5; S.total += got; S.scrap += got; toast(`🌙 While you were away the printer shredded $${fmt(got)}!`); }
+  buildBelts(); drawPanel();
+  mountLeaderboard($("lb"), "Most shredded");
+  $("loading").style.display = "none";
+});
+resize();
+requestAnimationFrame(loop);
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__sd = { get S() { return S; } };
+</script>
+</body>
+</html>

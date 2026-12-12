@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Spin Clash</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  .gstage { background: #0b1020; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .sc-hud { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 5; display: flex; gap: 14px; align-items: center; pointer-events: none; }
+  .sc-side { background: rgba(15,23,42,.9); border-radius: 14px; padding: 8px 12px; min-width: 190px; color: #fff; font-weight: 900; }
+  .sc-side small { color: #94a3b8; font-size: 11px; display: block; }
+  .sc-bar { height: 10px; border-radius: 6px; background: #1e293b; overflow: hidden; margin-top: 4px; } .sc-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ef4444, #facc15, #22c55e); }
+  .sc-pts { font-size: 26px; font-weight: 900; color: #fde047; text-shadow: 0 2px 0 #000; }
+  .sc-msg { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 6; font-size: clamp(34px, 7vw, 72px); font-weight: 900; color: #fff; text-shadow: 0 0 20px rgba(56,189,248,.8), 0 4px 0 #1e3a8a; pointer-events: none; white-space: nowrap; transition: opacity .3s; }
+  .sc-special { position: absolute; right: 16px; bottom: 16px; z-index: 6; border: 0; border-radius: 999px; padding: 14px 20px; font-size: 16px; font-weight: 900; color: #fff; background: linear-gradient(135deg, #7c3aed, #db2777); cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  .sc-special:disabled { background: #334155; color: #94a3b8; cursor: default; }
+  .sc-launch { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 6; width: min(460px, 90vw); text-align: center; color: #fff; font-weight: 900; }
+  .sc-meter { position: relative; height: 26px; border-radius: 13px; background: linear-gradient(90deg, #1e293b 0 55%, #eab308 55% 82%, #22c55e 82% 94%, #ef4444 94%); border: 3px solid #fff; margin: 8px 0; }
+  .sc-meter i { position: absolute; top: -6px; bottom: -6px; width: 6px; margin-left: -3px; background: #fff; border-radius: 3px; box-shadow: 0 0 10px #fff; }
+  .sc-launch button { border: 0; border-radius: 14px; padding: 12px 30px; font-size: 20px; font-weight: 900; background: #22c55e; color: #fff; cursor: pointer; }
+  .sc-menu { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: radial-gradient(#1e1b4b, #020617 80%); padding: 12px; overflow: auto; }
+  .sc-box { width: min(760px, 96vw); color: #e2e8f0; }
+  .sc-box h2 { margin: 0; text-align: center; font-size: 46px; font-weight: 900; background: linear-gradient(90deg, #38bdf8, #a78bfa, #f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sc-box .sub { text-align: center; color: #a5b4fc; font-weight: 800; margin: 2px 0 14px; }
+  .sc-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sc-card { background: rgba(30,27,75,.75); border-radius: 16px; padding: 12px; }
+  .sc-card h3 { margin: 0 0 8px; font-size: 16px; }
+  .sc-parts { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .sc-parts button { border: 2px solid transparent; border-radius: 10px; padding: 6px 9px; background: #1e1b4b; color: #e2e8f0; font-weight: 800; font-size: 12px; cursor: pointer; }
+  .sc-parts button.on { border-color: #38bdf8; background: #1e3a8a; } .sc-parts button.lock { opacity: .5; }
+  .sc-stat { display: grid; grid-template-columns: 72px 1fr 28px; gap: 6px; align-items: center; font-weight: 800; font-size: 12px; margin: 3px 0; }
+  .sc-stat div { height: 9px; border-radius: 5px; background: #0f172a; overflow: hidden; } .sc-stat i { display: block; height: 100%; }
+  .sc-foes { display: flex; flex-direction: column; gap: 6px; }
+  .sc-foe { display: flex; align-items: center; gap: 10px; background: #1e1b4b; border: 2px solid transparent; border-radius: 12px; padding: 7px 10px; cursor: pointer; color: #e2e8f0; text-align: left; font-weight: 800; }
+  .sc-foe.on { border-color: #f472b6; } .sc-foe.lock { opacity: .45; cursor: default; }
+  .sc-foe .dot { width: 26px; height: 26px; border-radius: 50%; flex: none; box-shadow: inset 0 -4px 0 rgba(0,0,0,.3); }
+  .sc-foe small { display: block; color: #a5b4fc; font-size: 11px; }
+  .sc-go { width: 100%; margin-top: 12px; border: 0; border-radius: 14px; padding: 14px; font-size: 22px; font-weight: 900; background: linear-gradient(90deg, #0ea5e9, #6366f1); color: #fff; cursor: pointer; }
+  .sc-keys { text-align: center; color: #818cf8; font-weight: 800; font-size: 13px; margin-top: 8px; }
+  .sc-lb { position: absolute; left: 12px; top: 12px; width: 230px; z-index: 5; } .sc-lb .panel { max-height: 30vh; overflow: auto; }
+  input.sc-color { width: 34px; height: 26px; border: 0; padding: 0; background: none; vertical-align: middle; }
+  @media (max-width: 760px) { .sc-cols { grid-template-columns: 1fr; } .sc-lb { display: none; } .sc-side { min-width: 120px; } }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <canvas id="gl"></canvas>
+  <div class="sc-lb"><div class="panel" id="lb"></div></div>
+  <div class="sc-hud" id="hud" hidden>
+    <div class="sc-side"><span id="h-me">You</span><small id="h-mes">Spin 100%</small><div class="sc-bar"><i id="h-meb" style="width:100%"></i></div></div>
+    <div class="sc-pts" id="h-pts">0 - 0</div>
+    <div class="sc-side"><span id="h-foe">Foe</span><small id="h-foes">Spin 100%</small><div class="sc-bar"><i id="h-foeb" style="width:100%"></i></div></div>
+  </div>
+  <div class="sc-msg" id="msg"></div>
+  <button class="sc-special" id="special" hidden>⚡ Special</button>
+  <div class="sc-launch" id="launch" hidden><div id="l-text">Stop the line in the green for a perfect launch!</div><div class="sc-meter"><i id="l-needle"></i></div><button id="l-go">LAUNCH! (Space)</button></div>
+  <div class="sc-menu" id="menu"><div class="sc-box" id="menubox"></div></div>
+  <div class="loading-overlay" id="loading">Winding up…</div>
+</div>
+<script type="module">
+// 🌀 Spin Clash: build a spinning top, launch it into the stadium and knock out your rivals!
+//
+// How it works:
+//  - Your top is made of 3 parts: a RING (attack, defense or stamina), a DISC (its weight) and a TIP (how it moves).
+//    Each part changes the top's stats. Parts unlock with Spin Coins from winning.
+//  - LAUNCH: a line slides along a meter. Stop it in the green for full power. Power = how fast your top spins.
+//  - The stadium is a bowl: the slope pulls tops back toward the middle, so they keep crashing into each other.
+//    Flat and rubber tips "grip" and race around the edge, sharp tips sit still in the middle and spin for ages.
+//  - Every crash pushes both tops apart (attack rings hit harder) and costs spin (defense rings lose less).
+//  - Ways to win a round: SPIN FINISH (the other top runs out of spin and falls over) 1 point,
+//    RING OUT (knocked over the rim) 2 points, BURST (a huge hit breaks the top apart) 2 points. First to 3 wins!
+//  - Steer a little with WASD / arrow keys and use your ring's SPECIAL once per round (Space).
+import { startGame, submitScore, reward, mountLeaderboard, toast, G, hasPass, loadSave, writeSave } from "../js/game-common.js";
+import * as THREE from "three";
+import { tuneRenderer } from "../js/gfx.js";
+import { sfx } from "../js/fx.js";
+
+const $ = id => document.getElementById(id);
+const RINGS = {
+  strike: { n: "Strike Ring", atk: 9, def: 3, sta: 4, sp: "rush", spn: "⚡ Rush", cost: 0, look: "spikes" },
+  wall: { n: "Fortress Ring", atk: 3, def: 9, sta: 5, sp: "brace", spn: "🛡️ Brace", cost: 0, look: "round" },
+  glide: { n: "Glide Ring", atk: 3, def: 4, sta: 9, sp: "wind", spn: "🌪️ Second Wind", cost: 30, look: "wings" },
+  flux: { n: "Flux Ring", atk: 6, def: 6, sta: 6, sp: "swerve", spn: "💨 Swerve", cost: 60, look: "star" },
+  nova: { n: "Nova Ring", atk: 10, def: 6, sta: 5, sp: "rush", spn: "☄️ Nova Rush", cost: 150, look: "blades" },
+};
+const DISCS = {
+  light: { n: "Light", w: 0.8, cost: 0 }, standard: { n: "Standard", w: 1, cost: 0 }, heavy: { n: "Heavy", w: 1.3, cost: 40 }, titan: { n: "Titan", w: 1.6, cost: 120 },
+};
+const TIPS = {
+  ball: { n: "Ball", speed: 1, fric: 1, grip: 0.8, cost: 0 }, sharp: { n: "Needle", speed: 0.55, fric: 0.5, grip: 0.25, cost: 0 },
+  flat: { n: "Flat", speed: 1.4, fric: 1.35, grip: 1.4, cost: 25 }, rubber: { n: "Rubber", speed: 1.7, fric: 1.75, grip: 1.9, cost: 80 },
+};
+const FOES = [
+  { n: "Rookie Rex", c: "#22c55e", ring: "strike", disc: "light", tip: "ball", lv: 0.55 },
+  { n: "Twister Tia", c: "#f472b6", ring: "glide", disc: "standard", tip: "sharp", lv: 0.65 },
+  { n: "Iron Ivan", c: "#94a3b8", ring: "wall", disc: "heavy", tip: "ball", lv: 0.75 },
+  { n: "Gale", c: "#38bdf8", ring: "flux", disc: "standard", tip: "flat", lv: 0.85 },
+  { n: "Volt Queen", c: "#facc15", ring: "strike", disc: "heavy", tip: "rubber", lv: 0.92 },
+  { n: "The Champion", c: "#a855f7", ring: "nova", disc: "titan", tip: "flat", lv: 1.0 },
+];
+const R = 10, BOWL = 0.035;   // stadium radius and how steep the bowl is (height = BOWL × distance²)
+let save = { coins: 0, owned: {}, beat: 0, wins: 0, top: { ring: "strike", disc: "standard", tip: "ball", color: "#ef4444" } };
+let foeI = 0;
+
+// ---------------- stats ----------------
+function stats(t) {
+  const r = RINGS[t.ring], d = DISCS[t.disc], p = TIPS[t.tip];
+  return {
+    atk: Math.min(10, r.atk * (0.7 + 0.3 * p.grip) * (0.8 + 0.2 * d.w)),
+    def: Math.min(10, r.def * (0.6 + 0.4 * d.w)),
+    sta: Math.min(10, r.sta * (1.25 - 0.35 * p.fric) * (0.85 + 0.15 * d.w)),
+    spd: Math.min(10, 6 * p.speed / (0.7 + 0.3 * d.w)),
+  };
+}
+const owned = (kind, id) => (kind === "ring" ? RINGS : kind === "disc" ? DISCS : TIPS)[id].cost === 0 || save.owned[kind + ":" + id];
+
+// ---------------- the 3D stadium ----------------
+const gl = $("gl");
+const renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true });
+tuneRenderer(renderer, { adaptive: false });
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1020); scene.fog = new THREE.Fog(0x0b1020, 30, 70);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0xbfdbfe, 0x1e1b4b, 1.1));
+const spot = new THREE.SpotLight(0xffffff, 600, 60, 0.6, 0.4); spot.position.set(0, 26, 4); spot.castShadow = true; spot.shadow.mapSize.set(1024, 1024); scene.add(spot, spot.target);
+const bowlY = r => BOWL * r * r;
+{
+  // the bowl: a lathe (a line spun around the middle), with a grid painted on
+  const pts = []; for (let i = 0; i <= 40; i++) { const r = (i / 40) * R; pts.push(new THREE.Vector2(r, bowlY(r))); }
+  pts.push(new THREE.Vector2(R + 0.1, bowlY(R) + 0.9), new THREE.Vector2(R + 1.3, bowlY(R) + 0.9), new THREE.Vector2(R + 1.6, -1));
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  x.fillStyle = "#1e3a8a"; x.fillRect(0, 0, 256, 256); x.strokeStyle = "rgba(147,197,253,.35)"; x.lineWidth = 3;
+  for (let i = 0; i <= 256; i += 32) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.stroke(); x.beginPath(); x.moveTo(0, i); x.lineTo(256, i); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(8, 2); t.colorSpace = THREE.SRGBColorSpace;
+  const bowl = new THREE.Mesh(new THREE.LatheGeometry(pts, 64), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.1 }));
+  bowl.receiveShadow = true; scene.add(bowl);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(R + 0.7, 0.22, 10, 80), new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0x9d174d, emissiveIntensity: 0.6 }));
+  rim.rotation.x = Math.PI / 2; rim.position.y = bowlY(R) + 0.95; scene.add(rim);
+  const center = new THREE.Mesh(new THREE.CircleGeometry(1.6, 32), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 }));
+  center.rotation.x = -Math.PI / 2; center.position.y = 0.02; scene.add(center);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(60, 40), new THREE.MeshStandardMaterial({ color: 0x111827 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -1; scene.add(floor);
+  // the crowd: lots of little colored blocks bobbing around the stadium
+  const crowd = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 1.1, 0.7), new THREE.MeshLambertMaterial(), 220);
+  const m = new THREE.Matrix4(), col = new THREE.Color();
+  for (let i = 0; i < 220; i++) { const a = (i / 220) * Math.PI * 2 * 3, row = i % 3, r = 17 + row * 2.2; m.makeTranslation(Math.cos(a) * r, 0.5 + row * 1.3, Math.sin(a) * r); crowd.setMatrixAt(i, m); crowd.setColorAt(i, col.setHSL(Math.random(), 0.7, 0.55)); }
+  scene.add(crowd); scene.userData.crowd = crowd;
+  for (let row = 0; row < 3; row++) { const st = new THREE.Mesh(new THREE.TorusGeometry(17 + row * 2.2, 0.6, 4, 80), new THREE.MeshLambertMaterial({ color: 0x1e293b })); st.rotation.x = Math.PI / 2; st.position.y = row * 1.3 - 0.3; scene.add(st); }
+}
+// a top: ring on top, disc in the middle, tip at the bottom; it spins around its own axis
+function makeTop(t, color) {
+  const g = new THREE.Group(), spinner = new THREE.Group(); g.add(spinner);
+  const col = new THREE.Color(color), metal = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.8, roughness: 0.3 });
+  const main = new THREE.MeshStandardMaterial({ color: col, metalness: 0.35, roughness: 0.35 });
+  const dark = new THREE.MeshStandardMaterial({ color: col.clone().multiplyScalar(0.45), metalness: 0.4, roughness: 0.4 });
+  const tip = TIPS[t.tip], disc = DISCS[t.disc], ring = RINGS[t.ring];
+  // tip
+  const tipMesh = t.tip === "sharp" ? new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 16), metal) : t.tip === "flat" ? new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.3, 20), metal) : new THREE.Mesh(t.tip === "rubber" ? new THREE.CylinderGeometry(0.34, 0.25, 0.3, 20) : new THREE.SphereGeometry(0.26, 16, 12), t.tip === "rubber" ? new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 1 }) : metal);
+  if (t.tip === "sharp") tipMesh.rotation.x = Math.PI;
+  tipMesh.position.y = 0.25; spinner.add(tipMesh);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.3, 0.45, 24), dark); body.position.y = 0.6; spinner.add(body);
+  // disc: wider and thicker when heavier
+  const discMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.85 + disc.w * 0.15, 0.85 + disc.w * 0.15, 0.12 + disc.w * 0.08, 32), metal); discMesh.position.y = 0.88; spinner.add(discMesh);
+  // ring: the colored part with the shape that matters
+  const ringBase = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.05, 0.3, 32), main); ringBase.position.y = 1.1; spinner.add(ringBase);
+  const n = ring.look === "round" ? 0 : ring.look === "star" ? 5 : ring.look === "wings" ? 2 : ring.look === "blades" ? 6 : 3;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const piece = ring.look === "wings" ? new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.5), main) : new THREE.Mesh(new THREE.ConeGeometry(0.22, ring.look === "blades" ? 0.8 : 0.6, 4), ring.look === "blades" ? metal : main);
+    // each piece sits on a holder turned to its angle, pointing outward
+    const holder = new THREE.Group(); holder.rotation.y = -a;
+    if (ring.look === "wings") piece.position.set(1.2, 1.12, 0);
+    else { piece.position.set(1.22, 1.1, 0); piece.rotation.z = -Math.PI / 2; }
+    holder.add(piece); spinner.add(holder);
+  }
+  if (ring.look === "round") { const lip = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.12, 8, 32), main); lip.rotation.x = Math.PI / 2; lip.position.y = 1.1; spinner.add(lip); }
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.25, 6), dark); cap.position.y = 1.36; spinner.add(cap);
+  const gem = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff })); gem.position.y = 1.5; spinner.add(gem);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.userData.spinner = spinner;
+  return g;
+}
+
+// ---------------- the battle ----------------
+// a fighter: pos/vel in the bowl (x, z), spin 0..1, and its parts
+const B = { me: null, foe: null, state: "menu", pts: [0, 0], t: 0, msgT: 0, launch: 0, slow: 0, sparks: [] };
+function fighter(top, color, isMe, lv = 1) {
+  const st = stats(top);
+  const mesh = makeTop(top, color); scene.add(mesh);
+  return { top, st, mesh, isMe, lv, x: 0, z: 0, vx: 0, vz: 0, spin: 1, ang: 0, tilt: 0, out: false, down: false, burst: false, special: 1, brace: 0, w: DISCS[top.disc].w, tip: TIPS[top.tip] };
+}
+function placeForRound(power) {
+  for (const [f, side] of [[B.me, 1], [B.foe, -1]]) {
+    const p = f === B.me ? power : Math.min(1, f.lv * (0.85 + Math.random() * 0.2));
+    f.x = side * 4.2; f.z = (Math.random() - 0.5) * 2; f.vx = -side * (1.5 + 2.5 * p) * f.tip.speed; f.vz = (Math.random() - 0.5) * 3 * f.tip.speed;
+    f.spin = 0.45 + 0.55 * p + (f === B.me && hasPass("power") ? 0.08 : 0); f.out = f.down = f.burst = false; f.special = 1; f.brace = 0; f.tilt = 0;
+    f.mesh.visible = true; f.mesh.rotation.set(0, 0, 0);
+  }
+  B.t = 0; B.state = "battle"; B.slow = 0;
+  $("special").hidden = false; $("special").disabled = false; $("special").textContent = RINGS[B.me.top.ring].spn + " (Space)";
+}
+function flash(text, secs = 1.4) { $("msg").textContent = text; $("msg").style.opacity = 1; B.msgT = secs; }
+function physics(f, other, dt) {
+  if (f.out || f.down || f.burst) return;
+  const r = Math.hypot(f.x, f.z) || 0.0001, nx = f.x / r, nz = f.z / r;
+  // the bowl's slope pulls you to the middle
+  const g = 2 * BOWL * r * 22;
+  f.vx -= nx * g * dt; f.vz -= nz * g * dt;
+  // spinning on the floor makes the top curve around (more with a grippy tip and lots of spin)
+  const drift = f.tip.grip * f.spin * 3.2;
+  f.vx += -nz * drift * dt; f.vz += nx * drift * dt;
+  // friction
+  const k = Math.exp(-dt * (0.35 + 0.25 * f.tip.fric));
+  f.vx *= k; f.vz *= k;
+  // steering (yours) / chasing (the bot)
+  let sx = 0, sz = 0;
+  if (f.isMe) { sx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); sz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0); if (touch) { sx = touch.x; sz = touch.z; } }
+  else {
+    // attackers chase, stamina types stay near the middle, defense waits in front of the middle
+    const st = f.top.ring === "glide" || f.top.tip === "sharp" ? 0 : 1;
+    const tx = st ? other.x : -other.x * 0.3, tz = st ? other.z : -other.z * 0.3, d = Math.hypot(tx - f.x, tz - f.z) || 1;
+    sx = (tx - f.x) / d * f.lv; sz = (tz - f.z) / d * f.lv;
+    if (f.special && d < 4 && B.t > 2 && Math.random() < dt * 0.8) useSpecial(f, other);
+    if (f.special && f.top.ring === "glide" && f.spin < 0.35) useSpecial(f, other);
+  }
+  const steer = 4.5 * f.tip.speed;
+  f.vx += sx * steer * dt; f.vz += sz * steer * dt;
+  f.x += f.vx * dt; f.z += f.vz * dt;
+  // spin slowly runs out (heavier discs and better stamina last longer)
+  f.spin -= dt * (0.016 + 0.014 * f.tip.fric) * (1.4 - f.st.sta / 10) / (0.8 + 0.2 * f.w);
+  f.brace = Math.max(0, f.brace - dt);
+  // the rim: a fast top going outward flies out, a slow one bounces back
+  const r2 = Math.hypot(f.x, f.z), out = (f.vx * f.x + f.vz * f.z) / (r2 || 1);
+  if (r2 > R - 0.9) {
+    if (out > 7.5 && r2 > R - 0.5) { f.out = true; f.vy = 4; sfx("explosion", 0.4); return; }
+    const nx2 = f.x / r2, nz2 = f.z / r2;
+    f.x = nx2 * (R - 0.9); f.z = nz2 * (R - 0.9);
+    f.vx -= nx2 * out * 1.7; f.vz -= nz2 * out * 1.7;
+  }
+  if (f.spin <= 0.06) { f.down = true; f.spin = 0; sfx("lose", 0.3); }
+}
+function collide(a, b) {
+  if (a.out || b.out || a.down || b.down || a.burst || b.burst) return;
+  const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = 2.25;
+  if (d >= min || d === 0) return;
+  const nx = dx / d, nz = dz / d, rv = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+  // push them apart
+  const push = (min - d) / 2; a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
+  // how hard they hit: closing speed + spin (spinning tops bounce off each other hard)
+  const hit = Math.max(0, rv) + 2.2 * (a.spin + b.spin);
+  const ka = (b.st.atk / 10) * (a.brace ? 0.2 : 1) * (1.3 - a.st.def / 15), kb = (a.st.atk / 10) * (b.brace ? 0.2 : 1) * (1.3 - b.st.def / 15);
+  // the lighter top gets thrown further
+  a.vx -= nx * hit * ka * 1.6 / a.w; a.vz -= nz * hit * ka * 1.6 / a.w;
+  b.vx += nx * hit * kb * 1.6 / b.w; b.vz += nz * hit * kb * 1.6 / b.w;
+  a.spin -= 0.028 * hit * ka * (a.brace ? 0.5 : 1); b.spin -= 0.028 * hit * kb * (b.brace ? 0.5 : 1);
+  // a really big hit on a top that's low on spin can BURST it
+  for (const [f, k2] of [[a, ka], [b, kb]]) if (hit * k2 > 5.2 && f.spin < 0.45 && Math.random() < 0.35) { f.burst = true; sfx("explosion", 0.6); }
+  sparks((a.x + b.x) / 2, (a.z + b.z) / 2, Math.min(30, 6 + hit * 2));
+  if (hit > 3) sfx("hit", Math.min(0.6, 0.15 + hit * 0.04));
+  B.shake = Math.min(0.5, hit * 0.04);
+}
+function useSpecial(f, other) {
+  if (!f.special || B.state !== "battle") return;
+  f.special = 0;
+  const sp = RINGS[f.top.ring].sp, dx = other.x - f.x, dz = other.z - f.z, d = Math.hypot(dx, dz) || 1;
+  if (sp === "rush") { f.vx += dx / d * 14; f.vz += dz / d * 14; }
+  if (sp === "brace") f.brace = 2.5;
+  if (sp === "wind") f.spin = Math.min(1, f.spin + 0.28);
+  if (sp === "swerve") { f.vx += -dz / d * 12; f.vz += dx / d * 12; }
+  sfx("powerup", 0.4);
+  if (f.isMe) { $("special").disabled = true; flash(RINGS[f.top.ring].spn.toUpperCase() + "!", 0.9); }
+}
+// sparks: little bright cubes that fly out of a crash
+const sparkGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12), sparkMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+function sparks(x, z, n) {
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(sparkGeo, sparkMat); m.position.set(x, bowlY(Math.hypot(x, z)) + 1, z); scene.add(m);
+    const a = Math.random() * Math.PI * 2, s = 3 + Math.random() * 6;
+    B.sparks.push({ m, vx: Math.cos(a) * s, vy: 2 + Math.random() * 5, vz: Math.sin(a) * s, life: 0.5 + Math.random() * 0.3 });
+  }
+}
+function roundOver() {
+  const me = B.me, foe = B.foe;
+  const lost = f => f.out || f.down || f.burst;
+  if (!lost(me) && !lost(foe)) return;
+  B.state = "end"; $("special").hidden = true;
+  const how = f => (f.burst ? ["BURST FINISH!", 2] : f.out ? ["RING OUT!", 2] : ["SPIN FINISH!", 1]);
+  let text;
+  if (lost(me) && lost(foe)) text = "DRAW!";
+  else if (lost(foe)) { const [t, p] = how(foe); B.pts[0] += p; text = t; sfx("win", 0.4); }
+  else { const [t, p] = how(me); B.pts[1] += p; text = t; }
+  flash(text, 2);
+  // burst: the parts fly apart
+  for (const f of [me, foe]) if (f.burst) f.mesh.userData.spinner.children.forEach(c => (c.userData.fly = new THREE.Vector3((Math.random() - 0.5) * 8, 4 + Math.random() * 4, (Math.random() - 0.5) * 8)));
+  updateHud();
+  setTimeout(() => {
+    if (B.pts[0] >= 3 || B.pts[1] >= 3) return matchOver(B.pts[0] >= 3);
+    resetMeshes(); startLaunch();
+  }, 2600);
+}
+function resetMeshes() { for (const f of [B.me, B.foe]) { scene.remove(f.mesh); f.mesh = makeTop(f.top, f === B.me ? B.me.color : FOES[foeI].c); scene.add(f.mesh); } }
+async function matchOver(won) {
+  B.state = "menu";
+  const f = FOES[foeI];
+  let note = "";
+  if (won) {
+    const coins = 10 + foeI * 6 + (foeI >= save.beat ? 10 : 0);
+    save.coins += coins; save.wins++;
+    if (foeI >= save.beat) { save.beat = foeI + 1; reward([2, 3, 4, 6, 8, 15][foeI], `Beat ${f.n}!`); note = `<br>🏆 New rival beaten!`; }
+    note = `+${coins} Spin Coins${note}`;
+    submitScore(save.wins).catch(() => {});
+  }
+  writeSave(save);
+  menu(won ? `🎉 You beat ${f.n}! ${note}` : `💥 ${f.n} won this time. Try different parts!`);
+}
+
+// ---------------- launching ----------------
+let needle = 0, needleDir = 1;
+function startLaunch() {
+  B.state = "launch"; $("launch").hidden = false; $("special").hidden = true; $("l-text").textContent = "Stop the line in the green for a perfect launch!";
+  for (const [f, side] of [[B.me, 1], [B.foe, -1]]) { f.x = side * 4.2; f.z = 0; f.mesh.position.set(f.x, 3.5, 0); f.mesh.visible = true; }
+  flash(`Round ${B.round = (B.round || 0) + 1}`, 1.2);
+}
+function doLaunch() {
+  if (B.state !== "launch") return;
+  $("launch").hidden = true;
+  const p = needle;   // 0..1: 0.82–0.94 is perfect, past 0.94 is "too much" (a little wobbly)
+  const power = p > 0.94 ? 0.85 : p >= 0.82 ? 1 : p >= 0.55 ? 0.75 + (p - 0.55) : p * 1.2;
+  flash(p >= 0.82 && p <= 0.94 ? "PERFECT LAUNCH!" : power > 0.7 ? "GO SHOOT!" : "Weak launch…", 1);
+  sfx(p >= 0.82 && p <= 0.94 ? "levelup" : "whoosh", 0.4);
+  placeForRound(power);
+}
+$("l-go").onclick = doLaunch;
+$("special").onclick = () => useSpecial(B.me, B.foe);
+const keys = {};
+let touch = null;
+addEventListener("keydown", e => {
+  if (document.activeElement?.tagName === "INPUT") return;
+  keys[e.code] = true;
+  if (e.code === "Space") { e.preventDefault(); if (B.state === "launch") doLaunch(); else if (B.state === "battle") useSpecial(B.me, B.foe); }
+});
+addEventListener("keyup", e => (keys[e.code] = false));
+// touch: drag on the screen to steer
+gl.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse" && B.state === "battle") touch = { sx: e.clientX, sy: e.clientY, x: 0, z: 0 }; });
+gl.addEventListener("pointermove", e => { if (touch) { touch.x = Math.max(-1, Math.min(1, (e.clientX - touch.sx) / 60)); touch.z = Math.max(-1, Math.min(1, (e.clientY - touch.sy) / 60)); } });
+addEventListener("pointerup", () => (touch = null));
+
+// ---------------- the menu: build your top, pick a rival ----------------
+function menu(msg = "") {
+  B.state = "menu"; $("hud").hidden = true; $("launch").hidden = true; $("special").hidden = true; $("msg").style.opacity = 0;
+  const t = save.top, s = stats(t);
+  const partRow = (kind, list) => `<div class="sc-parts">${Object.entries(list).map(([id, p]) => { const have = owned(kind, id), on = t[kind] === id; return `<button class="${on ? "on" : ""} ${have ? "" : "lock"}" data-part="${kind}:${id}">${have ? "" : "🔒 "}${p.n}${have ? "" : ` · ${p.cost}🪙`}</button>`; }).join("")}</div>`;
+  const bar = (l, v, c) => `<div class="sc-stat"><span>${l}</span><div><i style="width:${v * 10}%;background:${c}"></i></div><b>${v.toFixed(1)}</b></div>`;
+  $("menubox").innerHTML = `<h2>SPIN CLASH</h2><div class="sub">Build a top · launch it · knock your rival out of the stadium! · 🪙 ${save.coins} Spin Coins · ${save.wins} wins</div>
+    ${msg ? `<div class="sc-card" style="text-align:center;font-weight:900;margin-bottom:10px">${msg}</div>` : ""}
+    <div class="sc-cols">
+      <div class="sc-card"><h3>🔧 Your top <input type="color" class="sc-color" id="topcol" value="${t.color}" title="Color"></h3>
+        <small style="color:#a5b4fc;font-weight:800">Ring (special: ${RINGS[t.ring].spn})</small>${partRow("ring", RINGS)}
+        <small style="color:#a5b4fc;font-weight:800">Disc (weight)</small>${partRow("disc", DISCS)}
+        <small style="color:#a5b4fc;font-weight:800">Tip (how it moves)</small>${partRow("tip", TIPS)}
+        ${bar("Attack", s.atk, "#ef4444")}${bar("Defense", s.def, "#3b82f6")}${bar("Stamina", s.sta, "#22c55e")}${bar("Speed", s.spd, "#facc15")}
+      </div>
+      <div class="sc-card"><h3>🏟️ Rivals</h3><div class="sc-foes">${FOES.map((f, i) => { const lock = i > save.beat; return `<button class="sc-foe ${i === foeI ? "on" : ""} ${lock ? "lock" : ""}" data-foe="${i}"><span class="dot" style="background:${f.c}"></span><span>${lock ? "🔒 " : i < save.beat ? "✅ " : ""}${f.n}<small>${RINGS[f.ring].n} · ${DISCS[f.disc].n} disc · ${TIPS[f.tip].n} tip</small></span></button>`; }).join("")}</div></div>
+    </div>
+    <button class="sc-go" id="go">🌀 Battle ${FOES[foeI].n}!</button>
+    <div class="sc-keys">Space: launch / special · WASD or arrows (or drag on a phone): steer · First to 3 points wins</div>`;
+  $("menu").hidden = false;
+  showcase();
+}
+$("menubox").addEventListener("click", e => {
+  const p = e.target.closest("[data-part]"), f = e.target.closest("[data-foe]");
+  if (p) {
+    const [kind, id] = p.dataset.part.split(":"), list = kind === "ring" ? RINGS : kind === "disc" ? DISCS : TIPS;
+    if (!owned(kind, id)) {
+      if (save.coins < list[id].cost) return toast(`You need ${list[id].cost - save.coins} more Spin Coins. Win battles to get more!`, "err");
+      save.coins -= list[id].cost; save.owned[kind + ":" + id] = 1; sfx("coin"); toast(`Unlocked the ${list[id].n} ${kind}!`);
+    }
+    save.top[kind] = id; writeSave(save); menu();
+  }
+  if (f && +f.dataset.foe <= save.beat) { foeI = +f.dataset.foe; menu(); }
+  if (e.target.id === "go") startMatch();
+});
+$("menubox").addEventListener("input", e => { if (e.target.id === "topcol") { save.top.color = e.target.value; writeSave(save); showcase(); } });
+let show = null;
+function showcase() {   // your top spinning in the middle of the stadium behind the menu
+  if (show) scene.remove(show);
+  show = makeTop(save.top, hasPass("gold") ? "#facc15" : save.top.color); show.position.set(0, 0.6, 0); scene.add(show);
+  for (const f of [B.me, B.foe]) if (f) { scene.remove(f.mesh); }
+}
+function startMatch() {
+  if (show) { scene.remove(show); show = null; }
+  for (const f of [B.me, B.foe]) if (f) scene.remove(f.mesh);
+  const myColor = hasPass("gold") ? "#facc15" : save.top.color;
+  B.me = fighter({ ...save.top }, myColor, true); B.me.color = myColor;
+  const F = FOES[foeI];
+  B.foe = fighter({ ring: F.ring, disc: F.disc, tip: F.tip }, F.c, false, F.lv);
+  B.pts = [0, 0]; B.round = 0;
+  $("menu").hidden = true; $("hud").hidden = false; $("h-me").textContent = G.profile?.username || "You"; $("h-foe").textContent = F.n;
+  updateHud(); startLaunch();
+}
+function updateHud() {
+  if (!B.me) return;
+  $("h-pts").textContent = `${B.pts[0]} - ${B.pts[1]}`;
+  for (const [f, k] of [[B.me, "me"], [B.foe, "foe"]]) { const p = Math.max(0, Math.round(f.spin * 100)); $("h-" + k + "s").textContent = `Spin ${p}%`; $("h-" + k + "b").style.width = p + "%"; }
+}
+
+// ---------------- every frame ----------------
+function resize() { const w = gl.clientWidth, h = gl.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize);
+let last = performance.now(), clock = 0, hudT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
+  if (B.state === "launch") {
+    needle += needleDir * dt * 0.9; if (needle > 1) { needle = 1; needleDir = -1; } if (needle < 0) { needle = 0; needleDir = 1; }
+    $("l-needle").style.left = needle * 100 + "%";
+    for (const f of [B.me, B.foe]) { f.mesh.position.y = 3.5 + Math.sin(clock * 3) * 0.15; f.mesh.userData.spinner.rotation.y += dt * 2; }
+  }
+  if (B.state === "battle" || B.state === "end") {
+    const steps = 3, h = dt / steps;
+    for (let i = 0; i < steps; i++) { if (B.state === "battle") { physics(B.me, B.foe, h); physics(B.foe, B.me, h); collide(B.me, B.foe); } }
+    B.t += dt;
+    if (B.state === "battle") roundOver();
+    for (const f of [B.me, B.foe]) drawTop(f, dt);
+    hudT -= dt; if (hudT <= 0) { hudT = 0.1; updateHud(); }
+  }
+  if (show) { show.userData.spinner.rotation.y += dt * 20; show.position.y = 0.05 + Math.sin(clock * 2) * 0.05; }
+  // sparks
+  for (let i = B.sparks.length - 1; i >= 0; i--) { const s = B.sparks[i]; s.life -= dt; s.vy -= 20 * dt; s.m.position.x += s.vx * dt; s.m.position.y += s.vy * dt; s.m.position.z += s.vz * dt; if (s.life <= 0) { scene.remove(s.m); B.sparks.splice(i, 1); } }
+  // crowd bounces when things are exciting
+  const crowd = scene.userData.crowd, m = new THREE.Matrix4(), p = new THREE.Vector3();
+  for (let i = 0; i < crowd.count; i += 3) { crowd.getMatrixAt(i, m); p.setFromMatrixPosition(m); p.y = 0.5 + (i % 3) * 1.3 + Math.max(0, Math.sin(clock * 8 + i)) * (B.state === "battle" ? 0.3 : 0.08); m.setPosition(p); crowd.setMatrixAt(i, m); }
+  crowd.instanceMatrix.needsUpdate = true;
+  // camera: looks down into the stadium, shaking on big hits
+  B.shake = Math.max(0, (B.shake || 0) - dt);
+  const sh = B.shake * (Math.random() - 0.5);
+  const menuView = B.state === "menu";
+  camera.position.set(menuView ? Math.sin(clock * 0.2) * 16 : sh, menuView ? 9 : 17 + sh, menuView ? Math.cos(clock * 0.2) * 16 : 15);
+  camera.lookAt(0, menuView ? 0.5 : 0, menuView ? 0 : 0.5);
+  if (B.msgT > 0) { B.msgT -= dt; if (B.msgT <= 0) $("msg").style.opacity = 0; }
+  renderer.render(scene, camera);
+}
+function drawTop(f, dt) {
+  const mesh = f.mesh, sp = mesh.userData.spinner;
+  if (f.burst) { sp.children.forEach(c => { if (!c.userData.fly) return; c.userData.fly.y -= 18 * dt; c.position.addScaledVector(c.userData.fly, dt); c.rotation.x += dt * 5; }); return; }
+  if (f.out) { f.vy -= 18 * dt; f.x += f.vx * dt * 0.6; f.z += f.vz * dt * 0.6; mesh.position.set(f.x, mesh.position.y + f.vy * dt, f.z); mesh.rotation.x += dt * 4; return; }
+  const r = Math.hypot(f.x, f.z);
+  mesh.position.set(f.x, bowlY(r), f.z);
+  // tilt with the slope of the bowl, and wobble when it's running out of spin
+  const slope = Math.atan(2 * BOWL * r), wob = f.down ? Math.min(1.25, (f.tilt += dt * 2.5)) : Math.max(0, 0.35 - f.spin) * 0.9;
+  mesh.rotation.set(-f.z / (r || 1) * slope + Math.sin(clock * 9) * wob, 0, f.x / (r || 1) * slope + Math.cos(clock * 9) * wob);
+  if (f.down) mesh.rotation.z = Math.max(mesh.rotation.z, f.tilt);
+  sp.rotation.y += dt * (6 + 40 * f.spin);
+}
+
+startGame("spin", async () => {
+  save = Object.assign(save, (await loadSave()) || {});
+  save.top = Object.assign({ ring: "strike", disc: "standard", tip: "ball", color: "#ef4444" }, save.top || {});
+  save.owned = save.owned || {};
+  foeI = Math.min(save.beat || 0, FOES.length - 1);
+  resize(); menu();
+  mountLeaderboard($("lb"), "Most wins");
+  $("loading").style.display = "none";
+});
+requestAnimationFrame(frame);
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__sc = { B, get save() { return save; }, startMatch, doLaunch, useSpecial, stats, set needle(v) { needle = v; } };
+</script>
+</body>
+</html>

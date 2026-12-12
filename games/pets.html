@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Pet Haven</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  .td-stage { background: #7cc36a; }
+  #b-use { background: #22c55e; }
+  #b-pets { background: #f59e0b; }
+  .need { display: inline-flex; align-items: center; gap: 6px; }
+  .bar { height: 8px; background: #14151a; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #84cc16); }
+  .trade-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .trade-cols > div { background: var(--panel2); border-radius: 12px; padding: 8px; min-height: 120px; }
+  .furn-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+  #placing { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); z-index: 9; display: none; }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage td-stage" id="stage">
+  <canvas id="c"></canvas>
+  <div class="td-hud">
+    <div><div class="td-money" id="bucks">$0</div><div class="td-sub" id="petInfo"></div></div>
+    <div class="td-sub" id="task" style="max-width:260px"></div>
+  </div>
+  <div class="td-menu">
+    <button class="btn btn-sm" id="m-pets">🐾 Pets</button>
+    <button class="btn btn-sm" id="m-trade">🤝 Trade</button>
+    <button class="btn btn-sm" id="m-house">🏠 Furniture</button>
+    <button class="btn btn-sm" id="m-daily">🎁 Daily</button>
+    <button class="btn btn-sm" id="m-help">❓ Help</button>
+  </div>
+  <div class="td-banner" id="banner"></div>
+  <button class="btn btn-sm" id="placing" style="background:#ef4444;color:#fff">Cancel placing</button>
+  <div class="td-prompt" id="prompt"><kbd>E</kbd><span></span></div>
+  <div class="td-actions"><button id="b-trick" style="background:#ec4899">🎪<small>Trick T</small></button><button id="b-veh" style="background:#0ea5e9">🛴<small>Ride V</small></button><button id="b-pets">🐾<small>Pets P</small></button><button id="b-use">✋<small>Use E</small></button></div>
+  <div class="td-panel" id="panel" hidden></div>
+  <div class="loading-overlay" id="loading">Opening Pet Haven…</div>
+</div>
+
+<script src="../js/rescue.js"></script>
+<script type="module">
+// Pet Haven: hatch eggs, raise pets by looking after them (feed, water, bath, sleep, play, school, camping...),
+// grow them from Newborn to Full Grown, fuse 4 full-grown pets into a glowing Neon (and 4 Neons into a Mega Neon),
+// decorate your house, and trade pets with other players.
+// Online: one shared town (rooms/pets). Each player writes only their own entry:
+//   { n, a avatar, x, y, pet: [kind, age, neon], ride, tr: trade data }
+// A trade happens when both players have accepted the same two offers; each side then swaps its own pets.
+import { registerHacks } from "../js/admin.js";   // 👑 admin panel: give yourself stuff
+import { startGame, toast, reward, submitScore, mountLeaderboard, loadSave, writeSave, G, hasPass, onPasses, esc, onBackgroundTime } from "../js/game-common.js";
+import { createView, createInput, drawPerson, label, roundRect, createPops, joinRoom, serverNow, short, clamp, dist } from "../js/topdown.js";
+import { sfx } from "../js/fx.js";
+
+const $ = id => document.getElementById(id);
+
+// ---------------- pets and eggs ----------------
+const RARITY = { Common: "#9ca3af", Uncommon: "#22c55e", Rare: "#3b82f6", "Ultra-Rare": "#a855f7", Legendary: "#f59e0b" };
+// shape: dog, cat, bunny, bird, bear, fox, dragon, horse, fish, turtle, owl, monkey
+const PETS = {
+  dog: { n: "Dog", r: "Common", s: "dog", c: "#c08552", c2: "#f5deb3" },
+  cat: { n: "Cat", r: "Common", s: "cat", c: "#f59e0b", c2: "#fde68a" },
+  chick: { n: "Chick", r: "Common", s: "bird", c: "#fde047", c2: "#f97316" },
+  bunny: { n: "Bunny", r: "Uncommon", s: "bunny", c: "#f5f5f4", c2: "#f9a8d4" },
+  mouse: { n: "Mouse", r: "Uncommon", s: "bunny", c: "#a8a29e", c2: "#fda4af", small: true },
+  otter: { n: "Otter", r: "Uncommon", s: "cat", c: "#8b5a2b", c2: "#d6b48a" },
+  turtle: { n: "Turtle", r: "Rare", s: "turtle", c: "#4ade80", c2: "#166534" },
+  panda: { n: "Panda", r: "Rare", s: "bear", c: "#f8fafc", c2: "#111827" },
+  penguin: { n: "Penguin", r: "Rare", s: "bird", c: "#1f2937", c2: "#f8fafc" },
+  fox: { n: "Arctic Fox", r: "Ultra-Rare", s: "fox", c: "#f1f5f9", c2: "#93c5fd" },
+  owl: { n: "Snow Owl", r: "Ultra-Rare", s: "owl", c: "#e5e7eb", c2: "#fbbf24" },
+  monkey: { n: "Golden Monkey", r: "Ultra-Rare", s: "monkey", c: "#facc15", c2: "#a16207" },
+  unicorn: { n: "Unicorn", r: "Legendary", s: "horse", c: "#fdf2f8", c2: "#f472b6", horn: true },
+  dragon: { n: "Ember Dragon", r: "Legendary", s: "dragon", c: "#dc2626", c2: "#fbbf24", wings: true },
+  griffin: { n: "Griffin", r: "Legendary", s: "dragon", c: "#d97706", c2: "#fef3c7", wings: true },
+  kitsune: { n: "Kitsune", r: "Legendary", s: "fox", c: "#fb923c", c2: "#fff7ed", tails: 3 },
+  frost: { n: "Frost Wolf", r: "Legendary", s: "dog", c: "#bae6fd", c2: "#0ea5e9" },
+  phoenix: { n: "Phoenix", r: "Legendary", s: "bird", c: "#f97316", c2: "#fde047", wings: true },
+  // newer pets
+  hamster: { n: "Hamster", r: "Common", s: "bunny", c: "#fbbf24", c2: "#fef3c7", small: true },
+  parrot: { n: "Parrot", r: "Uncommon", s: "bird", c: "#ef4444", c2: "#3b82f6" },
+  koala: { n: "Koala", r: "Rare", s: "bear", c: "#9ca3af", c2: "#f9fafb" },
+  lion: { n: "Lion", r: "Ultra-Rare", s: "cat", c: "#f59e0b", c2: "#92400e" },
+  pegasus: { n: "Pegasus", r: "Legendary", s: "horse", c: "#e0f2fe", c2: "#38bdf8", wings: true },
+  shadow: { n: "Shadow Dragon", r: "Legendary", s: "dragon", c: "#312e81", c2: "#a855f7", wings: true },
+  ninetails: { n: "Nine-Tailed Fox", r: "Legendary", s: "fox", c: "#f8fafc", c2: "#a78bfa", tails: 9 },
+  // Ocean Egg pets (they only come from the Ocean Egg)
+  crab: { n: "Crab", r: "Common", s: "turtle", c: "#ef4444", c2: "#991b1b", only: "ocean", small: true },
+  clown: { n: "Clownfish", r: "Uncommon", s: "fish", c: "#f97316", c2: "#f8fafc", only: "ocean", small: true },
+  dolphin: { n: "Dolphin", r: "Rare", s: "fish", c: "#60a5fa", c2: "#e0f2fe", only: "ocean" },
+  seaturtle: { n: "Sea Turtle", r: "Ultra-Rare", s: "turtle", c: "#2dd4bf", c2: "#0f766e", only: "ocean" },
+  shark: { n: "Shark", r: "Legendary", s: "fish", c: "#64748b", c2: "#f1f5f9", only: "ocean" },
+  kraken: { n: "Kraken", r: "Legendary", s: "fish", c: "#7c3aed", c2: "#f472b6", only: "ocean" },
+};
+const EGGS = [
+  { k: "cracked", n: "Cracked Egg", p: 350, c: "#fde68a", tasks: 4, odds: { Common: 45, Uncommon: 33, Rare: 15, "Ultra-Rare": 5.5, Legendary: 1.5 } },
+  { k: "pet", n: "Pet Egg", p: 600, c: "#93c5fd", tasks: 5, odds: { Common: 35, Uncommon: 35, Rare: 19, "Ultra-Rare": 8, Legendary: 3 } },
+  { k: "royal", n: "Royal Egg", p: 1450, c: "#c084fc", tasks: 6, odds: { Uncommon: 30, Rare: 37, "Ultra-Rare": 25, Legendary: 8 } },
+  { k: "mythic", n: "Mythic Egg", p: 4000, c: "#f472b6", tasks: 8, odds: { Rare: 35, "Ultra-Rare": 45, Legendary: 20 } },
+  { k: "golden", n: "Golden Egg", p: 12000, c: "#facc15", tasks: 10, odds: { "Ultra-Rare": 55, Legendary: 45 } },
+  { k: "ocean", n: "Ocean Egg", p: 3000, c: "#22d3ee", tasks: 7, odds: { Common: 25, Uncommon: 30, Rare: 25, "Ultra-Rare": 14, Legendary: 6 } },
+];
+const AGES = ["Newborn", "Junior", "Pre-Teen", "Teen", "Post-Teen", "Full Grown"];
+const AGE_XP = [0, 3, 7, 12, 18, 25]; // tasks needed to reach each age (Neons start again at 0)
+const NEON_AGES = ["Reborn", "Twinkle", "Sparkle", "Flare", "Sunshine", "Luminous"];
+
+// ---------------- the town ----------------
+const WW = 2600, WH = 1800;
+const PLACES = {
+  nursery: { x: 300, y: 280, w: 340, h: 220, n: "🥚 Nursery", c: "#fbcfe8", roof: "#db2777" },
+  shop: { x: 760, y: 280, w: 320, h: 220, n: "🛒 Pet Shop", c: "#bbf7d0", roof: "#15803d" },
+  furn: { x: 1200, y: 280, w: 320, h: 220, n: "🛋️ Furniture", c: "#fde68a", roof: "#b45309" },
+  school: { x: 1640, y: 280, w: 360, h: 220, n: "🏫 School", c: "#fecaca", roof: "#b91c1c" },
+  hospital: { x: 2120, y: 280, w: 320, h: 220, n: "🏥 Hospital", c: "#e0f2fe", roof: "#0369a1" },
+  pizza: { x: 300, y: 1260, w: 320, h: 220, n: "🍕 Pizza Place", c: "#fed7aa", roof: "#c2410c" },
+  neon: { x: 760, y: 1260, w: 300, h: 220, n: "✨ Neon Cave", c: "#312e81", roof: "#6366f1" },
+  playground: { x: 1680, y: 1240, w: 340, h: 260, n: "🛝 Playground", c: "#a7f3d0", roof: null },
+  camp: { x: 2120, y: 1240, w: 340, h: 260, n: "⛺ Campsite", c: "#65a30d", roof: null },
+  beach: { x: 2120, y: 760, w: 360, h: 360, n: "🏖️ Beach", c: "#fde68a", roof: null },
+};
+const HOUSE = { x: 1130, y: 1180, w: 440, h: 360 }; // your house (everyone sees their own here)
+const FOUNTAIN = { x: 1300, y: 860 };
+// needs: where to go and what furniture also works
+const NEEDS = {
+  hungry: { n: "Hungry", icon: "🍖", place: "pizza", furn: "bowl", text: "Feed your pet at the Pizza Place (or a food bowl at home)" },
+  thirsty: { n: "Thirsty", icon: "💧", place: "fountain", furn: "water", text: "Get a drink at the fountain (or a water bowl at home)" },
+  sleepy: { n: "Sleepy", icon: "💤", place: "camp", furn: "bed", text: "Take a nap at the Campsite (or a bed at home)" },
+  dirty: { n: "Dirty", icon: "🛁", place: "beach", furn: "tub", text: "Wash in the sea at the Beach (or a bathtub at home)" },
+  bored: { n: "Bored", icon: "🎾", place: "playground", furn: "toys", text: "Play at the Playground (or a toy box at home)" },
+  school: { n: "School", icon: "📚", place: "school", text: "Go to School" },
+  sick: { n: "Sick", icon: "🤒", place: "hospital", text: "Visit the Hospital" },
+  camping: { n: "Camping", icon: "⛺", place: "camp", text: "Go camping at the Campsite" },
+};
+const FURN = {
+  bed: { n: "Pet Bed", p: 120, c: "#60a5fa", w: 70, h: 50 }, bowl: { n: "Food Bowl", p: 60, c: "#f97316", w: 36, h: 28 },
+  water: { n: "Water Bowl", p: 60, c: "#38bdf8", w: 36, h: 28 }, tub: { n: "Bathtub", p: 200, c: "#e0f2fe", w: 80, h: 46 },
+  toys: { n: "Toy Box", p: 90, c: "#f43f5e", w: 46, h: 40 }, sofa: { n: "Sofa", p: 150, c: "#a855f7", w: 90, h: 40 },
+  plant: { n: "Plant", p: 40, c: "#22c55e", w: 30, h: 30 }, lamp: { n: "Lamp", p: 70, c: "#fde047", w: 26, h: 26 },
+  rug: { n: "Rug", p: 80, c: "#fb7185", w: 110, h: 70 }, tv: { n: "TV", p: 300, c: "#111827", w: 80, h: 20 },
+  table: { n: "Table", p: 110, c: "#a16207", w: 64, h: 46 }, fridge: { n: "Fridge", p: 260, c: "#f1f5f9", w: 46, h: 46 },
+};
+// vehicles: you go faster when you're not riding your pet (V gets on / off)
+const VEHICLES = [
+  { k: "scooter", n: "🛴 Scooter", p: 800, m: 1.3, c: "#22d3ee" },
+  { k: "kart", n: "🏎️ Go-Kart", p: 3000, m: 1.6, c: "#ef4444" },
+  { k: "hover", n: "🛸 Hoverboard", p: 9000, m: 1.9, c: "#a855f7" },
+];
+// gifts: open one for a surprise
+const GIFTS = [
+  { k: "small", n: "🎁 Small Gift", p: 400, d: "Bucks or an egg (Pet / Royal)", roll: [[60, "bucks", 200, 700], [30, "egg", "pet"], [10, "egg", "royal"]] },
+  { k: "big", n: "🎀 Big Gift", p: 1500, d: "More Bucks or a better egg (Royal / Mythic)", roll: [[50, "bucks", 800, 2600], [35, "egg", "royal"], [15, "egg", "mythic"]] },
+  { k: "massive", n: "💝 Massive Gift", p: 5000, d: "Lots of Bucks, a Mythic / Golden egg, or even a Legendary pet!", roll: [[45, "bucks", 3000, 9000], [35, "egg", "mythic"], [17, "egg", "golden"], [3, "legendary"]] },
+];
+const SHOP_ITEMS = [
+  { k: "ride", n: "Ride Potion", p: 500, d: "Ride your pet: 40% faster. Works on one pet forever." },
+  { k: "fly", n: "Fly Potion", p: 900, d: "Your pet grows wings and you fly 60% faster. Works on one pet forever." },
+  { k: "age", n: "Age-Up Potion", p: 2500, d: "Your pet grows up one age right away." },
+  { k: "treat", n: "Pet Treat", p: 150, d: "Counts as one finished task for your pet." },
+];
+
+// ---------------- save ----------------
+const fresh = () => ({ bucks: 750, earned: 0, pets: [], eggs: [], eq: null, furn: [], day: 0, streak: 0, done: 0, firsts: {}, last: Date.now() });
+let S = fresh();
+let dirty = false;
+const newId = () => Math.random().toString(36).slice(2, 10);
+const bucksMult = () => (hasPass("bucks2x") ? 2 : 1);
+const equipped = () => S.pets.find(p => p.id === S.eq) || S.eggs.find(e => e.id === S.eq) || null;
+const isEgg = x => x && x.egg;
+
+// ---------------- drawing pets ----------------
+function drawPet(ctx, p, x, y, s, t = 0, moving = false) {
+  const P = PETS[p.k];
+  if (!P) return;
+  const sz = s * (P.small ? 0.8 : 1) * (0.7 + 0.06 * Math.min(5, ageOf(p)));
+  const neon = p.neon === 1, mega = p.neon === 2;
+  const bob = moving ? Math.abs(Math.sin(t * 10)) * sz * 0.06 : Math.sin(t * 2.5) * sz * 0.02;
+  ctx.save();
+  if (neon || mega) { ctx.shadowColor = mega ? `hsl(${(t * 140) % 360},100%,60%)` : P.c2; ctx.shadowBlur = sz * 0.5; }
+  const col = mega ? `hsl(${(t * 80) % 360},80%,72%)` : P.c, c2 = P.c2;
+  ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.ellipse(x, y, sz * 0.38, sz * 0.08, 0, 0, Math.PI * 2); ctx.fill();
+  const cy = y - sz * 0.45 - bob, cx = x;
+  const sh = P.s;
+  // legs
+  ctx.fillStyle = shade(col, -0.2);
+  if (sh !== "fish" && sh !== "bird" && sh !== "owl") for (const f of [-0.25, -0.1, 0.1, 0.25]) { const sw = moving ? Math.sin(t * 12 + f * 9) * sz * 0.04 : 0; ctx.fillRect(cx + f * sz - sz * 0.04 + sw, cy + sz * 0.12, sz * 0.08, sz * 0.3 - bob * 0.3); }
+  else for (const f of [-0.1, 0.1]) { ctx.fillStyle = "#f97316"; ctx.fillRect(cx + f * sz - sz * 0.02, cy + sz * 0.2, sz * 0.04, sz * 0.22); }
+  // wings
+  if (P.wings || p.fly) {
+    ctx.fillStyle = P.wings ? c2 : "rgba(255,255,255,.95)";
+    const fl = Math.sin(t * 12) * 0.4;
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sd * sz * 0.32, cy - sz * 0.12, sz * 0.26, sz * 0.11, sd * (0.6 + fl), 0, Math.PI * 2); ctx.fill(); }
+  }
+  // tail(s)
+  ctx.fillStyle = col;
+  const tails = P.tails || 1;
+  for (let i = 0; i < tails; i++) { ctx.beginPath(); ctx.ellipse(cx + sz * 0.34, cy - sz * 0.05 - i * sz * 0.08, sz * (sh === "fox" || sh === "dog" ? 0.18 : 0.1), sz * 0.06, -0.6 - i * 0.3 + Math.sin(t * 6) * 0.2, 0, Math.PI * 2); ctx.fill(); }
+  // body
+  ctx.fillStyle = col; ctx.strokeStyle = "rgba(0,0,0,.3)"; ctx.lineWidth = Math.max(1.2, sz * 0.025);
+  ctx.beginPath();
+  if (sh === "turtle") { ctx.ellipse(cx, cy + sz * 0.05, sz * 0.36, sz * 0.22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.fillStyle = c2; ctx.beginPath(); ctx.ellipse(cx, cy, sz * 0.3, sz * 0.2, 0, Math.PI, 0); ctx.fill(); }
+  else if (sh === "bird" || sh === "owl") { ctx.ellipse(cx, cy, sz * 0.24, sz * 0.28, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  else { ctx.ellipse(cx, cy + sz * 0.02, sz * 0.32, sz * 0.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+  // head
+  const hx = cx - (sh === "bird" || sh === "owl" ? 0 : sz * 0.24), hy = cy - sz * (sh === "bird" || sh === "owl" ? 0.22 : 0.2);
+  ctx.fillStyle = col;
+  // ears
+  if (["cat", "fox", "dragon"].includes(sh)) for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(hx + sd * sz * 0.06, hy - sz * 0.1); ctx.lineTo(hx + sd * sz * 0.16, hy - sz * 0.3); ctx.lineTo(hx + sd * sz * 0.19, hy - sz * 0.06); ctx.fill(); }
+  if (sh === "dog") for (const sd of [-1, 1]) { ctx.fillStyle = shade(col, -0.25); ctx.beginPath(); ctx.ellipse(hx + sd * sz * 0.15, hy - sz * 0.02, sz * 0.06, sz * 0.13, sd * 0.3, 0, Math.PI * 2); ctx.fill(); }
+  if (sh === "bunny") for (const sd of [-1, 1]) { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(hx + sd * sz * 0.07, hy - sz * 0.28, sz * 0.05, sz * 0.16, sd * 0.15, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = c2; ctx.beginPath(); ctx.ellipse(hx + sd * sz * 0.07, hy - sz * 0.28, sz * 0.025, sz * 0.11, sd * 0.15, 0, Math.PI * 2); ctx.fill(); }
+  if (sh === "bear" || sh === "monkey") for (const sd of [-1, 1]) { ctx.fillStyle = sh === "bear" ? c2 : col; ctx.beginPath(); ctx.arc(hx + sd * sz * 0.14, hy - sz * 0.12, sz * 0.07, 0, Math.PI * 2); ctx.fill(); }
+  if (sh === "horse") { ctx.fillStyle = c2; ctx.fillRect(hx - sz * 0.02, hy - sz * 0.2, sz * 0.2, sz * 0.08); }
+  if (sh === "owl") for (const sd of [-1, 1]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(hx + sd * sz * 0.08, hy - sz * 0.12); ctx.lineTo(hx + sd * sz * 0.16, hy - sz * 0.26); ctx.lineTo(hx + sd * sz * 0.18, hy - sz * 0.08); ctx.fill(); }
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(hx, hy, sz * 0.17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  if (sh === "monkey" || sh === "bear" || sh === "fox") { ctx.fillStyle = c2; ctx.beginPath(); ctx.ellipse(hx, hy + sz * 0.06, sz * 0.09, sz * 0.06, 0, 0, Math.PI * 2); ctx.fill(); }
+  if (sh === "panda" || p.k === "panda") for (const sd of [-1, 1]) { ctx.fillStyle = "#111827"; ctx.beginPath(); ctx.ellipse(hx + sd * sz * 0.065, hy - sz * 0.01, sz * 0.05, sz * 0.06, 0, 0, Math.PI * 2); ctx.fill(); }
+  // eyes + mouth / beak
+  for (const sd of [-1, 1]) { ctx.fillStyle = p.k === "panda" ? "#fff" : "#111"; ctx.beginPath(); ctx.arc(hx + sd * sz * 0.065, hy - sz * 0.01, sz * 0.03, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#fff"; ctx.fillRect(hx + sd * sz * 0.065 - sz * 0.005, hy - sz * 0.03, sz * 0.012, sz * 0.012); }
+  if (sh === "bird" || sh === "owl") { ctx.fillStyle = sh === "owl" ? c2 : "#f97316"; ctx.beginPath(); ctx.moveTo(hx - sz * 0.04, hy + sz * 0.04); ctx.lineTo(hx + sz * 0.04, hy + sz * 0.04); ctx.lineTo(hx, hy + sz * 0.1); ctx.fill(); }
+  else { ctx.strokeStyle = "#111"; ctx.lineWidth = Math.max(1, sz * 0.02); ctx.beginPath(); ctx.arc(hx, hy + sz * 0.05, sz * 0.04, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); }
+  if (P.horn) { ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.moveTo(hx - sz * 0.03, hy - sz * 0.14); ctx.lineTo(hx, hy - sz * 0.36); ctx.lineTo(hx + sz * 0.03, hy - sz * 0.14); ctx.fill(); }
+  if (sh === "dragon") { ctx.fillStyle = c2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(cx - sz * 0.1 + i * sz * 0.12, cy - sz * 0.16); ctx.lineTo(cx - sz * 0.05 + i * sz * 0.12, cy - sz * 0.28); ctx.lineTo(cx + i * sz * 0.12, cy - sz * 0.16); ctx.fill(); } }
+  ctx.restore();
+}
+function drawEgg(ctx, e, x, y, s, t = 0) {
+  const E = EGGS.find(q => q.k === e.k) || EGGS[0];
+  const wob = Math.sin(t * 6) * 0.08 * (e.done >= E.tasks - 1 ? 2 : 1);
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.ellipse(x, y, s * 0.25, s * 0.06, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.translate(x, y - s * 0.35); ctx.rotate(wob);
+  ctx.fillStyle = E.c; ctx.strokeStyle = "rgba(0,0,0,.3)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 0, s * 0.24, s * 0.32, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.6)"; for (const [a, b] of [[-0.08, -0.1], [0.1, 0.06], [-0.05, 0.15]]) { ctx.beginPath(); ctx.arc(a * s, b * s, s * 0.04, 0, Math.PI * 2); ctx.fill(); }
+  if (e.k === "cracked") { ctx.strokeStyle = "#78350f"; ctx.beginPath(); ctx.moveTo(-s * 0.2, -s * 0.05); ctx.lineTo(-s * 0.08, s * 0.02); ctx.lineTo(0, -s * 0.06); ctx.lineTo(s * 0.1, s * 0.02); ctx.lineTo(s * 0.2, -s * 0.04); ctx.stroke(); }
+  if (e.k === "royal") { ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.moveTo(-s * 0.12, -s * 0.28); for (let i = 0; i <= 4; i++) ctx.lineTo(-s * 0.12 + i * s * 0.06, -s * 0.28 - (i % 2 ? s * 0.05 : s * 0.12)); ctx.lineTo(s * 0.12, -s * 0.28); ctx.fill(); }
+  ctx.restore();
+}
+function shade(hex, k) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const n = parseInt(hex.slice(1), 16), f = v => clamp(Math.round(v + (k < 0 ? v : 255 - v) * k), 0, 255);
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+const ageOf = p => { let a = 0; for (let i = 0; i < AGE_XP.length; i++) if ((p.xp || 0) >= AGE_XP[i]) a = i; return a; };
+const ageName = p => (p.neon ? NEON_AGES : AGES)[ageOf(p)];
+const petTitle = p => (p.neon === 2 ? "Mega Neon " : p.neon === 1 ? "Neon " : "") + (p.name || PETS[p.k].n);
+
+// ---------------- state ----------------
+const view = createView($("c"));
+const input = createInput($("stage"));
+const pops = createPops();
+let room = null, ready = false, t = 0;
+const me = { x: 1350, y: 1100, moving: false };
+const pet = { x: 1320, y: 1110, moving: false };
+let need = null;          // the pet's current need: { k, at: place, prog: seconds spent }
+let needTimer = 8;        // seconds until the next need
+let placing = null;       // furniture key you're placing in your house
+let trade = null;         // { with: uid, mine: [ids], acc, conf }
+let bannerT = 0;
+
+function newNeed() {
+  const keys = Object.keys(NEEDS);
+  const k = keys[Math.floor(Math.random() * keys.length)];
+  need = { k, prog: 0 };
+}
+function needSpot(k) {
+  const N = NEEDS[k];
+  // matching furniture in your house counts too
+  const spots = [];
+  if (N.place === "fountain") spots.push({ x: FOUNTAIN.x, y: FOUNTAIN.y, r: 90 });
+  else { const P = PLACES[N.place]; spots.push({ x: P.x + P.w / 2, y: P.y + P.h / 2, r: Math.max(P.w, P.h) * 0.6, rect: P }); }
+  if (N.furn) for (const f of S.furn) if (f.k === N.furn) spots.push({ x: HOUSE.x + f.x, y: HOUSE.y + f.y, r: 60 });
+  return spots;
+}
+function atNeed() {
+  if (!need) return false;
+  return needSpot(need.k).some(s => (s.rect ? me.x > s.rect.x - 30 && me.x < s.rect.x + s.rect.w + 30 && me.y > s.rect.y - 30 && me.y < s.rect.y + s.rect.h + 60 : dist(me.x, me.y, s.x, s.y) < s.r));
+}
+function finishTask(byTreat) {
+  const eq = equipped();
+  if (!eq) return;
+  const pay = Math.round((25 + Math.random() * 25) * bucksMult());
+  S.bucks += pay; S.earned += pay; S.done++;
+  pops.add(me.x, me.y - 70, `+$${pay}`, "#fde047"); sfx("coin", 0.35);
+  if (isEgg(eq)) {
+    eq.done = (eq.done || 0) + 1;
+    const E = EGGS.find(q => q.k === eq.k);
+    if (eq.done >= E.tasks) hatch(eq);
+    else toast(`🥚 ${E.n}: ${E.tasks - eq.done} more task${E.tasks - eq.done > 1 ? "s" : ""} to hatch`);
+  } else {
+    const before = ageOf(eq);
+    eq.xp = (eq.xp || 0) + 1;
+    if (ageOf(eq) > before) {
+      toast(`🎉 ${esc(petTitle(eq))} grew up: ${ageName(eq)}!`); sfx("ding");
+      if (ageOf(eq) === 5 && !S.firsts.full) { S.firsts.full = 1; reward(15, "First Full Grown pet"); }
+    }
+  }
+  if (!byTreat) { need = null; needTimer = 6 + Math.random() * 8; }
+  if (S.done % 25 === 0) reward(5, `${S.done} tasks done`);
+  dirty = true;
+}
+function rollPet(eggK) {
+  const E = EGGS.find(q => q.k === eggK);
+  const luck = hasPass("luck") ? 1.6 : 1;
+  const odds = Object.entries(E.odds).map(([r, w]) => [r, r === "Legendary" || r === "Ultra-Rare" ? w * luck : w]);
+  let tot = odds.reduce((n, [, w]) => n + w, 0), x = Math.random() * tot, rar = odds[0][0];
+  for (const [r, w] of odds) { x -= w; if (x <= 0) { rar = r; break; } }
+  // the Ocean Egg only has ocean pets; the other eggs never have them
+  const pool = Object.keys(PETS).filter(k => PETS[k].r === rar && (PETS[k].only || null) === (eggK === "ocean" ? "ocean" : null));
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+registerHacks({ give: [
+  { label: "Bucks", kind: "number", value: 100000, get: () => S.bucks, set: v => { S.bucks = v; dirty = true; } },
+  { label: "Pet", kind: "select", options: Object.entries(PETS).map(([k, P]) => [k, `${P.n} (${P.r})`]), run: k => { if (!PETS[k]) return; S.pets.push({ id: newId(), k, xp: 0, neon: 0 }); dirty = true; } },
+  { label: "Neon + fly + ride on your pet", kind: "none", run: () => { const p = S.pets.find(x => x.id === S.eq); if (p) { p.neon = Math.max(1, p.neon || 0); p.fly = true; p.ride = true; dirty = true; sendPet?.(); } } },
+] });
+function hatch(egg) {
+  const k = rollPet(egg.k);
+  S.eggs = S.eggs.filter(e => e.id !== egg.id);
+  const p = { id: newId(), k, xp: 0, neon: 0 };
+  S.pets.push(p);
+  S.eq = p.id;
+  dirty = true;
+  const r = PETS[k].r;
+  showBanner(`🐣 It hatched! ${PETS[k].n} (${r})`);
+  sfx(r === "Legendary" ? "levelup" : "powerup");
+  if (r === "Legendary" && !S.firsts.leg) { S.firsts.leg = 1; reward(50, "First Legendary pet!"); }
+  else if (r === "Ultra-Rare" && !S.firsts.ultra) { S.firsts.ultra = 1; reward(15, "First Ultra-Rare pet"); }
+  pet.x = me.x + 30; pet.y = me.y + 10;
+}
+function showBanner(text) { $("banner").textContent = text; $("banner").classList.add("show"); bannerT = 4; }
+
+// ---------------- moving ----------------
+// buildings are solid except their doorway (bottom middle); the parks are open
+function solids() {
+  const out = [];
+  for (const P of Object.values(PLACES)) {
+    if (!P.roof) continue;
+    out.push({ x: P.x, y: P.y, w: P.w / 2 - 40, h: P.h }, { x: P.x + P.w / 2 + 40, y: P.y, w: P.w / 2 - 40, h: P.h }, { x: P.x + P.w / 2 - 40, y: P.y, w: 80, h: P.h - 70 });
+  }
+  return out;
+}
+const SOL = solids();
+function moveMe(dt) {
+  const m = placing ? { x: 0, y: 0 } : input.move();
+  const eq = equipped();
+  const ridingNow = S.ride && eq && !isEgg(eq);
+  const veh = !ridingNow && S.vOn ? VEHICLES.find(v => v.k === S.vOn) : null;
+  const sp = 230 * (ridingNow && eq.fly ? 1.6 : ridingNow && eq.ride ? 1.4 : veh ? veh.m : 1);
+  me.moving = Math.hypot(m.x, m.y) > 0.1;
+  const R = 14;
+  for (const ax of ["x", "y"]) {
+    me[ax] += m[ax] * sp * dt;
+    if (S.ride && eq?.fly) continue; // flying goes over buildings
+    for (const w of SOL) if (me.x + R > w.x && me.x - R < w.x + w.w && me.y + R > w.y && me.y - R < w.y + w.h) {
+      if (ax === "x") me.x = m.x > 0 ? w.x - R : w.x + w.w + R; else me.y = m.y > 0 ? w.y - R : w.y + w.h + R;
+    }
+  }
+  me.x = clamp(me.x, 20, WW - 20); me.y = clamp(me.y, 20, WH - 20);
+  // pet follows you (or you ride it)
+  const riding = S.ride && eq && !isEgg(eq) && (eq.ride || eq.fly);
+  if (riding) { pet.x = me.x; pet.y = me.y + 6; pet.moving = me.moving; }
+  else {
+    const dx = me.x + 34 - pet.x, dy = me.y + 6 - pet.y, d = Math.hypot(dx, dy);
+    pet.moving = d > 30;
+    if (d > 30) { const s = Math.min(d - 30, Math.max(sp, d * 3) * dt); pet.x += (dx / d) * s; pet.y += (dy / d) * s; }
+    if (d > 600) { pet.x = me.x + 30; pet.y = me.y; }
+  }
+}
+
+// ---------------- actions ----------------
+let action = null;
+function findAction() {
+  const inHouse = me.x > HOUSE.x && me.x < HOUSE.x + HOUSE.w && me.y > HOUSE.y && me.y < HOUSE.y + HOUSE.h;
+  const near = k => { const P = PLACES[k]; return me.x > P.x - 20 && me.x < P.x + P.w + 20 && me.y > P.y + P.h - 90 && me.y < P.y + P.h + 70; };
+  if (near("nursery")) return { text: "Buy an egg", fn: () => openPanel("eggs") };
+  if (near("shop")) return { text: "Shop for potions & treats", fn: () => openPanel("shop") };
+  if (near("furn")) return { text: "Buy furniture", fn: () => openPanel("house") };
+  if (near("neon")) return { text: "Make a Neon pet", fn: () => openPanel("neon") };
+  if (inHouse) return { text: "Decorate your house", fn: () => openPanel("house") };
+  // other players: trade
+  if (room) for (const [uid, o] of room.others) if (room.live(o) && dist(me.x, me.y, o.x, o.y) < 70) return { text: `Trade with ${o.d.n}`, fn: () => askTrade(uid, o) };
+  const eq = equipped();
+  if (eq && !isEgg(eq) && (eq.ride || eq.fly)) return { text: S.ride ? `Get off ${petTitle(eq)}` : (eq.fly ? `Fly on ${petTitle(eq)}` : `Ride ${petTitle(eq)}`), fn: () => { S.ride = !S.ride; dirty = true; room?.send({ ride: S.ride ? 1 : 0 }); } };
+  return null;
+}
+
+// ---------------- trading ----------------
+// Trade data in your room entry: tr = { w: their uid, o: [your offered pets as [id, kind, xp, neon, ride, fly]], a: accepted, c: confirmed, k: key of both offers }
+function askTrade(uid, o) {
+  if (!S.pets.length) return toast("You don't have any pets to trade yet.", "err");
+  trade = { with: uid, mine: [], acc: false, conf: false };
+  sendTrade();
+  openPanel("trade");
+}
+const offerData = () => trade.mine.map(id => S.pets.find(p => p.id === id)).filter(Boolean).map(p => [p.id, p.k, p.xp || 0, p.neon || 0, p.ride ? 1 : 0, p.fly ? 1 : 0]);
+function sendTrade() { room?.sendNow({ tr: trade ? { w: trade.with, o: offerData(), a: trade.acc ? 1 : 0, c: trade.conf ? 1 : 0, k: tradeKey() } : null }); }
+function theirTrade() {
+  if (!trade || !room) return null;
+  const o = room.others.get(trade.with);
+  if (!o || !room.live(o)) return null;
+  const tr = o.d.tr;
+  return tr && tr.w === G.user.uid ? { ...tr, o: Array.isArray(tr.o) ? tr.o : Object.values(tr.o || {}), name: o.d.n } : { o: [], name: o.d.n, waiting: true };
+}
+function tradeKey() {
+  const th = trade && room?.others.get(trade.with)?.d?.tr;
+  const theirs = th && th.w === G.user.uid ? (Array.isArray(th.o) ? th.o : Object.values(th.o || {})).map(x => x[0]).sort().join(",") : "";
+  return trade ? trade.mine.slice().sort().join(",") + "|" + theirs : "";
+}
+let tradeShown = "";
+function checkTrade() {
+  if (!room) return;
+  // someone wants to trade with you
+  if (!trade) {
+    const shown = tradeShown && room.others.get(tradeShown);
+    if (tradeShown && !(shown && shown.d.tr && shown.d.tr.w === G.user.uid)) tradeShown = "";
+    for (const [uid, o] of room.others) if (room.live(o) && o.d.tr && o.d.tr.w === G.user.uid && !o.d.tr.c && tradeShown !== uid) {
+      tradeShown = uid;
+      if (confirm(`${o.d.n} wants to trade with you. Open the trade?`)) { trade = { with: uid, mine: [], acc: false, conf: false }; sendTrade(); openPanel("trade"); }
+    }
+    return;
+  }
+  const th = theirTrade();
+  if (!th) { toast("The other player left the trade.", "err"); trade = null; sendTrade(); closePanel(); return; }
+  // either side changed the offer: un-accept
+  const k = tradeKey();
+  if (trade.lastKey && trade.lastKey !== k) { trade.acc = false; trade.conf = false; sendTrade(); }
+  trade.lastKey = k;
+  // both confirmed the same offers: swap (each side swaps its own pets)
+  const theirKey = th.k ? th.k.split("|").reverse().join("|") : "";
+  if (trade.conf && th.c && theirKey === k) finishTrade(th);
+  if (!$("panel").hidden && $("panel").dataset.which === "trade") drawTrade();
+}
+function finishTrade(th) {
+  const give = new Set(trade.mine);
+  S.pets = S.pets.filter(p => !give.has(p.id));
+  if (give.has(S.eq)) S.eq = null;
+  for (const x of th.o) if (PETS[x[1]] && !S.pets.some(p => p.id === x[0])) S.pets.push({ id: x[0], k: x[1], xp: +x[2] || 0, neon: +x[3] || 0, ride: !!x[4], fly: !!x[5] });
+  if (!S.eq && S.pets.length) { S.eq = S.pets[S.pets.length - 1].id; sendPet(); }
+  toast(`🤝 Trade done with ${esc(th.name)}!`);
+  trade = null; dirty = true;
+  // keep the finished trade visible for a moment so the other side can finish too
+  setTimeout(() => { if (!trade) room?.sendNow({ tr: null }); }, 4000);
+  save(); closePanel();
+}
+function drawTrade() {
+  const p = $("panel"), th = theirTrade();
+  if (!trade || !th) return;
+  const petCell = (x, sel, click) => `<div class="td-card ${sel ? "sel" : ""} ${click ? "click" : ""}" ${click ? `data-pick="${x.id}"` : ""}><canvas width="80" height="70" data-pet='${JSON.stringify({ k: x.k, xp: x.xp, neon: x.neon })}'></canvas>${esc(petTitle(x))}<br><small class="muted">${ageName(x)}</small></div>`;
+  const theirPets = th.o.filter(x => PETS[x[1]]).map(x => ({ id: x[0], k: x[1], xp: x[2], neon: x[3] }));
+  p.dataset.which = "trade";
+  p.innerHTML = `<h2>🤝 Trading with ${esc(th.name)} <button class="x" data-x>✕</button></h2>
+    ${th.waiting ? `<p class="muted" style="font-weight:800">Waiting for ${esc(th.name)} to open the trade…</p>` : ""}
+    <div class="trade-cols"><div><b>You give</b><div class="td-grid">${trade.mine.map(id => S.pets.find(x => x.id === id)).filter(Boolean).map(x => petCell(x, false, false)).join("") || `<p class="muted">Tap your pets below</p>`}</div>
+      <p style="font-weight:800">${trade.acc ? "✅ Accepted" : ""}${trade.conf ? " · 🔒 Confirmed" : ""}</p></div>
+    <div><b>You get</b><div class="td-grid">${theirPets.map(x => petCell(x, false, false)).join("") || `<p class="muted">Nothing yet</p>`}</div>
+      <p style="font-weight:800">${th.a ? "✅ Accepted" : ""}${th.c ? " · 🔒 Confirmed" : ""}</p></div></div>
+    <h3>Your pets (tap to add or remove, up to 6)</h3><div class="td-grid">${S.pets.map(x => petCell(x, trade.mine.includes(x.id), true)).join("")}</div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn" id="t-acc" ${th.waiting ? "disabled" : ""}>${trade.acc ? "Un-accept" : "Accept"}</button>
+      <button class="btn btn-primary" id="t-conf" ${!trade.acc || !th.a ? "disabled" : ""}>${trade.conf ? "Waiting…" : "Confirm trade"}</button>
+      <button class="btn" style="background:#ef4444;color:#fff" id="t-cancel">Cancel</button></div>
+    <p class="muted" style="font-weight:700;font-size:13px">Both players accept, then both confirm. Changing the offer un-accepts it.</p>`;
+  paintCanvases(p);
+  p.querySelector("[data-x]").onclick = cancelTrade;
+  $("t-cancel").onclick = cancelTrade;
+  $("t-acc").onclick = () => { trade.acc = !trade.acc; trade.conf = false; sendTrade(); drawTrade(); };
+  $("t-conf").onclick = () => { trade.conf = true; sendTrade(); drawTrade(); };
+  p.querySelectorAll("[data-pick]").forEach(c => (c.onclick = () => {
+    const id = c.dataset.pick;
+    if (trade.mine.includes(id)) trade.mine = trade.mine.filter(x => x !== id);
+    else if (trade.mine.length < 6) trade.mine.push(id);
+    trade.acc = false; trade.conf = false; sendTrade(); drawTrade();
+  }));
+}
+function cancelTrade() { trade = null; sendTrade(); closePanel(); }
+
+// ---------------- panels ----------------
+function paintCanvases(root) {
+  root.querySelectorAll("canvas[data-pet]").forEach(c => { const p = JSON.parse(c.dataset.pet); drawPet(c.getContext("2d"), p, c.width / 2, c.height - 6, c.height * 0.95, 0); });
+  root.querySelectorAll("canvas[data-egg]").forEach(c => drawEgg(c.getContext("2d"), { k: c.dataset.egg }, c.width / 2, c.height - 6, c.height * 0.95, 0));
+  root.querySelectorAll("canvas[data-furn]").forEach(c => drawFurn(c.getContext("2d"), c.dataset.furn, c.width / 2, c.height / 2, 0.8));
+}
+function openPanel(which) {
+  const p = $("panel");
+  p.hidden = false; p.dataset.which = which;
+  const close = `<button class="x" data-x>✕</button>`;
+  if (which === "pets") {
+    const card = (x, egg) => {
+      const sel = S.eq === x.id;
+      if (egg) { const E = EGGS.find(q => q.k === x.k); return `<div class="td-card click ${sel ? "sel" : ""}" data-eq="${x.id}"><canvas width="80" height="70" data-egg="${x.k}"></canvas>${E.n}<br><small class="muted">${x.done || 0}/${E.tasks} tasks</small></div>`; }
+      const R = PETS[x.k].r;
+      return `<div class="td-card click ${sel ? "sel" : ""}" data-eq="${x.id}"><span class="tag" style="background:${RARITY[R]}">${{ Common: "C", Uncommon: "U", Rare: "R", "Ultra-Rare": "UR", Legendary: "L" }[R]}</span><canvas width="80" height="70" data-pet='${JSON.stringify({ k: x.k, xp: x.xp, neon: x.neon })}'></canvas>${esc(petTitle(x))}<br><small class="muted">${ageName(x)}${x.ride ? " · 🐎" : ""}${x.fly ? " · 🪽" : ""}</small></div>`;
+    };
+    p.innerHTML = `<h2>🐾 Your pets (${S.pets.length}) ${close}</h2><p class="muted" style="font-weight:700">Tap one to take it with you. Look after it to grow it up (and to hatch eggs).</p>
+      ${S.eggs.length ? `<h3>Eggs</h3><div class="td-grid">${S.eggs.map(e => card(e, true)).join("")}</div>` : ""}
+      <h3>Pets</h3><div class="td-grid">${S.pets.map(x => card(x)).join("") || `<p class="muted">No pets yet. Buy an egg at the Nursery!</p>`}</div>
+      ${S.eq && S.pets.some(x => x.id === S.eq) ? `<div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-sm" id="p-rename">Rename</button><button class="btn btn-sm" id="p-uneq">Put away</button></div>` : ""}`;
+    p.querySelectorAll("[data-eq]").forEach(c => (c.onclick = () => { S.eq = c.dataset.eq; S.ride = false; dirty = true; pet.x = me.x + 30; pet.y = me.y; sendPet(); openPanel("pets"); }));
+    $("p-uneq")?.addEventListener("click", () => { S.eq = null; S.ride = false; dirty = true; sendPet(); openPanel("pets"); });
+    $("p-rename")?.addEventListener("click", () => {
+      const x = S.pets.find(q => q.id === S.eq);
+      const nn = (prompt("Name your pet:", x.name || PETS[x.k].n) || "").replace(/[^\w ]/g, "").trim().slice(0, 16);
+      if (nn) { x.name = nn; dirty = true; openPanel("pets"); }
+    });
+  } else if (which === "eggs") {
+    p.innerHTML = `<h2>🥚 Nursery ${close}</h2><p class="muted" style="font-weight:700">Take an egg with you and do tasks to hatch it.</p>
+      ${EGGS.map(e => `<div class="td-row"><canvas width="60" height="60" data-egg="${e.k}"></canvas><div class="info"><b>${e.n}</b><small>${Object.entries(e.odds).map(([r, w]) => `${r} ${w}%`).join(" · ")}</small></div><button class="btn btn-sm btn-primary" data-buy="${e.k}" ${S.bucks < e.p ? "disabled" : ""}>$${short(e.p)}</button></div>`).join("")}`;
+    p.querySelectorAll("[data-buy]").forEach(b => (b.onclick = () => {
+      const e = EGGS.find(q => q.k === b.dataset.buy);
+      if (S.bucks < e.p) return;
+      if (S.eggs.length >= 20) return toast("You have lots of eggs already! Hatch some first.", "err");
+      S.bucks -= e.p; const egg = { id: newId(), k: e.k, egg: 1, done: 0 }; S.eggs.push(egg); S.eq = egg.id; S.ride = false; dirty = true; sendPet();
+      toast(`🥚 You got a ${e.n}! Do tasks with it to hatch it.`); openPanel("eggs");
+    }));
+  } else if (which === "shop") {
+    const eq = equipped();
+    p.innerHTML = `<h2>🛒 Pet Shop ${close}</h2><p class="muted" style="font-weight:700">Potions work on the pet you have with you${eq && !isEgg(eq) ? ` (<b>${esc(petTitle(eq))}</b>)` : " (take a pet out first)"}.</p>
+      ${SHOP_ITEMS.map(it => `<div class="td-row"><div class="info"><b>${it.n}</b><small>${it.d}</small></div><button class="btn btn-sm btn-primary" data-buy="${it.k}" ${S.bucks < it.p || !eq || isEgg(eq) ? "disabled" : ""}>$${short(it.p)}</button></div>`).join("")}`;
+    p.querySelectorAll("[data-buy]").forEach(b => (b.onclick = () => {
+      const it = SHOP_ITEMS.find(q => q.k === b.dataset.buy), x = equipped();
+      if (!x || isEgg(x) || S.bucks < it.p) return;
+      if (it.k === "ride") { if (x.ride) return toast("That pet is already rideable."); x.ride = true; }
+      if (it.k === "fly") { if (x.fly) return toast("That pet can already fly."); x.fly = true; }
+      if (it.k === "age") { if (ageOf(x) >= 5) return toast("That pet is already fully grown."); x.xp = AGE_XP[ageOf(x) + 1]; toast(`🎉 ${esc(petTitle(x))} is now ${ageName(x)}!`); }
+      S.bucks -= it.p; dirty = true;
+      if (it.k === "treat") finishTask(true);
+      sendPet(); openPanel("shop");
+    }));
+    p.insertAdjacentHTML("beforeend", `<h3>🎁 Gifts</h3>${GIFTS.map(g => `<div class="td-row"><div class="info"><b>${g.n}</b><small>${g.d}</small></div><button class="btn btn-sm btn-primary" data-gift="${g.k}" ${S.bucks < g.p ? "disabled" : ""}>$${g.p}</button></div>`).join("")}
+      <h3>🛴 Vehicles <small class="muted">(press V to hop on)</small></h3>${VEHICLES.map(v => { const own = (S.veh || []).includes(v.k); return `<div class="td-row"><div class="info"><b>${v.n}</b><small>${Math.round((v.m - 1) * 100)}% faster</small></div>${own ? `<button class="btn btn-sm" data-veh="${v.k}">${S.vOn === v.k ? "Get off" : "Ride"}</button>` : `<button class="btn btn-sm btn-primary" data-vbuy="${v.k}" ${S.bucks < v.p ? "disabled" : ""}>$${v.p}</button>`}</div>`; }).join("")}`);
+    p.querySelectorAll("[data-gift]").forEach(b => (b.onclick = () => openGift(b.dataset.gift)));
+    p.querySelectorAll("[data-vbuy]").forEach(b => (b.onclick = () => {
+      const v = VEHICLES.find(q => q.k === b.dataset.vbuy); if (S.bucks < v.p) return;
+      S.bucks -= v.p; S.veh = [...(S.veh || []), v.k]; S.vOn = v.k; S.ride = false; dirty = true; sendPet(); sfx("powerup"); toast(`${v.n} is yours! Press V to hop on and off.`); openPanel("shop");
+    }));
+    p.querySelectorAll("[data-veh]").forEach(b => (b.onclick = () => { S.vOn = S.vOn === b.dataset.veh ? null : b.dataset.veh; S.ride = false; dirty = true; sendPet(); openPanel("shop"); }));
+  } else if (which === "neon") {
+    const groups = {};
+    for (const x of S.pets) if (ageOf(x) === 5 && (x.neon || 0) < 2) { const key = x.k + ":" + (x.neon || 0); (groups[key] = groups[key] || []).push(x); }
+    const ready = Object.entries(groups).filter(([, l]) => l.length >= 4);
+    p.innerHTML = `<h2>✨ Neon Cave ${close}</h2><p style="font-weight:700">Put 4 <b>Full Grown</b> pets of the same kind together to make one glowing <b>Neon</b> pet. 4 Full Grown (Luminous) Neons make a <b>Mega Neon</b>!</p>
+      ${ready.length ? ready.map(([key, l]) => { const [k, n] = key.split(":"); return `<div class="td-row"><canvas width="60" height="60" data-pet='${JSON.stringify({ k, xp: 25, neon: +n + 1 })}'></canvas><div class="info"><b>${n === "1" ? "Mega Neon" : "Neon"} ${PETS[k].n}</b><small>Uses 4 of your ${l.length}</small></div><button class="btn btn-sm btn-primary" data-fuse="${key}">Make it!</button></div>`; }).join("")
+      : `<p class="muted" style="font-weight:800">You don't have 4 Full Grown pets of the same kind yet.</p>`}
+      <h3>Full Grown pets</h3><div class="td-grid">${S.pets.filter(x => ageOf(x) === 5).map(x => `<div class="td-card"><canvas width="80" height="70" data-pet='${JSON.stringify({ k: x.k, xp: x.xp, neon: x.neon })}'></canvas>${esc(petTitle(x))}</div>`).join("") || `<p class="muted">None yet</p>`}</div>`;
+    p.querySelectorAll("[data-fuse]").forEach(b => (b.onclick = () => {
+      const [k, n] = b.dataset.fuse.split(":");
+      const use = S.pets.filter(x => x.k === k && (x.neon || 0) === +n && ageOf(x) === 5).slice(0, 4);
+      if (use.length < 4) return;
+      const ids = new Set(use.map(x => x.id));
+      S.pets = S.pets.filter(x => !ids.has(x.id));
+      const np = { id: newId(), k, xp: 0, neon: +n + 1, ride: use.some(x => x.ride), fly: use.some(x => x.fly) };
+      S.pets.push(np); S.eq = np.id; dirty = true; sendPet();
+      showBanner(`✨ You made a ${np.neon === 2 ? "Mega Neon" : "Neon"} ${PETS[k].n}!`);
+      if (np.neon === 1 && !S.firsts.neon) { S.firsts.neon = 1; reward(30, "First Neon pet!"); }
+      if (np.neon === 2 && !S.firsts.mega) { S.firsts.mega = 1; reward(150, "First Mega Neon!"); }
+      openPanel("neon");
+    }));
+  } else if (which === "house") {
+    p.innerHTML = `<h2>🏠 Furniture ${close}</h2><p class="muted" style="font-weight:700">Buy furniture, then tap a spot in your house to place it. Beds, bowls, bathtubs and toy boxes also take care of your pet's needs!</p>
+      <div class="furn-pick">${Object.entries(FURN).map(([k, f]) => `<div class="td-card click" data-f="${k}"><canvas width="90" height="60" data-furn="${k}"></canvas>${f.n}<br><small class="muted">$${f.p}</small></div>`).join("")}</div>
+      ${S.furn.length ? `<p style="margin-top:12px"><button class="btn btn-sm" id="f-clear">Sell all furniture (half price)</button></p>` : ""}`;
+    p.querySelectorAll("[data-f]").forEach(c => (c.onclick = () => {
+      const f = FURN[c.dataset.f];
+      if (S.bucks < f.p) return toast("Not enough Bucks.", "err");
+      if (S.furn.length >= 40) return toast("Your house is full!", "err");
+      placing = c.dataset.f; closePanel();
+      me.x = HOUSE.x + HOUSE.w / 2; me.y = HOUSE.y + HOUSE.h + 30;
+      $("placing").style.display = "block";
+      toast(`Tap inside your house to place the ${f.n}.`);
+    }));
+    $("f-clear")?.addEventListener("click", () => {
+      if (!confirm("Sell all your furniture for half price?")) return;
+      S.bucks += S.furn.reduce((n, f) => n + Math.floor((FURN[f.k]?.p || 0) / 2), 0); S.furn = []; dirty = true; openPanel("house");
+    });
+  } else if (which === "daily") {
+    const day = Math.floor(Date.now() / 86400000);
+    const can = S.day !== day;
+    const streak = S.day === day - 1 ? S.streak + 1 : 1;
+    const pay = Math.min(7, can ? streak : S.streak) * 100;
+    p.innerHTML = `<h2>🎁 Daily reward ${close}</h2><p style="font-weight:800">Come back every day for bigger rewards (up to $700 on day 7+). Day 5 also gives a Cracked Egg!</p>
+      <p class="muted" style="font-weight:800">Streak: ${can ? streak : S.streak} day(s)</p>
+      <button class="btn btn-primary btn-block" id="d-claim" ${can ? "" : "disabled"}>${can ? `Claim $${pay}` : "Come back tomorrow!"}</button>`;
+    $("d-claim").onclick = () => {
+      if (S.day === day) return;
+      S.streak = streak; S.day = day; S.bucks += pay; S.earned += pay; dirty = true;
+      if (streak === 5) { S.eggs.push({ id: newId(), k: "cracked", egg: 1, done: 0 }); toast("🥚 Bonus Cracked Egg!"); }
+      toast(`🎁 +$${pay}`); openPanel("daily");
+    };
+  } else if (which === "trade") {
+    if (!trade) {
+      const near = room ? [...room.others.entries()].filter(([, o]) => room.live(o)) : [];
+      p.innerHTML = `<h2>🤝 Trade ${close}</h2><p class="muted" style="font-weight:700">Walk up to another player and press E, or pick someone here.</p>
+        ${near.map(([uid, o]) => `<div class="td-row"><div class="info"><b>${esc(o.d.n)}</b></div><button class="btn btn-sm btn-primary" data-tr="${uid}">Trade</button></div>`).join("") || `<p class="muted" style="font-weight:800">Nobody else is here right now.</p>`}`;
+      p.querySelectorAll("[data-tr]").forEach(b => (b.onclick = () => askTrade(b.dataset.tr, room.others.get(b.dataset.tr))));
+    } else return drawTrade();
+  } else if (which === "help") {
+    p.innerHTML = `<h2>❓ How to play ${close}</h2><div style="font-weight:700;line-height:1.7">
+      <p>🚶 Move with <b>WASD</b> / arrow keys (or the joystick). <b>E</b> uses things, <b>P</b> opens your pets.</p>
+      <p>🥚 Buy an egg at the <b>Nursery</b>. Your pet (or egg) follows you around.</p>
+      <p>💭 Every so often your pet needs something (hungry, sleepy, bored, school, camping…). Go to the place shown at the top left and stay a few seconds. You earn Bucks, eggs get closer to hatching and pets grow up.</p>
+      <p>🌱 Pets grow: Newborn → Junior → Pre-Teen → Teen → Post-Teen → Full Grown.</p>
+      <p>✨ 4 Full Grown pets of one kind → a Neon pet at the <b>Neon Cave</b>. 4 Full Grown Neons → Mega Neon.</p>
+      <p>🧪 Ride and Fly Potions at the <b>Pet Shop</b> let you ride your pet (press E to get on).</p>
+      <p>🏠 Your house is in the middle of town. Buy furniture: beds, bowls and baths there look after your pet too.</p>
+      <p>🤝 Walk up to another player and press E to trade pets.</p>
+      <p>🎪 Press <b>T</b> to make your pet do a trick. It learns a new one at every age (Sit, Jump, Spin, Dance, Backflip, Rainbow Loop).</p>
+      <p>🛴 Buy a Scooter, Go-Kart or Hoverboard at the Pet Shop and press <b>V</b> to ride it.</p>
+      <p>🎁 Gifts at the Pet Shop have Bucks, eggs and even Legendary pets inside. The 🌊 <b>Ocean Egg</b> at the Nursery has ocean pets only.</p>
+      <p>💵 You get a paycheck every 10 minutes you play. 🌙 Night falls every 12 minutes.</p></div><div class="panel" id="lbBox" style="margin-top:12px"></div>`;
+    mountLeaderboard($("lbBox"), "Most Bucks earned");
+  }
+  paintCanvases(p);
+  p.querySelector("[data-x]")?.addEventListener("click", closePanel);
+}
+function closePanel() { $("panel").hidden = true; }
+
+// ---------------- gifts ----------------
+function openGift(k) {
+  const g = GIFTS.find(q => q.k === k);
+  if (!g || S.bucks < g.p) return;
+  S.bucks -= g.p; dirty = true;
+  const tot = g.roll.reduce((a, r) => a + r[0], 0);
+  let x = Math.random() * tot, r = g.roll[0];
+  for (const q of g.roll) { x -= q[0]; if (x <= 0) { r = q; break; } }
+  let msg;
+  if (r[1] === "bucks") { const v = Math.round((r[2] + Math.random() * (r[3] - r[2])) * bucksMult()); S.bucks += v; S.earned += v; msg = `$${v} Bucks`; }
+  else if (r[1] === "egg") { const E = EGGS.find(q => q.k === r[2]); S.eggs.push({ id: newId(), k: E.k, egg: 1, done: 0 }); msg = `a ${E.n}`; }
+  else { const pool = Object.keys(PETS).filter(q => PETS[q].r === "Legendary" && !PETS[q].only), pk = pool[Math.floor(Math.random() * pool.length)]; S.pets.push({ id: newId(), k: pk, xp: 0, neon: 0 }); msg = `a LEGENDARY ${PETS[pk].n}!`; }
+  sfx(r[1] === "legendary" ? "levelup" : "win", 0.5);
+  showBanner(`${g.n.split(" ")[0]} You opened it: ${msg}`);
+  for (let i = 0; i < 12; i++) pops.add(me.x + (Math.random() - 0.5) * 120, me.y - 40 - Math.random() * 60, ["🎉", "✨", "🎊"][i % 3], "#fff");
+  openPanel("shop");
+}
+
+// ---------------- pet tricks (T) ----------------
+// Pets learn a new trick at every age. Doing a trick pays a few Bucks once a minute.
+const TRICKS = ["Sit", "Jump", "Spin", "Dance", "Backflip", "Rainbow Loop"];
+let trick = null, trickPaidAt = 0;
+function doTrick() {
+  const eq = equipped();
+  if (!eq || isEgg(eq) || trick) return;
+  const known = ageOf(eq) + 1;
+  const i = (S.trickI = ((S.trickI || 0) + 1) % known);
+  trick = { k: TRICKS[i], i, t: 0 };
+  pops.add(pet.x, pet.y - 70, `${TRICKS[i]}!`, "#fde047");
+  sfx("swoosh", 0.4);
+  if (Date.now() - trickPaidAt > 60000) { trickPaidAt = Date.now(); const v = 10 * bucksMult(); S.bucks += v; S.earned += v; dirty = true; pops.add(me.x, me.y - 90, `+$${v}`, "#86efac"); }
+}
+
+// ---------------- paycheck, day and night ----------------
+const PAY_EVERY = 600;      // seconds online between paychecks
+let payT = PAY_EVERY;
+function payday(quiet = false) {
+  payT += PAY_EVERY;
+  const v = Math.round((150 + 10 * Math.min(50, S.pets.length)) * bucksMult());
+  S.bucks += v; S.earned += v; dirty = true;
+  if (!quiet || !document.hidden) { showBanner(`💵 Paycheck! +$${v} Bucks`); sfx("coin"); }
+}
+const DAY_LEN = 12 * 60000; // a full day + night every 12 minutes (everyone sees the same time of day)
+function darkness() {
+  const ph = ((Date.now() / DAY_LEN) % 1);                    // 0 = sunrise, 0.5 = sunset
+  return ph < 0.5 ? 0 : Math.sin((ph - 0.5) / 0.5 * Math.PI) * 0.55;
+}
+const sendPet = () => { const e = equipped(); room?.send({ pet: e && !isEgg(e) ? [e.k, e.xp || 0, e.neon || 0, e.fly ? 1 : 0] : e ? ["egg:" + e.k, 0, 0, 0] : null, ride: S.ride ? 1 : 0, veh: S.vOn || null }); };
+$("m-pets").onclick = () => openPanel("pets");
+$("b-pets").onclick = () => openPanel("pets");
+$("m-trade").onclick = () => openPanel("trade");
+$("m-house").onclick = () => openPanel("house");
+$("m-daily").onclick = () => openPanel("daily");
+$("m-help").onclick = () => openPanel("help");
+const use = () => { if (action?.fn) action.fn(); };
+function toggleVehicle() {
+  if (!(S.veh || []).length) return toast("Buy a vehicle at the Pet Shop first!");
+  S.vOn = S.vOn ? null : (S.vLast || S.veh[S.veh.length - 1]);
+  if (S.vOn) { S.vLast = S.vOn; S.ride = false; }
+  dirty = true; sendPet();
+}
+$("b-use").onclick = use;
+$("b-trick").onclick = () => doTrick();
+$("b-veh").onclick = () => toggleVehicle();
+$("prompt").onclick = use;
+$("placing").onclick = () => { placing = null; $("placing").style.display = "none"; };
+// placing furniture: tap/click in your house
+$("c").addEventListener("pointerdown", e => {
+  if (!placing) return;
+  const r = $("c").getBoundingClientRect(), w = view.toWorld(e.clientX - r.left, e.clientY - r.top);
+  const f = FURN[placing];
+  const x = w.x - HOUSE.x, y = w.y - HOUSE.y;
+  if (x < f.w / 2 + 12 || y < f.h / 2 + 30 || x > HOUSE.w - f.w / 2 - 12 || y > HOUSE.h - f.h / 2 - 12) return toast("Place it inside your house.", "err");
+  if (S.bucks < f.p) { placing = null; $("placing").style.display = "none"; return toast("Not enough Bucks.", "err"); }
+  S.bucks -= f.p; S.furn.push({ k: placing, x: Math.round(x), y: Math.round(y) }); dirty = true;
+  toast(`Placed a ${f.n}!`);
+  placing = null; $("placing").style.display = "none";
+});
+
+// ---------------- drawing the town ----------------
+function drawFurn(ctx, k, x, y, sc = 1) {
+  const f = FURN[k];
+  if (!f) return;
+  const w = f.w * sc, h = f.h * sc;
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(x - w / 2 + 3, y - h / 2 + 4, w, h);
+  roundRect(ctx, x - w / 2, y - h / 2, w, h, Math.min(10, h / 3)); ctx.fillStyle = f.c; ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,.3)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.5)";
+  if (k === "bed") { roundRect(ctx, x - w / 2 + 6, y - h / 2 + 5, w * 0.3, h - 10, 6); ctx.fill(); }
+  if (k === "bowl" || k === "water") { ctx.fillStyle = k === "bowl" ? "#7c2d12" : "#0284c7"; ctx.beginPath(); ctx.ellipse(x, y, w * 0.32, h * 0.25, 0, 0, Math.PI * 2); ctx.fill(); }
+  if (k === "tub") { ctx.fillStyle = "#7dd3fc"; roundRect(ctx, x - w / 2 + 6, y - h / 2 + 6, w - 12, h - 12, 8); ctx.fill(); }
+  if (k === "plant") { ctx.fillStyle = "#15803d"; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x + Math.cos(i * 1.3) * w * 0.25, y - h * 0.2 + Math.sin(i * 1.3) * h * 0.2, w * 0.2, 0, Math.PI * 2); ctx.fill(); } }
+  if (k === "lamp") { ctx.fillStyle = "rgba(253,224,71,.35)"; ctx.beginPath(); ctx.arc(x, y, w * 1.4, 0, Math.PI * 2); ctx.fill(); }
+  if (k === "tv") { ctx.fillStyle = "#38bdf8"; ctx.fillRect(x - w / 2 + 4, y - h / 2 + 3, w - 8, h - 6); }
+  if (k === "toys") { ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.arc(x - w * 0.15, y - h * 0.5, 6 * sc, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#22c55e"; ctx.fillRect(x + w * 0.05, y - h * 0.65, 9 * sc, 9 * sc); }
+  if (k === "rug") { ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineWidth = 3; roundRect(ctx, x - w / 2 + 8, y - h / 2 + 8, w - 16, h - 16, 6); ctx.stroke(); }
+  ctx.restore();
+}
+function drawBuilding(ctx, P, key) {
+  if (!P.roof) {
+    // parks
+    roundRect(ctx, P.x, P.y, P.w, P.h, 24); ctx.fillStyle = P.c; ctx.fill();
+    if (key === "beach") {
+      ctx.fillStyle = "#38bdf8"; roundRect(ctx, P.x + P.w * 0.55, P.y, P.w * 0.45, P.h, 24); ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(P.x + P.w * 0.6, P.y + 50 + i * 80 + Math.sin(t * 2 + i) * 8); ctx.quadraticCurveTo(P.x + P.w * 0.75, P.y + 30 + i * 80, P.x + P.w * 0.95, P.y + 50 + i * 80); ctx.stroke(); }
+      ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(P.x + 90, P.y + 120, 40, Math.PI, 0); ctx.fill();
+    }
+    if (key === "playground") {
+      ctx.fillStyle = "#f97316"; ctx.fillRect(P.x + 40, P.y + 50, 90, 16); ctx.fillStyle = "#3b82f6"; ctx.fillRect(P.x + 180, P.y + 60, 20, 120);
+      ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.moveTo(P.x + 200, P.y + 60); ctx.lineTo(P.x + 300, P.y + 200); ctx.lineTo(P.x + 280, P.y + 210); ctx.lineTo(P.x + 200, P.y + 90); ctx.fill();
+      ctx.strokeStyle = "#78350f"; ctx.lineWidth = 4; ctx.strokeRect(P.x + 50, P.y + 130, 90, 80);
+    }
+    if (key === "camp") {
+      for (const [dx, dy, c] of [[80, 90, "#f97316"], [240, 110, "#3b82f6"]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(P.x + dx - 50, P.y + dy + 40); ctx.lineTo(P.x + dx, P.y + dy - 40); ctx.lineTo(P.x + dx + 50, P.y + dy + 40); ctx.fill(); }
+      ctx.fillStyle = "#78350f"; ctx.fillRect(P.x + 150, P.y + 190, 40, 10);
+      ctx.fillStyle = `rgba(249,115,22,${0.7 + 0.3 * Math.sin(t * 12)})`; ctx.beginPath(); ctx.moveTo(P.x + 155, P.y + 190); ctx.lineTo(P.x + 170, P.y + 160); ctx.lineTo(P.x + 185, P.y + 190); ctx.fill();
+    }
+    label(ctx, P.n, P.x + P.w / 2, P.y - 16, "#fff", 18);
+    return;
+  }
+  ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.fillRect(P.x + 8, P.y + 10, P.w, P.h);
+  ctx.fillStyle = P.c; ctx.fillRect(P.x, P.y, P.w, P.h);
+  ctx.fillStyle = P.roof; ctx.fillRect(P.x - 10, P.y - 20, P.w + 20, 50);
+  ctx.fillStyle = "rgba(255,255,255,.6)";
+  for (let i = 0; i < 3; i++) ctx.fillRect(P.x + 30 + i * (P.w - 60) / 2 - 22, P.y + 70, 44, 40);
+  ctx.fillStyle = "#78350f"; ctx.fillRect(P.x + P.w / 2 - 36, P.y + P.h - 70, 72, 70);
+  ctx.fillStyle = "#fde68a"; ctx.fillRect(P.x + P.w / 2 - 36, P.y + P.h - 8, 72, 8);
+  label(ctx, P.n, P.x + P.w / 2, P.y + 5, "#fff", 20);
+}
+function draw() {
+  const ctx = view.ctx;
+  view.begin();
+  ctx.fillStyle = "#7cc36a"; ctx.fillRect(-2000, -2000, WW + 4000, WH + 4000);
+  ctx.fillStyle = "#86cf73"; for (let x = 0; x < WW; x += 100) for (let y = 0; y < WH; y += 100) if ((x / 100 + y / 100) % 2 === 0) ctx.fillRect(x, y, 100, 100);
+  ctx.strokeStyle = "rgba(0,0,0,.3)"; ctx.lineWidth = 8; ctx.strokeRect(0, 0, WW, WH);
+  // roads
+  ctx.fillStyle = "#9ca3af"; ctx.fillRect(0, 560, WW, 90); ctx.fillRect(0, 1090, WW, 80); ctx.fillRect(1230, 560, 90, 620);
+  ctx.fillStyle = "#f8fafc"; for (let x = 20; x < WW; x += 80) { ctx.fillRect(x, 602, 40, 6); ctx.fillRect(x, 1127, 40, 6); }
+  // fountain
+  ctx.fillStyle = "#e5e7eb"; ctx.beginPath(); ctx.arc(FOUNTAIN.x, FOUNTAIN.y, 70, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#38bdf8"; ctx.beginPath(); ctx.arc(FOUNTAIN.x, FOUNTAIN.y, 56, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.8)"; for (let i = 0; i < 6; i++) { const a = t * 2 + i; ctx.beginPath(); ctx.arc(FOUNTAIN.x + Math.cos(a) * 18, FOUNTAIN.y - 10 + Math.sin(a * 2) * 6, 4, 0, Math.PI * 2); ctx.fill(); }
+  label(ctx, "⛲ Fountain", FOUNTAIN.x, FOUNTAIN.y - 90, "#fff", 16);
+  // trees
+  for (let i = 0; i < 26; i++) { const x = (i * 397) % WW, y = 700 + ((i * 211) % 360); if (Math.abs(x - 1275) < 120 || (x > 2050 && y > 700)) continue; ctx.fillStyle = "#166534"; ctx.beginPath(); ctx.arc(x, y, 26, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#22c55e"; ctx.beginPath(); ctx.arc(x - 6, y - 6, 18, 0, Math.PI * 2); ctx.fill(); }
+  for (const [k, P] of Object.entries(PLACES)) drawBuilding(ctx, P, k);
+  // your house
+  const H = HOUSE;
+  ctx.fillStyle = "#fef3c7"; ctx.fillRect(H.x, H.y, H.w, H.h);
+  ctx.fillStyle = "rgba(180,83,9,.15)"; for (let y = H.y; y < H.y + H.h; y += 30) ctx.fillRect(H.x, y, H.w, 2);
+  ctx.strokeStyle = "#92400e"; ctx.lineWidth = 10; ctx.strokeRect(H.x, H.y, H.w, H.h);
+  ctx.fillStyle = "#fef3c7"; ctx.fillRect(H.x + H.w / 2 - 40, H.y + H.h - 6, 80, 12);
+  label(ctx, `🏠 ${G.profile?.username || "Your"}'s House`, H.x + H.w / 2, H.y - 18, "#fde047", 18);
+  for (const f of S.furn) drawFurn(ctx, f.k, H.x + f.x, H.y + f.y);
+  // where the current need is
+  if (need) for (const s of needSpot(need.k)) {
+    ctx.strokeStyle = `rgba(250,204,21,${0.5 + 0.4 * Math.sin(t * 5)})`; ctx.lineWidth = 5; ctx.setLineDash([12, 10]);
+    ctx.beginPath(); ctx.arc(s.x, s.y, Math.min(140, s.r * 0.8), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // people
+  const people = [];
+  const eq = equipped();
+  const riding = S.ride && eq && !isEgg(eq) && (eq.ride || eq.fly);
+  people.push({ y: me.y, f: () => {
+    if (riding) { drawPet(ctx, eq, me.x, me.y + 6, 70, t, me.moving); drawPerson(ctx, G.profile?.avatar, me.x, me.y - 22, 44, G.profile?.username, { nameColor: "#fde047" }); }
+    else {
+      if (S.vOn) drawVehicle(ctx, S.vOn, me.x, me.y, me.moving);
+      drawPerson(ctx, G.profile?.avatar, me.x, me.y - (S.vOn ? 8 : 0), 46, G.profile?.username || "You", { moving: me.moving && !S.vOn, nameColor: "#fde047" });
+    }
+    if (need) { const N = NEEDS[need.k]; ctx.fillStyle = "#fff"; roundRect(ctx, me.x - 22, me.y - 106, 44, 34, 10); ctx.fill(); label(ctx, N.icon, me.x, me.y - 89, "#000", 20); if (need.prog > 0) { ctx.fillStyle = "#22c55e"; ctx.fillRect(me.x - 22, me.y - 70, 44 * Math.min(1, need.prog / 4), 5); } }
+  } });
+  if (eq && !riding) people.push({ y: pet.y, f: () => {
+    if (isEgg(eq)) return drawEgg(ctx, eq, pet.x, pet.y, 40, t);
+    if (!trick) return drawPet(ctx, eq, pet.x, pet.y, 60, t, pet.moving);
+    // doing a trick: hop, spin, wiggle or flip
+    const k = trick.t / 1.2, up = Math.sin(k * Math.PI);
+    ctx.save();
+    const lift = trick.i === 0 ? 0 : trick.i === 5 ? up * 70 : up * (trick.i === 4 ? 46 : 26);
+    ctx.translate(pet.x, pet.y - 25 - lift);
+    if (trick.i === 2) ctx.scale(Math.cos(k * Math.PI * 4), 1);
+    if (trick.i === 3) ctx.rotate(Math.sin(k * Math.PI * 6) * 0.3);
+    if (trick.i === 4 || trick.i === 5) ctx.rotate(k * Math.PI * 2);
+    if (trick.i === 0) ctx.scale(1, 0.85);
+    drawPet(ctx, eq, 0, 25, 60, t, false);
+    ctx.restore();
+    if (trick.i === 5) for (let j = 0; j < 7; j++) { ctx.fillStyle = `hsl(${j * 50},90%,60%)`; ctx.beginPath(); ctx.arc(pet.x + Math.cos(k * 6 + j) * 40, pet.y - 40 - lift + Math.sin(k * 6 + j) * 40, 5, 0, 7); ctx.fill(); }
+  } });
+  if (room) for (const [, o] of room.others) {
+    if (!room.live(o)) continue;
+    const pd = Array.isArray(o.d.pet) ? o.d.pet : null;
+    people.push({ y: o.y, f: () => {
+      if (pd && o.d.ride && PETS[pd[0]]) { drawPet(ctx, { k: pd[0], xp: pd[1], neon: pd[2], fly: pd[3] }, o.x, o.y + 6, 70, t, !!o.d.mv); drawPerson(ctx, o.d.a, o.x, o.y - 22, 44, o.d.n); }
+      else {
+        if (o.d.veh) drawVehicle(ctx, o.d.veh, o.x, o.y, !!o.d.mv);
+        drawPerson(ctx, o.d.a, o.x, o.y - (o.d.veh ? 8 : 0), 46, o.d.n || "Player", { moving: !!o.d.mv && !o.d.veh });
+        if (pd && PETS[pd[0]]) drawPet(ctx, { k: pd[0], xp: pd[1], neon: pd[2], fly: pd[3] }, o.x + 34, o.y + 6, 60, t, !!o.d.mv);
+        else if (pd && String(pd[0]).startsWith("egg:")) drawEgg(ctx, { k: String(pd[0]).slice(4) }, o.x + 30, o.y + 6, 40, t);
+      }
+    } });
+  }
+  people.sort((a, b) => a.y - b.y).forEach(p => p.f());
+  if (placing) { ctx.strokeStyle = "#fde047"; ctx.lineWidth = 4; ctx.setLineDash([10, 8]); ctx.strokeRect(H.x + 8, H.y + 8, H.w - 16, H.h - 16); ctx.setLineDash([]); }
+  pops.draw(ctx);
+  // night: the town gets dark, with a warm light around you
+  const dk = darkness();
+  if (dk > 0.01) {
+    view.screen();
+    const sx = (me.x - view.cam.x) * view.cam.zoom + view.W / 2, sy = (me.y - view.cam.y) * view.cam.zoom + view.H / 2;
+    const g = ctx.createRadialGradient(sx, sy - 20, 40 * view.cam.zoom, sx, sy - 20, 320 * view.cam.zoom);
+    g.addColorStop(0, "rgba(10,15,50,0)"); g.addColorStop(1, `rgba(10,15,50,${dk})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, view.W, view.H);
+  }
+}
+function drawVehicle(ctx, k, x, y, moving) {
+  const v = VEHICLES.find(q => q.k === k); if (!v) return;
+  const wob = moving ? Math.sin(t * 20) * 1.2 : 0;
+  ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(x, y + 4, 30, 7, 0, 0, 7); ctx.fill();
+  if (k === "scooter") { ctx.fillStyle = v.c; roundRect(ctx, x - 26, y - 4 + wob, 52, 8, 4); ctx.fill(); ctx.fillStyle = "#111827"; ctx.fillRect(x + 18, y - 34, 4, 32); ctx.fillRect(x + 12, y - 36, 16, 4); for (const dx of [-20, 20]) { ctx.beginPath(); ctx.arc(x + dx, y + 4, 5, 0, 7); ctx.fill(); } }
+  else if (k === "kart") { ctx.fillStyle = v.c; roundRect(ctx, x - 32, y - 14 + wob, 64, 22, 8); ctx.fill(); ctx.fillStyle = "#111827"; for (const dx of [-24, 24]) { ctx.fillRect(x + dx - 6, y - 2, 12, 12); } ctx.fillStyle = "#fde047"; ctx.fillRect(x + 26, y - 10, 6, 5); }
+  else { ctx.save(); ctx.shadowColor = v.c; ctx.shadowBlur = 18; ctx.fillStyle = v.c; ctx.beginPath(); ctx.ellipse(x, y - 4 + Math.sin(t * 4) * 2, 34, 9, 0, 0, 7); ctx.fill(); ctx.restore(); ctx.fillStyle = "#e9d5ff"; ctx.fillRect(x - 20, y - 6, 40, 3); }
+}
+
+// ---------------- loop ----------------
+let last = performance.now(), hudT = 0, tradeT = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!ready) return;
+  t += dt;
+  moveMe(dt);
+  // needs (only while you have a pet or egg out)
+  const eq = equipped();
+  if (eq) {
+    if (!need) { needTimer -= dt; if (needTimer <= 0) newNeed(); }
+    else if (atNeed()) { need.prog += dt; if (need.prog >= 4) finishTask(false); }
+    else need.prog = Math.max(0, need.prog - dt * 2);
+  } else need = null;
+  if (room) { room.smooth(dt); room.send({ x: Math.round(me.x), y: Math.round(me.y), mv: me.moving ? 1 : 0 }); tradeT -= dt; if (tradeT <= 0) { tradeT = 0.4; checkTrade(); } }
+  action = placing ? null : findAction();
+  const pr = $("prompt");
+  pr.classList.toggle("show", !!action);
+  if (action) pr.querySelector("span").textContent = action.text;
+  if (input.keyPressed("KeyE")) use();
+  if (input.keyPressed("KeyP")) openPanel("pets");
+  if (input.keyPressed("KeyT")) doTrick();
+  if (input.keyPressed("KeyV")) toggleVehicle();
+  if (trick) { trick.t += dt; if (trick.t >= 1.2) trick = null; }
+  payT -= dt;
+  if (payT <= 0) payday();
+  if (input.keyPressed("Escape")) { closePanel(); placing = null; $("placing").style.display = "none"; }
+  input.endFrame();
+  pops.step(dt);
+  if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) $("banner").classList.remove("show"); }
+  view.follow(me.x, me.y, dt, { w: WW, h: WH });
+  draw();
+  hudT -= dt;
+  if (hudT <= 0) {
+    hudT = 0.25;
+    $("bucks").textContent = "$" + short(S.bucks) + " Bucks";
+    $("petInfo").textContent = eq ? (isEgg(eq) ? `🥚 ${EGGS.find(q => q.k === eq.k).n} · ${eq.done || 0}/${EGGS.find(q => q.k === eq.k).tasks} tasks` : `🐾 ${petTitle(eq)} · ${ageName(eq)}`) : "No pet out (press P)";
+    $("task").textContent = need ? `${NEEDS[need.k].icon} ${NEEDS[need.k].n}: ${NEEDS[need.k].text}` : eq ? "😊 Your pet is happy" : S.pets.length || S.eggs.length ? "Take a pet out to do tasks" : "🥚 Go to the Nursery and buy an egg!";
+  }
+}
+
+async function save() {
+  if (!G.user) return;
+  S.last = Date.now();
+  await writeSave(S);
+  dirty = false;
+  submitScore(Math.floor(S.earned));
+}
+setInterval(() => { if (dirty) save(); }, 10000);
+addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") save(); });
+addEventListener("pagehide", () => { save(); room?.leave(); });
+
+startGame("pets", async () => {
+  const saved = await loadSave();
+  if (saved) {
+    S = { ...fresh(), ...saved, firsts: saved.firsts || {} };
+    const arr = v => (Array.isArray(v) ? v : Object.values(v || {}));
+    S.pets = arr(saved.pets).filter(p => p && PETS[p.k]);
+    S.eggs = arr(saved.eggs).filter(e => e && EGGS.some(q => q.k === e.k));
+    S.furn = arr(saved.furn).filter(f => f && FURN[f.k]);
+  }
+  me.x = HOUSE.x + HOUSE.w / 2; me.y = HOUSE.y + HOUSE.h + 40;
+  pet.x = me.x + 30; pet.y = me.y;
+  const prof = G.profile;
+  room = joinRoom("pets", G.user.uid, { n: prof.username || "Player", a: prof.avatar || null, x: Math.round(me.x), y: Math.round(me.y), pet: null, ride: 0, tr: null });
+  sendPet();
+  view.cam.x = me.x; view.cam.y = me.y;
+  onPasses(() => {});
+  ready = true;
+  // paychecks keep coming while you're in another tab
+  onBackgroundTime(secs => { payT -= secs; while (payT <= 0) payday(true); });
+  $("loading").style.display = "none";
+  if (!saved) setTimeout(() => openPanel("help"), 600);
+});
+// (used by the automated tests)
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__pets = { doTrick, openGift, toggleVehicle, darkness, get S() { return S; }, me, pet, get need() { return need; }, set need(v) { need = v; }, get action() { return action; }, use, get trade() { return trade; }, PLACES, HOUSE, finishTask, newNeed };
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

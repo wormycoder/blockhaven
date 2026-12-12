@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blockhaven Studio · Uploaded game</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='9' y='3' width='14' height='12' rx='3' fill='%237da2ff'/%3E%3Crect x='3' y='15' width='26' height='14' rx='3.5' fill='%234f7cff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/studio.css">
+<script src="js/rescue.js"></script>
+<style>
+  .sf-main { display: grid; grid-template-columns: 1fr 330px; height: calc(100vh - 52px); }
+  .sf-play { display: flex; flex-direction: column; min-width: 0; background: #0d0e12; }
+  .sf-tools { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--bg2); flex-wrap: wrap; }
+  .sf-tools .sp { flex: 1; }
+  .sf-tools small { color: var(--muted); font-weight: 700; }
+  .sf-stage { flex: 1; position: relative; min-height: 0; }
+  .sf-stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+  .sf-side { overflow-y: auto; padding: 14px; border-left: 1px solid var(--line); background: var(--bg2); }
+  .sf-side h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; }
+  .sf-side h3:first-child { margin-top: 0; }
+  .sf-file { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .sf-file .ic { font-size: 28px; }
+  .sf-file b { display: block; word-break: break-all; }
+  .sf-file small { color: var(--muted); font-weight: 700; }
+  .sf-side textarea { width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; color: var(--text); font: inherit; font-weight: 700; padding: 10px; resize: vertical; }
+  .sf-note { color: var(--muted); font-weight: 700; font-size: 12px; line-height: 1.45; margin: 8px 0 0; }
+  .sf-errors { margin-top: 8px; font: 700 12px ui-monospace, monospace; color: #fca5a5; white-space: pre-wrap; max-height: 120px; overflow: auto; }
+  .sf-drop { position: fixed; inset: 0; z-index: 50; background: rgba(79,124,255,.25); border: 4px dashed #7da2ff; display: none; align-items: center; justify-content: center; font: 900 26px inherit; color: #fff; }
+  .sf-drop.on { display: flex; }
+  @media (max-width: 800px) { .sf-main { grid-template-columns: 1fr; height: auto; } .sf-stage { height: 60vh; flex: none; } .sf-side { border-left: 0; } }
+</style>
+</head>
+<body class="studio">
+<header class="st-bar">
+  <a class="st-home" href="index.html" title="Back to the site"><span id="st-logo"></span><b>Studio</b></a>
+  <input id="st-title" class="st-title" maxlength="50" placeholder="Untitled game" aria-label="Game title">
+  <span class="st-status" id="st-status"></span>
+  <div class="st-actions">
+    <a class="st-btn" href="create.html">← Experiences</a>
+    <button class="st-btn" id="st-save">Save</button>
+    <button class="st-btn st-pub" id="st-publish">Publish</button>
+  </div>
+</header>
+<div class="sf-main">
+  <section class="sf-play">
+    <div class="sf-tools">
+      <button class="st-btn" id="sf-restart" title="Start the game again">↻ Restart</button>
+      <label class="st-btn">⬆ Replace the file<input type="file" id="sf-file" accept=".html,.htm,.zip,.sb3" hidden></label>
+      <span class="sp"></span>
+      <small id="sf-hint">This is a test play. Your saves here stay in this browser.</small>
+    </div>
+    <div class="sf-stage" id="sf-stage"></div>
+  </section>
+  <aside class="sf-side">
+    <h3>The game file</h3>
+    <div class="sf-file" id="sf-info"></div>
+    <div class="sf-errors" id="sf-errors" hidden></div>
+    <h3>Description</h3>
+    <textarea id="sf-desc" rows="4" maxlength="400" placeholder="What is your game about? How do you play?"></textarea>
+    <h3>Thumbnail</h3>
+    <div id="st-thumb"></div>
+    <p class="sf-note">“Use current view” takes a picture of the game while it plays. Some 3D games show up black: upload a picture instead.</p>
+    <h3>How it runs</h3>
+    <p class="sf-note">Uploaded games run in a locked box (a sandboxed frame), so they can't touch anyone's account or Bricks. Saves (localStorage) still work: each player's saves stay on their own device.
+      Games that need their own server, or other files from the internet, may not work here.</p>
+  </aside>
+</div>
+<div class="sf-drop" id="sf-drop">Drop the .html, .zip or .sb3 file to replace the game</div>
+<div class="loading-overlay" id="loading" style="position:fixed">Opening your game…</div>
+<div class="modal-back" id="modal-back"><div class="modal narrow" id="modal"></div></div>
+<div class="toast-wrap" id="toasts"></div>
+<script type="module" src="js/studio-file.js"></script>
+</body>
+</html>

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Play</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <div id="world" class="world-host"></div>
+  <div class="hud-top"><div id="timer" hidden>0.00</div><div id="stage" hidden></div><div id="coins" hidden></div></div>
+  <div class="hud-left panel"><h3 id="plist-title">Players</h3><ul class="plist" id="plist"></ul></div>
+  <button class="toggle-lb btn btn-ghost btn-sm" id="toggle-lb" hidden>🏆</button>
+  <div class="hud-right panel" id="lb" hidden></div>
+  <div class="game-hint" id="g-hint" hidden></div>
+  <div class="game-message" id="g-message" hidden></div>
+  <div class="game-stats" id="g-stats" hidden></div>
+  <div class="game-console" id="g-console"></div>
+  <div class="hint" id="hint">WASD / arrows to move · Space to jump · Drag to look · Scroll to zoom · R to reset</div>
+  <div class="flash" id="flash"></div>
+  <div class="overlay" id="win" hidden><div class="box">
+    <h2>Finished!</h2>
+    <div class="big" id="win-time">0.00s</div>
+    <p id="win-extra"></p>
+    <p id="win-pb">Saving…</p>
+    <div class="row-btns"><a class="btn btn-ghost" href="../index.html">Leave</a><button class="btn btn-green" id="again">Play again</button></div>
+  </div></div>
+  <div class="loading-overlay" id="loading">Loading…</div>
+</div>
+<script type="module">
+import { startGame, submitScore, reward, mountLeaderboard, toast, esc, G, hasPass } from "../js/game-common.js";
+import { db, ref, get } from "../js/firebase.js";
+import { gameById, userGame } from "../js/catalog.js";
+import { getMap } from "../js/maps.js";
+import { startWorld, CAMERA_MODES, registerMedia } from "../js/engine.js";
+import { buyPass } from "../js/economy.js";
+import { staffTag } from "../js/owner.js";   // (🏷️ tags next to names in the Players list)
+import { createFx, sfx } from "../js/fx.js";
+
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+const fail = msg => { $("loading").textContent = msg; };
+
+async function load() {
+  if (q.get("map")) {
+    const game = gameById(q.get("map")), map = getMap(q.get("map"));
+    if (!game || !map) return fail("That game doesn't exist.");
+    return { game, map };
+  }
+  const id = q.get("id");
+  if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) return fail("That game doesn't exist.");
+  try {
+    const [meta, map] = await Promise.all([get(ref(db, `ugc/games/${id}`)), get(ref(db, `ugc/maps/${id}`))]);
+    if (!meta.exists() || !map.exists()) return fail("This game was removed or doesn't exist.");
+    return { game: userGame(id, meta.val()), map: map.val() };
+  } catch (e) { console.error(e); return fail("Couldn't load this game."); }
+}
+
+const loaded = await load();
+if (loaded && (loaded.map.kind === "html" || loaded.map.kind === "sb3")) {
+  // 📦 a game uploaded to Studio as an HTML page, a zip or a Scratch project: it plays in a locked frame (filegame.js)
+  const { game, map } = loaded;
+  startGame(game, async () => {
+    const { mountFileGame } = await import("../js/filegame.js");
+    document.body.classList.add("file-game");
+    for (const id of ["hint", "timer", "stage", "coins", "lb", "toggle-lb"]) $(id).hidden = true;
+    $("hint").style.display = "none";
+    const host = document.createElement("div"); host.className = "fg-host"; $("world").appendChild(host);
+    mountFileGame(host, map, { saveKey: `bh-filesave-${game.id}` });
+    $("loading").style.display = "none";
+  });
+} else if (loaded) {
+  const { game, map } = loaded;
+  startGame(game, async () => {
+    let startT = 0, running = false, deaths = 0, world, lua = null, fx = null;
+    // little bursts of cubes at your feet (checkpoints, coins, the finish)
+    const pop = (color, n) => { if (!fx || !world?.player) return; const p = world.player.pos; fx.burst(p.x, p.y + 1.2, p.z, color, n, 8); };
+    const splitKey = `bh_splits_${game.id}_${G.user.uid}`;
+    let splits = {};
+    try { splits = JSON.parse(localStorage.getItem(splitKey)) || {}; } catch {}
+    const perk = k => hasPass(k) || (game.passes || []).some(p => p.perk === k && hasPass(p.id));
+    const advanced = !!map.adv;
+    registerMedia(map.assets);   // uploaded textures, 3D models and pictures (see js/media.js)
+    const parts = advanced ? [] : (Array.isArray(map.parts) ? map.parts : Object.values(map.parts || {}));
+    const hasFinish = advanced ? game.hasFinish : parts.some(p => p && p.t === "finish") || map.settings?.win === "coins";
+    if (hasFinish) { $("timer").hidden = false; $("lb").hidden = false; $("toggle-lb").hidden = false; mountLeaderboard($("lb"), "Fastest times"); }
+    if (map.settings?.cam && map.settings.cam !== "third") $("hint").textContent += map.settings.cam === "first" ? " · First person" : " · Zoom all the way in for first person";
+
+    const consoleEl = $("g-console");
+    const logLine = (kind, text) => {
+      const d = document.createElement("div"); d.className = kind; d.textContent = text; consoleEl.appendChild(d);
+      while (consoleEl.children.length > 200) consoleEl.firstChild.remove();
+      consoleEl.scrollTop = consoleEl.scrollHeight;
+      if (kind === "error") console.warn("[game script]", text);
+    };
+    addEventListener("keydown", e => { if (e.code === "F9") { e.preventDefault(); consoleEl.classList.toggle("show"); } });
+
+    const hooks = {
+      onStart() { running = true; startT = performance.now(); },
+      onDeath() {
+        deaths++;
+        sfx("hurt", 0.35);
+        const f = $("flash"); f.style.transition = "none"; f.style.opacity = ".55";
+        requestAnimationFrame(() => { f.style.transition = "opacity .6s"; f.style.opacity = "0"; });
+      },
+      onCheckpoint(n, total) {
+        sfx("ding"); pop(0x4ade80, 22);
+        $("stage").hidden = false;
+        // split time: how this run compares to your best at this checkpoint
+        if (!running) { toast(`Checkpoint ${n}/${total}!`); $("stage").textContent = `Checkpoint ${n}/${total}`; return; }
+        const ms = performance.now() - startT, best = splits[n], diff = best == null ? null : (ms - best) / 1000;
+        $("stage").innerHTML = `Checkpoint ${n}/${total} · ${(ms / 1000).toFixed(2)}s${diff == null ? "" : ` <span style="color:${diff <= 0 ? "#4ade80" : "#f87171"}">${diff <= 0 ? "−" : "+"}${Math.abs(diff).toFixed(2)}</span>`}`;
+        if (best == null || ms < best) { splits[n] = ms; try { localStorage.setItem(splitKey, JSON.stringify(splits)); } catch {} }
+      },
+      onCoin(n, total) { sfx("coin"); pop(0xfde047, 12); $("coins").hidden = false; $("coins").textContent = `🪙 ${n}/${total}`; if (n === total && total) { toast("You found every coin!"); reward(5, "All coins"); } },
+      onMessage(kindOrText, text) {
+        if (text === undefined) return toast(esc(kindOrText)); // message pads in Beginner games
+        const el = $(kindOrText === "hint" ? "g-hint" : "g-message"); el.hidden = !text; el.textContent = text;
+      },
+      onStats(list) {
+        const el = $("g-stats");
+        el.hidden = !list.length;
+        el.innerHTML = `<table><tr><th>${esc(G.profile.username)}</th></tr>${list.map(s => `<tr><td>${esc(s.n)}</td><td><b>${esc(s.v)}</b></td></tr>`).join("")}</table>`;
+      },
+      onOutput: logLine,
+      ownsPass: id => hasPass(String(id)),
+      promptPass(id, done) {
+        const p = (game.passes || []).find(x => x.id === String(id));
+        if (!p) { logLine("warning", `MarketplaceService: no gamepass with ID "${id}"`); return done(false); }
+        if (hasPass(p.id)) return done(true);
+        if (!confirm(`Buy the "${p.name}" gamepass for ${p.price} Bricks?`)) return done(false);
+        buyPass(G.user, G.profile, game, p).then(() => done(true), err => { toast(esc(err.message), "err"); done(false); });
+      },
+      async onFinish() {
+        running = false;
+        sfx("win");
+        for (let k = 0; k < 4; k++) setTimeout(() => pop([0xffd54a, 0xf472b6, 0x60a5fa, 0x4ade80][k], 26), k * 180);
+        const ms = Math.round(performance.now() - startT);
+        $("timer").textContent = (ms / 1000).toFixed(2);
+        $("win-time").textContent = (ms / 1000).toFixed(2) + "s";
+        $("win-extra").textContent = `${deaths} fall${deaths === 1 ? "" : "s"}${world?.coinsTotal ? ` · ${world.coins}/${world.coinsTotal} coins` : ""}`;
+        $("win-pb").textContent = "Saving…";
+        $("win").hidden = false;
+        if (!hasFinish) { $("win-pb").textContent = ""; return; }
+        const r = await submitScore(ms);
+        reward(r.prev == null ? 25 : 10, r.prev == null ? "First clear!" : "Cleared");
+        $("win-pb").textContent = r.better ? (r.prev == null ? "You're on the leaderboard!" : `New personal best! (was ${(r.prev / 1000).toFixed(2)}s)`) : `Your best: ${(r.prev / 1000).toFixed(2)}s`;
+      },
+      onPlayers(names, uids = []) {
+        const all = [`<li class="me">${esc(G.profile.username)}${staffTag(G.user?.uid)}</li>`, ...names.map((n, i) => `<li>${esc(n)}${staffTag(uids[i])}</li>`)];
+        $("plist-title").textContent = `Players (${all.length})`;
+        $("plist").innerHTML = all.join("");
+      },
+      onFrame(dt) { if (running) $("timer").textContent = ((performance.now() - startT) / 1000).toFixed(2); fx?.step(dt); },
+    };
+    const common = { settings: map.settings, avatar: G.profile.avatar, name: G.profile.username, room: `rooms/${game.id}`, uid: G.user.uid,
+      speedMul: () => (perk("speed") ? 1.3 : 1), doubleJump: () => perk("jump"), hooks };
+    try {
+      if (advanced) {
+        $("loading").textContent = "Loading scripts…";
+        const { runLuaGame } = await import("../js/luau.js");
+        lua = await runLuaGame($("world"), { ...common, tree: { ...map.adv, sky: map.settings?.sky }, assets: map.assets });
+        world = lua.world;
+      } else {
+        world = await startWorld($("world"), { ...common, parts });
+      }
+    } catch (e) { console.error(e); return fail(advanced ? "Couldn't start this game's scripts. Check your connection and try again." : "Your browser doesn't support WebGL, so this 3D game can't run here."); }
+    try { fx = createFx(world.THREE, world.scene); } catch {}
+    $("plist").innerHTML = `<li class="me">${esc(G.profile.username)}</li>`;
+    if (world.coinsTotal) { $("coins").hidden = false; $("coins").textContent = `🪙 0/${world.coinsTotal}`; }
+    $("again").onclick = () => {
+      $("win").hidden = true; deaths = 0; running = false; $("timer").textContent = "0.00"; $("stage").hidden = true;
+      if (advanced) { location.reload(); return; }
+      world.reset(); if (world.coinsTotal) $("coins").textContent = `🪙 0/${world.coinsTotal}`;
+    };
+    $("toggle-lb").onclick = () => $("lb").classList.toggle("show");
+    setTimeout(() => { $("hint").style.opacity = "0"; }, 12000);
+    $("loading").style.display = "none";
+    if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__play = { world };   // (for automated tests)
+  });
+}
+</script>
+</body>
+</html>

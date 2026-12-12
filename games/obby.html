@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tower of Lava Obby</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  #c { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #c:active { cursor: grabbing; }
+  .hud-top { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 5; pointer-events: none; }
+  .hud-top div { white-space: nowrap; background: rgba(10,11,14,.72); border-radius: 12px; padding: 6px 14px; font-weight: 900; font-size: 20px; }
+  #timer { font-variant-numeric: tabular-nums; min-width: 96px; text-align: center; }
+  #stage { color: var(--gold); font-size: 16px !important; display: flex; align-items: center; }
+  .hud-left { position: absolute; top: 12px; left: 12px; width: 200px; z-index: 5; max-height: 40%; overflow: auto; }
+  .hud-right { position: absolute; top: 12px; right: 12px; width: 240px; z-index: 5; }
+  .plist { list-style: none; font-weight: 800; font-size: 14px; }
+  .plist li { padding: 4px 6px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plist li.me { color: #8fb0ff; }
+  .hint { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); background: rgba(10,11,14,.7); border-radius: 10px; padding: 8px 14px; font-weight: 800; font-size: 13px; color: #cfd2db; z-index: 5; white-space: nowrap; transition: opacity 1s; }
+  #gems { color: #67e8f9; font-size: 16px !important; display: flex; align-items: center; }
+  .split { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); z-index: 5; font-weight: 900; font-size: 18px; padding: 4px 12px; border-radius: 10px; background: rgba(10,11,14,.72); opacity: 0; transition: opacity .4s; pointer-events: none; }
+  .split.show { opacity: 1; }
+  .split .good { color: #4ade80; } .split .bad { color: #f87171; }
+  .flash { position: absolute; inset: 0; background: #ff3b1f; opacity: 0; pointer-events: none; transition: opacity .5s; z-index: 6; }
+  .toggle-lb { position: absolute; top: 12px; right: 12px; z-index: 6; display: none; }
+  .touch { position: absolute; inset: 0; pointer-events: none; z-index: 7; display: none; }
+  .joy { position: absolute; left: 24px; bottom: 28px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.25); pointer-events: auto; touch-action: none; }
+  .knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: rgba(255,255,255,.55); }
+  .jump { position: absolute; right: 28px; bottom: 40px; width: 92px; height: 92px; border-radius: 50%; background: rgba(255,255,255,.2); border: 2px solid rgba(255,255,255,.35); font-weight: 900; font-size: 16px; pointer-events: auto; touch-action: none; }
+  body.touch-ui .touch { display: block; }
+  body.touch-ui .hint { display: none; }
+  @media (max-width: 820px) {
+    .hud-left { display: none; }
+    .hud-right { display: none; top: 56px; }
+    .hud-right.show { display: block; }
+    .toggle-lb { display: grid; }
+    .hud-top { top: 10px; }
+  }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <canvas id="c"></canvas>
+  <div class="hud-top"><div id="timer">0.00</div><div id="stage">Stage 1/8</div><div id="gems">💎 0/8</div></div>
+  <div class="split" id="split"></div>
+  <div class="hud-left panel"><h3 id="plist-title">Players</h3><ul class="plist" id="plist"></ul></div>
+  <button class="toggle-lb btn btn-ghost btn-sm" id="toggle-lb">🏆</button>
+  <div class="hud-right panel" id="lb"></div>
+  <div class="hint" id="hint">WASD / arrows to move · Space to jump · Drag to look · Scroll to zoom · R to go back to your stage</div>
+  <div class="flash" id="flash"></div>
+  <div class="touch"><div class="joy" id="joy"><div class="knob" id="knob"></div></div><button class="jump" id="jumpBtn">JUMP</button></div>
+  <div class="overlay" id="win" hidden><div class="box">
+    <h2>Tower complete!</h2>
+    <div class="big" id="win-time">0.00s</div>
+    <p id="win-deaths"></p>
+    <p id="win-pb">Saving…</p>
+    <div class="row-btns"><a class="btn btn-ghost" href="../index.html">Leave</a><button class="btn btn-green" id="again">Play again</button></div>
+  </div></div>
+  <div class="loading-overlay" id="loading">Loading the tower…</div>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { roomName } from "../js/servers.js";
+import { startGame, submitScore, reward, mountLeaderboard, toast, esc, G, hasPass, onPasses, loadSave, writeSave } from "../js/game-common.js";
+import { setHealth, hpDie, hpFull } from "../js/healthbar.js";   // ❤️ the default health bar
+import { db, ref, set, update, remove, onDisconnect, onChildAdded, onChildChanged, onChildRemoved } from "../js/firebase.js";
+import { DEFAULT_AVATAR } from "../js/avatar.js";
+import { buildAvatar, animateAvatar, chatBubble, nameTagSub, subParts } from "../js/avatar3d.js";
+import { staffTag } from "../js/owner.js";   // (🏷️ tags next to names)
+import { createFx, sfx } from "../js/fx.js";
+import { bus, setEmotePlayer } from "../js/ingame.js";
+import { poseEmote, clearEmote, EMOTES } from "../js/emotes.js";
+import { ensureAnim } from "../js/customanim.js";   // player-made emotes
+import { shiftLock } from "../js/shiftlock.js";
+import { tuneRenderer, mouseDelta, lockPointer, ANTIALIAS, shadowType } from "../js/gfx.js";
+import { attachPerf } from "../js/perf.js";
+import { serverNow } from "../js/topdown.js";       // the server's clock (computers' own clocks can be minutes off)
+import { createWatch } from "../js/anticheat.js";
+import { hack, mul, val, registerHacks, isAdminUid, adminFrame, adminCam, adminVoid } from "../js/admin.js";   // 👑 admin hacks (only with permission from the database)
+
+const $ = id => document.getElementById(id);
+
+// ---------------- renderer & scene ----------------
+const canvas = $("c");
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: ANTIALIAS });
+} catch (e) {
+  $("loading").textContent = "Your browser doesn't support WebGL, so this 3D game can't run here.";
+  throw e;
+}
+tuneRenderer(renderer);   // smoother on Chromebooks (see js/gfx.js)
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = shadowType(THREE);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fd2ff);
+scene.fog = new THREE.Fog(0x8fd2ff, 80, 230);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 600);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9a5b3c, 1.5));
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.4);
+let perf = null; queueMicrotask(() => { perf = attachPerf({ THREE, renderer, scene, camera, sun, moveSun: false }); });
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 160 });
+sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target);
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+
+// ---------------- textures ----------------
+function canvasTex(size, draw, repeat = true) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  draw(c.getContext("2d"), size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+const tileTex = canvasTex(128, (x, s) => {
+  x.fillStyle = "#ffffff"; x.fillRect(0, 0, s, s);
+  x.fillStyle = "rgba(0,0,0,.08)"; x.fillRect(0, s - 6, s, 6); x.fillRect(s - 6, 0, 6, s);
+  x.fillStyle = "rgba(255,255,255,.6)"; x.fillRect(0, 0, s, 4); x.fillRect(0, 0, 4, s);
+});
+const lavaTex = canvasTex(256, (x, s) => {
+  x.fillStyle = "#ff5014"; x.fillRect(0, 0, s, s);
+  for (let i = 0; i < 70; i++) {
+    const px = Math.random() * s, py = Math.random() * s, r = 6 + Math.random() * 26;
+    const g = x.createRadialGradient(px, py, 0, px, py, r);
+    const c = Math.random() < 0.5 ? "255,190,40" : "220,40,10";
+    g.addColorStop(0, `rgba(${c},.9)`); g.addColorStop(1, `rgba(${c},0)`);
+    x.fillStyle = g;
+    for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) { x.beginPath(); x.arc(px + ox, py + oy, r, 0, 7); x.fill(); }
+  }
+});
+
+// ---------------- world ----------------
+const lavaFloor = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshBasicMaterial({ map: lavaTex, fog: true }));
+lavaTex.repeat.set(40, 40);
+lavaFloor.rotation.x = -Math.PI / 2;
+scene.add(lavaFloor);
+
+// rock pillars + clouds for scenery
+const rockMat = new THREE.MeshLambertMaterial({ color: 0x4a3f3a });
+[[-25, 30, 6], [-18, -20, 5], [90, 20, 7], [30, 95, 6], [100, 80, 8], [-30, 80, 5], [40, -30, 7], [85, -15, 5]].forEach(([x, z, w]) => {
+  const h = 10 + Math.random() * 25;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), rockMat);
+  m.position.set(x, h / 2 - 1, z); m.rotation.y = Math.random(); scene.add(m);
+});
+const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+for (let i = 0; i < 14; i++) {
+  const g = new THREE.Group();
+  for (let j = 0; j < 3; j++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(6 + Math.random() * 8, 2 + Math.random() * 2, 5 + Math.random() * 5), cloudMat);
+    m.position.set(j * 4 - 4, Math.random(), Math.random() * 3); g.add(m);
+  }
+  g.position.set(-60 + Math.random() * 200, 34 + Math.random() * 20, -60 + Math.random() * 180);
+  scene.add(g);
+}
+
+// Course: [x, top, z, width, depth, type, options]
+const COURSE = [
+  [0, 1, 0, 10, 10, "spawn"],
+  [0, 1, 9, 3, 3], [0, 1.8, 14, 3, 3], [0, 2.6, 19, 3, 3], [3, 3.4, 23.5, 3, 3],
+  [6, 3.4, 30, 4, 10],
+  [6, 3.4, 28, 4, 1, "lava"], [6, 3.4, 32, 4, 1, "lava"],
+  [6, 3.4, 39, 5, 5, "cp"],
+  [6, 3.4, 46, 3, 3, "move", { axis: "x", range: 3.5, speed: 1.2 }],
+  [6, 3.4, 53, 3, 3, "move", { axis: "x", range: 3.5, speed: 1.2, phase: Math.PI }],
+  [6, 4.2, 59, 3, 3],
+  [11, 5, 59, 3, 3], [16, 5.8, 59, 2, 2], [21, 6.6, 59, 2, 2],
+  [28, 6.6, 59, 5, 5, "cp"],
+  [34, 6.6, 59, 2.5, 2.5, "fade"], [39, 7.2, 59, 2.5, 2.5, "fade"], [44, 7.8, 59, 2.5, 2.5, "fade"],
+  [52, 7.8, 59, 8, 1],
+  [59, 8.6, 59, 3, 3],
+  [59, 10, 54, 2, 2], [62, 11, 50, 2, 2], [59, 12, 46, 2, 2], [62, 13, 42, 2, 2],
+  [60.5, 13, 36, 5, 5, "cp"],
+  [60.5, 13, 29, 3, 3, "move", { axis: "z", range: 2, speed: 1 }],
+  [60.5, 13, 22, 5, 5, "n", { spinner: { len: 5.6, speed: 1.6 } }],
+  [60.5, 13.8, 17, 3, 3],
+  [60.5, 14.6, 12, 2, 2], [60.5, 15.6, 7, 2, 2],
+  [60.5, 15.6, 1, 6, 6, "cp"],
+  // ---- stage 5: tiny zig-zag steps back across ----
+  [53, 16.4, 1, 3, 3], [47, 17.2, 1, 2.5, 2.5], [41, 18, 1, 2.5, 2.5],
+  [33, 18, 1, 10, 4], [30.5, 18, 1, 1, 4, "lava"], [35.5, 18, 1, 1, 4, "lava"],
+  [24, 18.8, 1, 2, 2], [20, 19.6, 4, 1.6, 1.6], [16, 20.4, 1, 1.6, 1.6], [12, 21.2, 4, 1.6, 1.6],
+  [5, 21.2, 4, 5, 5, "cp"],
+  // ---- stage 6: bounce pad, spinner, swinging platforms ----
+  [5, 21.2, 11, 3, 3, "bounce"],
+  [5, 26.5, 17.5, 4, 4],
+  [5, 26.5, 25, 6, 6, "n", { spinner: { len: 6, speed: 2 } }],
+  [5, 26.5, 33, 3, 3, "move", { axis: "x", range: 3, speed: 1.4 }],
+  [5, 26.5, 40, 3, 3, "move", { axis: "x", range: 3, speed: 1.4, phase: Math.PI }],
+  [5, 26.5, 48, 5, 5, "cp"],
+  // ---- stage 7: vanishing steps, a thin beam and a reverse spinner ----
+  [11, 27.1, 48, 2.5, 2.5, "fade"], [17, 27.7, 48, 2.5, 2.5, "fade"], [23, 28.3, 48, 2.5, 2.5, "fade"], [29, 28.9, 48, 2.5, 2.5, "fade"],
+  [37, 28.9, 48, 8, 0.8],
+  [46, 28.9, 48, 7, 7, "n", { spinner: { len: 6.6, speed: -1.8 } }],
+  [55, 28.9, 48, 5, 5, "cp"],
+  // ---- stage 8: the final climb ----
+  [55, 29.7, 55, 2, 2],
+  [55, 29.7, 61, 3, 3, "bounce"],
+  [55, 35, 68, 3, 3],
+  [55, 35, 75, 3, 3, "move", { axis: "x", range: 4, speed: 1.8 }],
+  [55, 35.8, 82, 2, 2], [50, 36.6, 86, 1.6, 1.6], [45, 37.4, 82, 1.6, 1.6], [40, 38.2, 86, 1.6, 1.6],
+  [33, 38.2, 86, 8, 4], [33, 38.2, 86, 1, 4, "lava"],
+  [24, 38.2, 86, 6, 6, "finish"],
+];
+// Bounce pads throw you this fast (a normal jump is JUMP = 15)
+const BOUNCE = 26;
+const COLORS = [0x4ade80, 0x60a5fa, 0xa78bfa, 0xf472b6, 0xfbbf24, 0x2dd4bf];
+const plats = [], spinners = [], cps = [];
+
+function updateBounds(p) {
+  p.minX = p.x - p.w / 2; p.maxX = p.x + p.w / 2;
+  p.minZ = p.z - p.d / 2; p.maxZ = p.z + p.d / 2;
+}
+
+COURSE.forEach(([x, top, z, w, d, type = "n", opt = {}], i) => {
+  const lava = type === "lava";
+  const h = lava ? 0.3 : 1;
+  const p = { x, z, w, d, h, type, opt, base: { x, z }, dx: 0, dz: 0, solid: !lava };
+  p.minY = lava ? top : top - h;
+  p.maxY = lava ? top + h : top;
+  updateBounds(p);
+  let color = COLORS[i % COLORS.length];
+  if (type === "spawn" || type === "cp") color = 0xb8bec9;
+  if (type === "finish") color = 0xffc83d;
+  if (type === "fade") color = 0xf9fafb;
+  if (type === "bounce") color = 0xd946ef;
+  let mat;
+  if (lava) mat = new THREE.MeshBasicMaterial({ color: 0xff5a1f });
+  else {
+    const t = tileTex.clone(); t.needsUpdate = true; t.repeat.set(Math.max(1, w / 2), Math.max(1, d / 2));
+    mat = new THREE.MeshLambertMaterial({ color, map: t, transparent: type === "fade" });
+  }
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, (p.minY + p.maxY) / 2, z);
+  mesh.castShadow = !lava; mesh.receiveShadow = true;
+  scene.add(mesh);
+  p.mesh = mesh;
+  if (type === "spawn" || type === "cp") {
+    p.cpIndex = cps.length; cps.push(p);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3), new THREE.MeshLambertMaterial({ color: 0x374151 }));
+    pole.position.set(x + w / 2 - 0.5, top + 1.5, z + d / 2 - 0.5);
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.8), new THREE.MeshLambertMaterial({ color: type === "spawn" ? 0x22c55e : 0x9ca3af, side: THREE.DoubleSide }));
+    flag.position.set(pole.position.x - 0.6, top + 2.6, pole.position.z);
+    scene.add(pole, flag);
+    p.flag = flag;
+  }
+  if (type === "finish") {
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.9), new THREE.MeshLambertMaterial({ color: 0xffe066, emissive: 0x996600 }));
+    gem.position.set(x, top + 2.6, z);
+    scene.add(gem);
+    p.gem = gem;
+  }
+  if (opt.spinner) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(opt.spinner.len, 0.35, 0.35), new THREE.MeshBasicMaterial({ color: 0xff3d1a }));
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.6), new THREE.MeshLambertMaterial({ color: 0x374151 }));
+    bar.position.set(x, top + 0.6, z); post.position.set(x, top + 0.3, z);
+    scene.add(bar, post);
+    spinners.push({ x, z, top, len: opt.spinner.len, speed: opt.spinner.speed, angle: 0, mesh: bar });
+  }
+  plats.push(p);
+});
+const spawnPlat = cps[0];
+
+// ---------------- effects: glowing embers over the lava, bursts of cubes ----------------
+const fx = createFx(THREE, scene);
+fx.embers(30, 45, 220, 0);
+
+// ---------------- lava gems: 8 hidden gems floating over tricky platforms ----------------
+// They float a little too high to touch standing up, so you have to jump for them.
+// The first time you ever grab each one pays Bricks, and grabbing all 8 (ever) pays a bonus.
+const GEM_SPOTS = [[16, 5.8, 59], [62, 13, 42], [60.5, 15.6, 7], [16, 20.4, 1], [5, 26.5, 17.5], [46, 28.9, 48], [29, 28.9, 48], [45, 37.4, 82]];
+const gemMat = new THREE.MeshLambertMaterial({ color: 0x67e8f9, emissive: 0x0e7490 });
+const gems = GEM_SPOTS.map(([x, top, z], i) => {
+  const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), gemMat);
+  m.position.set(x, top + 3.2, z); scene.add(m);
+  return { m, i, got: false, base: top + 3.2 };
+});
+let gemsEver = {}; // which gems this account has ever collected (saved)
+const gemCount = () => gems.filter(g => g.got).length;
+function drawGems() { $("gems").textContent = `💎 ${gemCount()}/${gems.length}`; }
+function grabGem(g) {
+  g.got = true; g.m.visible = false;
+  fx.burst(g.m.position.x, g.m.position.y, g.m.position.z, 0x67e8f9, 16, 6);
+  sfx("coin");
+  drawGems();
+  if (!gemsEver[g.i]) {
+    gemsEver[g.i] = true;
+    reward(3, "Lava gem");
+    if (Object.keys(gemsEver).length === gems.length) { reward(25, "Every lava gem!"); toast("💎 You found every lava gem!"); }
+    writeSave({ gems: gemsEver });
+  } else toast(`💎 Gem ${gemCount()}/${gems.length}`);
+}
+
+// ---------------- split times: how you're doing at each checkpoint vs your best ----------------
+let splits = {};
+const splitKey = () => `bh_obby_splits_${G.user?.uid || "x"}`;
+function showSplit(cp, ms) {
+  const best = splits[cp], el = $("split");
+  const diff = best == null ? null : (ms - best) / 1000;
+  el.innerHTML = `Stage ${cp + 1} · ${(ms / 1000).toFixed(2)}s ${diff == null ? "" : `<span class="${diff <= 0 ? "good" : "bad"}">${diff <= 0 ? "−" : "+"}${Math.abs(diff).toFixed(2)}</span>`}`;
+  el.classList.add("show");
+  clearTimeout(showSplit.t); showSplit.t = setTimeout(() => el.classList.remove("show"), 3000);
+  if (best == null || ms < best) { splits[cp] = ms; try { localStorage.setItem(splitKey(), JSON.stringify(splits)); } catch {} }
+}
+
+// ---------------- avatars ----------------
+const makeAvatar = a => buildAvatar(THREE, a);
+function nameTag(text, sub = "") {
+  // sub = the line under the name: owner / co-owner, or a 🏷️ custom tag in its own color (owner.js)
+  const sp = subParts(sub), h = sp.t ? 96 : 64;
+  const c = document.createElement("canvas"); c.width = 256; c.height = h;
+  const x = c.getContext("2d");
+  x.font = "900 30px Nunito, Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.lineWidth = 6; x.strokeStyle = "rgba(0,0,0,.65)"; x.strokeText(text, 128, 32, 244);   // 244 = squeeze long names to fit
+  x.fillStyle = "#fff"; x.fillText(text, 128, 32, 244);
+  if (sp.t) { x.font = "800 19px Nunito, Arial, sans-serif"; x.lineWidth = 4; x.strokeText(sp.t, 128, 70, 244); x.fillStyle = sp.c; x.fillText(sp.t, 128, 70, 244); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true }));
+  s.scale.set(2.6, 0.65 * h / 64, 1); s.position.y = 2.95;
+  if (sp.t) s.center.set(0.5, 64 / 96);   // (the name stays where it was; the tag hangs below it)
+  return s;
+}
+
+// ---------------- player ----------------
+const HW = 0.45, H = 2.3, SPEED = 10, JUMP = 15, GRAV = 45;
+const player = { pos: new THREE.Vector3(), vel: new THREE.Vector3(), grounded: false, ground: null };
+let avatar = makeAvatar(DEFAULT_AVATAR);
+scene.add(avatar);
+let checkpoint = 0, deaths = 0, running = false, finished = false, startTime = 0, moving = false, onGround = true;
+let yaw = Math.PI, pitch = 0.42, dist = 13;
+// Jumping. Two tricks make it feel fair (most platform games do this):
+//  - "coyote time": for a moment after you run off an edge you can still do a normal jump,
+//    so a slightly late jump doesn't use up your Double Jump.
+//  - "jump buffer": a press is remembered for a moment, so a quick tap (or pressing just before you land) still counts.
+const COYOTE = 0.12, BUFFER = 0.12;
+const nowSec = () => performance.now() / 1000;
+let airJumps = 0;           // Double Jump pass: jumps left in the air
+let jumpPressAt = -9;       // when jump was last pressed (and not used yet)
+let lastGroundAt = -9;      // when you were last standing on something (reset when you jump)
+addEventListener("keydown", e => { if (e.code === "Space" && !e.repeat) jumpPressAt = nowSec(); });
+
+function spawnAt(i) {
+  const p = cps[i];
+  player.pos.set(p.x, p.maxY + 0.01, p.z);
+  player.vel.set(0, 0, 0);
+  player.ground = null;
+}
+function die() {
+  deaths++;
+  hpDie(); hpFull();   // the health bar empties for a moment, then you're back at your checkpoint
+  sfx("hurt", 0.35);
+  const f = $("flash");
+  f.style.transition = "none"; f.style.opacity = "0.55";
+  requestAnimationFrame(() => { f.style.transition = "opacity .6s"; f.style.opacity = "0"; });
+  spawnAt(checkpoint);
+}
+// R: back to the start of the stage you're on (your last checkpoint), looking toward the next part.
+// After finishing, R starts a new run from stage 1.
+function resetToStage() {
+  if (finished) { resetRun(); return; }
+  die();
+  const here = cps[checkpoint], next = plats[plats.indexOf(here) + 1];
+  if (next) yaw = Math.atan2(here.x - next.x, here.z - next.z);   // the camera sits behind you, looking at the next platform
+  pitch = Math.max(pitch, 0.3);
+}
+function resetRun() {
+  checkpoint = 0; deaths = 0; running = false; finished = false;
+  gems.forEach(g => { g.got = false; g.m.visible = true; }); drawGems();
+  cps.forEach((c, i) => i && c.flag.material.color.set(0x9ca3af));
+  $("timer").textContent = "0.00";
+  $("win").hidden = true;
+  spawnAt(0);
+  yaw = Math.PI;
+}
+spawnAt(0);
+
+const overlaps = p =>
+  player.pos.x + HW > p.minX && player.pos.x - HW < p.maxX &&
+  player.pos.z + HW > p.minZ && player.pos.z - HW < p.maxZ &&
+  player.pos.y + H > p.minY && player.pos.y < p.maxY;
+const solidNow = p => p.solid && !p.hidden;
+
+let wallTouch = false;
+function collide(axis) {
+  for (const p of plats) {
+    if (!solidNow(p) || !overlaps(p)) continue;
+    if (axis === "y") {
+      if (player.vel.y <= 0) {
+        player.pos.y = p.maxY; player.vel.y = 0; player.grounded = true; player.ground = p;
+      } else {
+        player.pos.y = p.minY - H; player.vel.y = 0;
+      }
+    } else {
+      const k = axis;               // "x" or "z"
+      const min = k === "x" ? p.minX : p.minZ, max = k === "x" ? p.maxX : p.maxZ;
+      const pushPos = max - (player.pos[k] - HW), pushNeg = (player.pos[k] + HW) - min;
+      player.pos[k] += pushPos < pushNeg ? pushPos + 1e-4 : -(pushNeg + 1e-4);
+      wallTouch = true;   // 👑 wall climb uses this
+    }
+  }
+}
+
+// 👑 noclip on foot: land on a platform only if its top is just above your feet (so being inside one doesn't lift you)
+function ghostFloor() {
+  if (player.vel.y > 0) return;
+  for (const p of plats) {
+    if (!solidNow(p) || !overlaps(p)) continue;
+    const lip = p.maxY - player.pos.y;
+    if (lip > 0 && lip <= 0.7) { player.pos.y = p.maxY; player.vel.y = 0; player.grounded = true; player.ground = p; }
+  }
+}
+
+/** How far a ray from (ox,oy,oz) going along the unit arrow (dx,dy,dz) gets before hitting a solid platform (max = len). */
+function camRay(ox, oy, oz, dx, dy, dz, len) {
+  let best = len;
+  for (const p of plats) {
+    if (!solidNow(p)) continue;
+    // "slab" test: where the ray enters and leaves the box on each axis; it hits if those ranges overlap
+    let t0 = 0, t1 = best;
+    for (const [o, d, lo, hi] of [[ox, dx, p.minX, p.maxX], [oy, dy, p.minY, p.maxY], [oz, dz, p.minZ, p.maxZ]]) {
+      if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) { t0 = 1; t1 = 0; break; } continue; }
+      let a = (lo - o) / d, b = (hi - o) / d; if (a > b) [a, b] = [b, a];
+      t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) break;
+    }
+    if (t0 <= t1 && t0 > 0) best = t0;
+  }
+  return best;
+}
+
+// ---------------- input ----------------
+const keys = {};
+let sl = null, slOff = 0; // shift lock (set up once the game starts) and how far the camera has slid over your shoulder
+let touchJump = false;
+const joy = { x: 0, y: 0 };
+addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
+  if (e.code === "KeyR" && !e.repeat && !e.target.closest?.("input, textarea, select")) resetToStage();
+});
+addEventListener("keyup", e => { keys[e.code] = false; });
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+
+let dragId = null, lastX = 0, lastY = 0;
+// first person: zoom all the way in (scroll or I) and the camera moves into your head, like Roblox
+const firstPerson = () => dist <= 1;
+// How far the camera can tilt (1.57 would be straight up or down; we stop just short so the view never flips).
+// Positive pitch = looking down at you from above, negative = from below, looking up at the sky.
+const MAX_PITCH = 1.48;
+const minPitch = () => -MAX_PITCH;
+canvas.addEventListener("pointerdown", e => {
+  // in first person on a computer, clicking locks the mouse so moving it looks around (Esc to unlock)
+  if (firstPerson() && e.pointerType === "mouse" && document.pointerLockElement !== canvas) lockPointer(canvas).catch(() => {});
+  dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY;
+  if (!document.pointerLockElement) try { canvas.setPointerCapture(e.pointerId); } catch { /* the browser refuses this while the mouse is locked */ }
+});
+canvas.addEventListener("pointermove", e => {
+  // shift lock: the mouse is locked, so it reports how far it moved instead of where it is
+  if (document.pointerLockElement === canvas) {
+    const d = mouseDelta(e); if (!d) return;   // skip Chrome's fake mouse jumps
+    yaw -= d[0] * 0.0028;
+    pitch = Math.min(MAX_PITCH, Math.max(minPitch(), pitch + d[1] * 0.0024));
+    return;
+  }
+  if (e.pointerId !== dragId) return;
+  yaw -= (e.clientX - lastX) * 0.006;
+  pitch = Math.min(MAX_PITCH, Math.max(minPitch(), pitch + (e.clientY - lastY) * 0.005));
+  lastX = e.clientX; lastY = e.clientY;
+});
+const endDrag = e => { if (e.pointerId === dragId) dragId = null; };
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+// zoom: mouse wheel, or I (in) / O (out). Zooming in close snaps into first person; zooming out leaves it.
+function zoom(out) {
+  if (firstPerson()) { if (out) { dist = 5; pitch = Math.max(pitch, 0.2); } return; }
+  dist = Math.min(28, Math.max(0.5, dist * (out ? 1.1 : 0.9)));
+  if (dist < 4.2) dist = 0.5;
+}
+canvas.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY > 0); }, { passive: false });
+addEventListener("keydown", e => { if (e.code === "KeyI") zoom(false); if (e.code === "KeyO") zoom(true); });
+
+if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch-ui");
+const joyEl = $("joy"), knob = $("knob");
+let joyId = null;
+const joyMove = e => {
+  const r = joyEl.getBoundingClientRect(), R = r.width / 2;
+  let dx = e.clientX - (r.left + R), dy = e.clientY - (r.top + R);
+  const len = Math.hypot(dx, dy);
+  if (len > R) { dx *= R / len; dy *= R / len; }
+  joy.x = dx / R; joy.y = dy / R;
+  knob.style.transform = `translate(${dx}px, ${dy}px)`;
+};
+joyEl.addEventListener("pointerdown", e => { joyId = e.pointerId; joyEl.setPointerCapture(e.pointerId); joyMove(e); });
+joyEl.addEventListener("pointermove", e => { if (e.pointerId === joyId) joyMove(e); });
+const joyEnd = e => { if (e.pointerId !== joyId) return; joyId = null; joy.x = joy.y = 0; knob.style.transform = ""; };
+joyEl.addEventListener("pointerup", joyEnd);
+joyEl.addEventListener("pointercancel", joyEnd);
+const jb = $("jumpBtn");
+jb.addEventListener("pointerdown", e => { e.preventDefault(); touchJump = true; jumpPressAt = nowSec(); });
+jb.addEventListener("pointerup", () => { touchJump = false; });
+jb.addEventListener("pointercancel", () => { touchJump = false; });
+$("toggle-lb").onclick = () => $("lb").classList.toggle("show");
+$("again").onclick = resetRun;
+setTimeout(() => { $("hint").style.opacity = "0"; }, 12000);
+
+// ---------------- multiplayer ----------------
+const others = new Map();
+let myRoomRef = null, lastSent = "", lastBeat = 0;
+
+function refreshPlayers() {
+  const names = [`<li class="me">${esc(G.profile?.username || "You")}${staffTag(G.user?.uid)}</li>`]
+    .concat([...others.entries()].map(([uid, o]) => `<li>${esc(o.name)}${staffTag(uid)}</li>`));
+  $("plist-title").textContent = `Players (${names.length})`;
+  $("plist").innerHTML = names.join("");
+}
+// the ground under a spot = the top of the highest platform below it (js/anticheat.js uses this to spot fliers)
+const watch = createWatch({
+  maxSpeed: 40, maxHover: 5,
+  floorAt(x, z, y) { let top = null; for (const p of plats) if (x > p.minX - 0.5 && x < p.maxX + 0.5 && z > p.minZ - 0.5 && z < p.maxZ + 0.5 && p.maxY <= y + 0.6 && (top == null || p.maxY > top)) top = p.maxY; return top ?? -1e9; },
+});
+registerHacks({
+  hacks: ["fly", "noclip", "speed", "jump", "infjump", "gravity", "spider", "antivoid", "god"],
+  // what admin.js needs for ESP, tracers, freecam, click teleport, spectate...
+  ctx: {
+    THREE, scene, camera, canvas, height: 2.3,
+    me: () => ({ x: player.pos.x, y: player.pos.y, z: player.pos.z, grounded: player.grounded }),
+    setPos(x, y, z) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); },
+    ray: (ox, oy, oz, dx, dy, dz, max) => camRay(ox, oy, oz, dx, dy, dz, max),
+  },
+  emotes: {
+    list: Object.keys(EMOTES),
+    play(name, loop) { if (!EMOTES[name]) return; if (emote) clearEmote(avatar); emote = { name, start: t, id: ++emoteN, keep: !!loop }; },
+    stop() { if (emote) clearEmote(avatar); emote = null; },
+  },
+  players: () => [...others.entries()].map(([uid, o]) => ({ uid, name: o.name, x: o.group.position.x, y: o.group.position.y, z: o.group.position.z, ry: o.group.rotation.y })),
+  tp: uid => { const o = others.get(uid); if (o) { player.pos.copy(o.group.position); player.pos.y += 0.5; player.vel.set(0, 0, 0); } },
+  give: [
+    { label: "Skip to the next checkpoint", kind: "none", run: () => { if (checkpoint < cps.length - 1) { checkpoint++; spawnAt(checkpoint); } } },
+    { label: "Go to the finish", kind: "none", run: () => { const f = plats.find(p => p.type === "finish") || cps[cps.length - 1]; player.pos.set(f.x, f.maxY + 0.01, f.z); player.vel.set(0, 0, 0); } },
+  ],
+});
+function addOther(uid, v) {
+  if (!v || typeof v.x !== "number" || others.has(uid)) return;
+  if (v.t && serverNow() - v.t > 120000) return; // stale ghost
+  const group = makeAvatar(v.a);
+  const tag = nameTag(v.n || "Player", nameTagSub(uid)); group.add(tag); group.userData.tag = tag;
+  group.position.set(v.x, v.y, v.z);
+  scene.add(group);
+  others.set(uid, { group, name: v.n || "Player", target: new THREE.Vector3(v.x, v.y, v.z), r: v.r || 0, m: v.m, g: v.g, seen: Date.now(), e: "", emote: null });
+  otherEmote(others.get(uid), v.e);
+  refreshPlayers();
+}
+// emotes and chat bubbles (the emote menu and chat come from ingame.js)
+let emote = null, emoteN = 0;
+setEmotePlayer(name => { if (!EMOTES[name]) return; if (emote) clearEmote(avatar); emote = { name, start: t, id: ++emoteN }; });
+function otherEmote(o, e) {
+  e = typeof e === "string" ? e : "";
+  if (e === o.e) return;
+  o.e = e;
+  if (o.emote) clearEmote(o.group);
+  const parts = e.split(":"), custom = parts[0] === "m";   // "dance:3:L" = looping (admin emote picker); "m:{itemId}:3" = a player-made emote
+    const name = custom ? "m:" + parts[1] : parts[0], L = custom ? parts[3] : parts[2];
+  o.emote = EMOTES[name] ? { name, start: null, loop: L === "L" } : null;
+  // a player-made emote ("m:{itemId}"): load it from the Marketplace first, then play it if they're still doing it
+  if (!o.emote && name && name.startsWith("m:")) ensureAnim(name).then(ok => { if (ok && o.e === e) o.emote = { name, start: null, loop: L === "L" }; });
+}
+bus.on("chat", ({ uid, text }) => {
+  const g = uid === G.user?.uid ? avatar : others.get(uid)?.group;
+  if (!g || !text) return;
+  if (g.userData.bubble) g.remove(g.userData.bubble);
+  const b = chatBubble(THREE, text); b.position.y = 3.7;
+  g.add(b); g.userData.bubble = b;
+  setTimeout(() => { if (g.userData.bubble === b) { g.remove(b); g.userData.bubble = null; } }, 9000);
+});
+function startNet() {
+  const uid = G.user.uid;
+  myRoomRef = ref(db, `rooms/${roomName("obby")}/${uid}`);
+  onDisconnect(myRoomRef).remove();
+  set(myRoomRef, { n: G.profile.username, a: G.profile.avatar || DEFAULT_AVATAR, x: 0, y: 1, z: 0, r: 0, m: 0, t: serverNow() }).catch(() => {});
+  const roomRef = ref(db, `rooms/${roomName("obby")}`);
+  onChildAdded(roomRef, s => { if (s.key !== uid) addOther(s.key, s.val()); });
+  onChildChanged(roomRef, s => {
+    if (s.key === uid) return;
+    const o = others.get(s.key), v = s.val();
+    if (!o) return addOther(s.key, v);
+    o.target.set(v.x, v.y, v.z); o.r = v.r; o.m = v.m; o.g = v.g; o.seen = Date.now();
+    otherEmote(o, v.e);
+    // someone flying over the obby (or zooming through it) gets a red ⚠ name tag
+    if (typeof v.x === "number" && watch.see(s.key, v.x, v.y, v.z) && !o.flagged && !isAdminUid(s.key)) {
+      o.flagged = true;
+      if (o.group.userData.tag) o.group.remove(o.group.userData.tag);
+      const tag = nameTag("⚠ " + o.name); o.group.add(tag); o.group.userData.tag = tag;
+      toast(`⚠️ ${esc(o.name)} looks like they're ${watch.why(s.key) === "flying" ? "flying" : "speed hacking"}.`, "err");
+    }
+  });
+  onChildRemoved(roomRef, s => {
+    const o = others.get(s.key);
+    if (o) { scene.remove(o.group); others.delete(s.key); refreshPlayers(); }
+  });
+  setInterval(() => {
+    const p = player.pos;
+    const data = { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2), r: +avatar.rotation.y.toFixed(2), m: moving ? 1 : 0, g: onGround ? 1 : 0, e: emote ? `${emote.name}:${emote.id}${emote.keep ? ":L" : ""}` : "" };
+    const key = JSON.stringify(data);
+    const now = Date.now();
+    if (key === lastSent && now - lastBeat < 20000) return;
+    if (now - lastBeat >= 20000) { data.t = serverNow(); lastBeat = now; }
+    lastSent = key;
+    update(myRoomRef, data).catch(() => {});
+  }, 100);
+  setInterval(() => { // drop players we haven't heard from in a while
+    for (const [k, o] of others) if (Date.now() - o.seen > 90000) { scene.remove(o.group); others.delete(k); }
+    refreshPlayers();
+  }, 30000);
+  addEventListener("pagehide", () => remove(myRoomRef));
+  refreshPlayers();
+}
+
+// ---------------- game events ----------------
+async function finish() {
+  finished = true; running = false;
+  sfx("win");
+  const fp = plats.find(p => p.type === "finish");
+  for (let k = 0; k < 4; k++) setTimeout(() => fx.burst(fp.x + (Math.random() - 0.5) * 4, fp.maxY + 2, fp.z + (Math.random() - 0.5) * 4, [0xffd54a, 0xf472b6, 0x60a5fa, 0x4ade80][k], 26, 10), k * 180);
+  const ms = Math.round(performance.now() - startTime);
+  $("timer").textContent = (ms / 1000).toFixed(2);
+  $("win-time").textContent = (ms / 1000).toFixed(2) + "s";
+  $("win-deaths").textContent = (deaths === 0 ? "Flawless: no falls!" : `${deaths} fall${deaths === 1 ? "" : "s"}`) + ` · 💎 ${gemCount()}/${gems.length} gems`;
+  $("win-pb").textContent = "Saving…";
+  $("win").hidden = false;
+  const r = await submitScore(ms);
+  reward(r.prev == null ? 50 : 15, r.prev == null ? "First clear!" : "Tower cleared");
+  $("win-pb").textContent = r.better
+    ? (r.prev == null ? "Your first time on the leaderboard!" : `New personal best! (was ${(r.prev / 1000).toFixed(2)}s)`)
+    : `Your best: ${(r.prev / 1000).toFixed(2)}s`;
+}
+
+// ---------------- main loop ----------------
+const clock = new THREE.Clock();
+const fwd = new THREE.Vector3(), right = new THREE.Vector3(), move = new THREE.Vector3();
+// 👑 fly: where you want to go (flyWant) and how fast you're going now (flyVel)
+const flyLook = new THREE.Vector3(), flyWant = new THREE.Vector3(), flyVel = new THREE.Vector3();
+let t = 0;
+
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  t += dt;
+
+  // input → movement direction relative to camera
+  const flyOn = hack("fly");
+  if (!flyOn && keys.KeyQ) yaw += dt * 2.2;     // while flying, Q and E move you down / up instead of turning
+  if (!flyOn && keys.KeyE) yaw -= dt * 2.2;
+  const frozen = adminCam();   // 👑 freecam / spectating: the keys move the camera, not you
+  let ix = frozen ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+  let iz = frozen ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y;
+  fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+  right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+  move.set(0, 0, 0).addScaledVector(fwd, iz).addScaledVector(right, ix);
+  if (move.lengthSq() > 1) move.normalize();
+  moving = move.lengthSq() > 0.01 && !finished;
+  if (finished) move.set(0, 0, 0);
+  const wantJump = (keys.Space || touchJump) && !finished && !frozen;
+  // 👑 Roblox-style fly: W goes the way the camera looks (up and down too), A/D strafe, E up, Q down
+  if (flyOn) {
+    camera.getWorldDirection(flyLook);
+    flyWant.set(0, 0, 0).addScaledVector(flyLook, iz).addScaledVector(right, ix);
+    if (!frozen) flyWant.y += ((keys.KeyE || keys.Space || touchJump) ? 1 : 0) - (keys.KeyQ ? 1 : 0);
+    if (flyWant.lengthSq() > 1) flyWant.normalize();
+    flyWant.multiplyScalar(val("flySpeed"));
+  }
+
+  // physics in small steps
+  const steps = Math.ceil(dt / (1 / 120));
+  const h = dt / steps;
+  for (let s = 0; s < steps; s++) {
+    const st = t - dt + h * (s + 1);
+    for (const p of plats) {
+      if (p.type === "move") {
+        const o = Math.sin(st * p.opt.speed + (p.opt.phase || 0)) * p.opt.range;
+        const nx = p.opt.axis === "x" ? p.base.x + o : p.base.x;
+        const nz = p.opt.axis === "z" ? p.base.z + o : p.base.z;
+        p.dx = nx - p.x; p.dz = nz - p.z; p.x = nx; p.z = nz;
+        updateBounds(p);
+        p.mesh.position.x = nx; p.mesh.position.z = nz;
+      }
+    }
+    if (player.ground && player.ground.type === "move") { player.pos.x += player.ground.dx; player.pos.z += player.ground.dz; }
+    const spd = SPEED * (hasPass("speed") ? 1.3 : 1) * mul("speed");
+    player.vel.x = move.x * spd;
+    player.vel.z = move.z * spd;
+    const now = nowSec(), pressed = now - jumpPressAt < BUFFER && !finished && !frozen, JV = JUMP * mul("jump");   // 👑 jump power
+    const onGround = player.grounded || now - lastGroundAt < COYOTE;   // standing, or just ran off an edge
+    if ((wantJump || pressed) && onGround) {
+      // normal jump (holding Space keeps jumping each time you land)
+      player.vel.y = JV; player.grounded = false; jumpPressAt = -9; lastGroundAt = -9;
+      airJumps = hasPass("jump") ? 1 : 0;
+    } else if (pressed && !player.grounded && airJumps > 0) {
+      // double jump in the air
+      player.vel.y = JV * 0.92; airJumps--; jumpPressAt = -9;
+    } else if (pressed && !player.grounded && hack("infjump")) { player.vel.y = JV; jumpPressAt = -9; }   // 👑 infinite jump
+    // 👑 fly / noclip: no gravity, glide toward flyWant (noclip also goes through everything)
+    const flying = flyOn, ghost = hack("noclip");
+    if (flying) { flyVel.lerp(flyWant, 1 - Math.exp(-10 * h)); player.vel.copy(flyVel); }
+    else flyVel.copy(player.vel);
+    if (!flying && ghost && keys.Space && !frozen) player.vel.y = 18;          // noclip on foot: hold Space to float up
+    else if (!flying) player.vel.y = Math.min(150, Math.max(player.vel.y - GRAV * mul("gravity") * h, -60));   // 👑 gravity hack
+    player.pos.x += player.vel.x * h; if (!ghost) collide("x");
+    player.pos.z += player.vel.z * h; if (!ghost) collide("z");
+    if (wallTouch && moving && !flying && hack("spider")) player.vel.y = 10;   // 👑 wall climb
+    wallTouch = false;
+    player.pos.y += player.vel.y * h;
+    player.grounded = false; player.ground = null;
+    if (!ghost) collide("y");
+    else if (!flying) ghostFloor();   // noclip on foot: still stand on platforms
+    if (player.grounded) { airJumps = hasPass("jump") ? 1 : 0; lastGroundAt = nowSec(); }
+    // bounce pad: land on it and it throws you up
+    if (player.grounded && player.ground?.type === "bounce") { player.vel.y = BOUNCE; player.grounded = false; lastGroundAt = -9; sfx("jump", 0.3); }
+  }
+
+  // disappearing platforms
+  for (const p of plats) {
+    if (p.type !== "fade") continue;
+    if (player.ground === p && !p.fadeAt && !p.hidden) p.fadeAt = t + 0.55;
+    if (p.fadeAt && !p.hidden) {
+      p.mesh.material.opacity = 0.35 + 0.65 * Math.abs(Math.sin(t * 18));
+      if (t > p.fadeAt) { p.hidden = true; p.mesh.visible = false; p.backAt = t + 3; }
+    }
+    if (p.hidden && t > p.backAt) { p.hidden = false; p.fadeAt = 0; p.mesh.visible = true; p.mesh.material.opacity = 1; }
+  }
+
+  // hazards
+  const fellOff = player.pos.y < 0.4 && !hack("fly");
+  let dead = fellOff && !adminVoid();   // 👑 anti-void puts you back instead
+  for (const p of plats) if (p.type === "lava" && overlaps(p)) dead = true;
+  for (const sp of spinners) {
+    sp.angle += sp.speed * dt;
+    sp.mesh.rotation.y = sp.angle;
+    const rx = player.pos.x - sp.x, rz = player.pos.z - sp.z;
+    const along = rx * Math.cos(sp.angle) - rz * Math.sin(sp.angle);
+    const perp = rx * Math.sin(sp.angle) + rz * Math.cos(sp.angle);
+    const barY = sp.top + 0.6;
+    if (Math.abs(along) < sp.len / 2 + 0.3 && Math.abs(perp) < 0.6 && player.pos.y < barY + 0.18 && player.pos.y + H > barY - 0.18) dead = true;
+  }
+  if (dead && !finished && (!hack("god") || fellOff)) die();   // 👑 god mode: lava and spinners can't kill you
+
+  // timer, checkpoints, finish
+  const g = player.ground;
+  const onSpawn = player.pos.x > spawnPlat.minX && player.pos.x < spawnPlat.maxX && player.pos.z > spawnPlat.minZ && player.pos.z < spawnPlat.maxZ;
+  if (!running && !finished && !onSpawn) { running = true; startTime = performance.now(); }
+  if (running) $("timer").textContent = ((performance.now() - startTime) / 1000).toFixed(2);
+  if (g && g.type === "cp" && g.cpIndex > checkpoint) {
+    checkpoint = g.cpIndex;
+    g.flag.material.color.set(0x22c55e);
+    fx.burst(g.x, g.maxY + 1, g.z, 0x4ade80, 22, 8);
+    sfx("ding");
+    if (running) showSplit(checkpoint, performance.now() - startTime);
+    else toast(`Checkpoint ${checkpoint} reached!`);
+  }
+  if (g && g.type === "finish" && running && !finished) finish();
+  $("stage").textContent = finished ? "Finished!" : `Stage ${checkpoint + 1}/${cps.length}`;
+
+  // avatar
+  avatar.position.copy(player.pos);
+  if (sl?.active || firstPerson()) avatar.rotation.y = yaw + Math.PI; // shift lock / first person: face where the camera looks
+  else if (moving) {
+    const target = Math.atan2(move.x, move.z);
+    let diff = target - avatar.rotation.y;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    avatar.rotation.y += diff * (1 - Math.exp(-dt * 14));
+  }
+  onGround = player.grounded || !!g;
+  animateAvatar(avatar, t, moving, onGround, dt);
+  for (const o of others.values()) {
+    o.group.position.lerp(o.target, 1 - Math.exp(-dt * 12));
+    let diff = o.r - o.group.rotation.y;
+    o.group.rotation.y += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-dt * 10));
+    animateAvatar(o.group, t, !!o.m, o.g !== 0, dt);
+  }
+
+  // emotes (press . or type /e dance): walking stops them
+  if (emote) {
+    const e = EMOTES[emote.name], et = t - emote.start;
+    const lp = e && (e.loop || emote.keep);
+    if (!e || (!lp && et > e.len) || (moving && !emote.keep && et > 0.3)) { clearEmote(avatar); emote = null; }
+    else poseEmote(avatar, emote.name, lp ? et % e.len : et);
+  }
+  for (const o of others.values()) if (o.emote) {
+    if (o.emote.start == null) o.emote.start = t;
+    const e = EMOTES[o.emote.name], et = t - o.emote.start;
+    const lp = e && (e.loop || o.emote.loop);
+    if (!e || (!lp && et > e.len)) { clearEmote(o.group); o.emote = null; }
+    else poseEmote(o.group, o.emote.name, lp ? et % e.len : et);
+  }
+  // lava gems spin, bob and get picked up
+  for (const g of gems) if (!g.got) {
+    g.m.rotation.y = t * 2; g.m.position.y = g.base + Math.sin(t * 2.5 + g.i) * 0.2;
+    if (Math.abs(g.m.position.x - player.pos.x) < 1.1 && Math.abs(g.m.position.z - player.pos.z) < 1.1 && g.m.position.y > player.pos.y && g.m.position.y < player.pos.y + H + 0.4) grabGem(g);
+  }
+  fx.step(dt);
+
+  // scenery animation
+  lavaTex.offset.x = t * 0.01; lavaTex.offset.y = t * 0.006;
+  for (const p of plats) if (p.gem) { p.gem.rotation.y = t * 1.5; p.gem.position.y = p.maxY + 2.6 + Math.sin(t * 2) * 0.2; }
+  for (const c of cps) if (c.flag) c.flag.rotation.y = Math.sin(t * 3 + c.cpIndex) * 0.25;
+
+  // camera
+  const fp = firstPerson();
+  avatar.visible = !fp; // your own body would block the view
+  // shift lock slides the camera and the point it looks at over your right shoulder
+  slOff += ((sl?.active && !fp ? 1 : 0) - slOff) * (1 - Math.exp(-dt * 12));
+  const tx = player.pos.x + Math.cos(yaw) * 1.7 * slOff, ty = player.pos.y + 1.8, tz = player.pos.z - Math.sin(yaw) * 1.7 * slOff;
+  if (fp) {
+    // eyes in your head, looking the way yaw / pitch point
+    const ey = player.pos.y + 2.1;
+    camera.position.set(player.pos.x, ey, player.pos.z);
+    camera.lookAt(player.pos.x - Math.sin(yaw) * Math.cos(pitch), ey - Math.sin(pitch), player.pos.z - Math.cos(yaw) * Math.cos(pitch));
+  } else {
+    // camera collision, like Roblox: if a platform is between your head and the camera
+    // (e.g. you're looking up from below), the camera sits just in front of it
+    const cx = Math.sin(yaw) * Math.cos(pitch), cy = Math.sin(pitch), cz = Math.cos(yaw) * Math.cos(pitch);
+    const camDist = Math.max(0.3, camRay(tx, ty, tz, cx, cy, cz, dist) - 0.35);
+    camera.position.set(tx + cx * camDist, ty + cy * camDist, tz + cz * camDist);
+    camera.lookAt(tx, ty, tz);
+    avatar.visible = camDist > 2.2;   // camera squeezed right up to you (e.g. looking up from the floor): hide your body so it doesn't block the view, like Roblox
+    // left first person: give the mouse back (unless shift lock is using it)
+    if (!sl?.active && document.pointerLockElement === canvas) document.exitPointerLock?.();
+  }
+  sun.position.set(tx + 25, ty + 50, tz + 18);
+  sun.target.position.set(tx, ty, tz);
+
+  perf?.update();
+  adminFrame(dt);   // 👑 ESP, tracers, freecam, spectate, FOV, fullbright... (admin.js)
+  renderer.render(scene, camera);
+}
+
+resize();
+frame();
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__obby = { get player() { return player; } }; // for testing
+
+startGame("obby", () => {
+  sl = shiftLock(canvas, { key: G.game.shiftLockKey });
+  scene.remove(avatar);
+  avatar = makeAvatar(G.profile.avatar);
+  scene.add(avatar);
+  mountLeaderboard($("lb"), "Fastest times");
+  startNet();
+  try { splits = JSON.parse(localStorage.getItem(splitKey())) || {}; } catch {}
+  loadSave().then(sv => { gemsEver = sv?.gems || {}; });
+  $("loading").style.display = "none";
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Blockhaven Studio (Blockhaven's games)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='9' y='3' width='14' height='12' rx='3' fill='%237da2ff'/%3E%3Crect x='3' y='15' width='26' height='14' rx='3.5' fill='%234f7cff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/studio.css">
+<script src="js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  body.studio.code { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  .sc-main { flex: 1; display: grid; grid-template-columns: 260px 1fr; min-height: 0; }
+  .sc-left { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  .sc-left input { margin: 8px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: inherit; }
+  .sc-list { flex: 1; overflow: auto; padding: 0 6px 8px; display: flex; flex-direction: column; gap: 3px; }
+  .sc-game { display: flex; gap: 8px; align-items: center; text-align: left; background: none; border: 0; border-radius: 9px; padding: 7px 8px; color: inherit; cursor: pointer; font: inherit; }
+  .sc-game:hover { background: rgba(255,255,255,.06); } .sc-game.on { background: var(--accent); color: #fff; }
+  .sc-game b { flex: 1; font-size: 13px; } .sc-game small { display: block; font-size: 11px; opacity: .75; font-weight: 700; }
+  .sc-tag { font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 6px; background: #16a34a; color: #fff; white-space: nowrap; }
+  .sc-tag.draft { background: #a16207; }
+  .sc-right { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .sc-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; font-weight: 700; }
+  .sc-tools select { padding: 4px 6px; border-radius: 7px; background: var(--bg); color: inherit; border: 1px solid var(--line); }
+  .sc-edit { flex: 1; min-height: 0; position: relative; }
+  .sc-edit .CodeMirror, .sc-edit textarea { position: absolute; inset: 0; height: 100%; width: 100%; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .sc-edit textarea { background: #0b0d12; color: #e5e7eb; border: 0; padding: 10px; resize: none; }
+  .sc-empty { display: grid; place-items: center; height: 100%; text-align: center; color: var(--muted); font-weight: 700; padding: 20px; }
+  .sc-help { font-size: 12px; color: var(--muted); font-weight: 700; margin-left: auto; }
+  @media (max-width: 760px) { .sc-main { grid-template-columns: 1fr; } .sc-left { max-height: 32vh; } }
+</style>
+</head>
+<body class="studio code">
+<header class="st-bar">
+  <a class="st-home" href="index.html" title="Back to the site"><span id="st-logo"></span><b>Studio</b></a>
+  <div class="st-mode"><a href="studio.html">Beginner</a><a href="studio-advanced.html">Advanced</a><a class="on" href="studio-code.html">Blockhaven's games</a></div>
+  <b id="sc-title" style="font-size:15px"></b>
+  <span class="st-status" id="st-status"></span>
+  <div class="st-actions">
+    <button class="st-btn" id="sc-dl" title="Download this game's code as an .html file">⬇ .html</button>
+    <button class="st-btn" id="sc-bb" title="Open the game and download its 3D world as a Blockbench model">🧊 Blockbench</button>
+    <button class="st-btn" id="sc-save" title="Save a draft (Ctrl+S). Players don't see drafts.">Save draft</button>
+    <button class="st-btn st-test" id="sc-test" title="Play this code in a new tab (only you)">▶ Test</button>
+    <button class="st-btn st-pub" id="sc-pub" title="Everyone gets this version of the game">Publish</button>
+  </div>
+</header>
+<div class="sc-main">
+  <aside class="sc-left"><input id="sc-search" placeholder="Search games" autocomplete="off"><div class="sc-list" id="sc-list"></div></aside>
+  <section class="sc-right">
+    <div class="sc-tools" id="sc-tools" hidden>
+      Load: <select id="sc-src"></select>
+      <button class="st-btn small" id="sc-reset" title="Players get the original game again">↩ Back to the original</button>
+      <span id="sc-livenote" style="color:#fbbf24;font-size:12px" hidden>⚠️ Players get your edited version, not the file on Neocities. If you upload a new version of this file, press "Back to the original".</span>
+      <span class="sc-help">Ctrl+F find · Ctrl+S save draft · Ctrl+G next</span>
+    </div>
+    <div class="sc-edit" id="sc-edit"><div class="sc-empty" id="sc-empty">Loading…</div></div>
+  </section>
+</div>
+<script type="module" src="js/studio-code.js"></script>
+</body>
+</html>

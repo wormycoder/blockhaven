@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Beat Battle</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  .gstage { background: #0b0614; }
+  #gl, #ui { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #ui { touch-action: none; }
+  .bb-menu { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(8,4,20,.72); padding: 14px; }
+  .bb-box { width: min(620px, 96vw); background: #170c2b; border: 2px solid #7c3aed; border-radius: 20px; padding: 20px; box-shadow: 0 0 60px rgba(124,58,237,.4); }
+  .bb-box h2 { margin: 0 0 4px; font-size: 32px; font-weight: 900; text-align: center; background: linear-gradient(90deg, #f472b6, #a78bfa, #38bdf8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .bb-box > p { text-align: center; color: #c4b5fd; font-weight: 800; margin: 0 0 14px; }
+  .bb-songs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bb-song { text-align: left; border: 2px solid transparent; border-radius: 14px; padding: 12px; background: #24133f; color: #fff; cursor: pointer; display: flex; gap: 10px; align-items: center; }
+  .bb-song.on { border-color: #f472b6; background: #3b1a5c; }
+  .bb-song .face { width: 46px; height: 46px; border-radius: 12px; flex: none; display: grid; place-items: center; font-size: 26px; }
+  .bb-song b { display: block; font-size: 16px; } .bb-song small { color: #c4b5fd; font-weight: 800; font-size: 12px; }
+  .bb-diff { display: flex; gap: 8px; justify-content: center; margin: 14px 0; }
+  .bb-diff button { border: 0; border-radius: 12px; padding: 10px 18px; font-weight: 900; background: #24133f; color: #c4b5fd; cursor: pointer; }
+  .bb-diff button.on { background: #f472b6; color: #1a0b2e; }
+  .bb-go { width: 100%; border: 0; border-radius: 14px; padding: 14px; font-size: 20px; font-weight: 900; background: linear-gradient(90deg, #22c55e, #16a34a); color: #fff; cursor: pointer; }
+  .bb-keys { text-align: center; color: #a78bfa; font-weight: 800; font-size: 13px; margin-top: 10px; }
+  .bb-res { text-align: center; } .bb-res .big { font-size: 46px; font-weight: 900; color: #fde047; }
+  .bb-res .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+  .bb-res .grid div { background: #24133f; border-radius: 10px; padding: 8px 4px; font-weight: 900; } .bb-res .grid small { display: block; color: #c4b5fd; font-size: 11px; }
+  .bb-lb { position: absolute; left: 12px; top: 12px; z-index: 5; width: 240px; }
+  @media (max-width: 760px) { .bb-songs { grid-template-columns: 1fr; } .bb-lb { display: none; } }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <canvas id="gl"></canvas>
+  <canvas id="ui"></canvas>
+  <div class="bb-lb"><div class="panel" id="lb"></div></div>
+  <div class="bb-menu" id="menu"><div class="bb-box" id="menubox"></div></div>
+  <div class="loading-overlay" id="loading">Tuning the speakers…</div>
+</div>
+<script type="module">
+// 🎤 Beat Battle: a rhythm battle. Your opponent sings a pattern of arrows, then it's your turn to sing it back!
+//
+// How it works:
+//  - Arrows rise up to the outlines at the top. Press the matching key (← ↓ ↑ → or D F J K or tap the lanes)
+//    as an arrow reaches its outline. The closer, the better: SICK (within 0.045 s), GOOD, BAD, or a miss.
+//  - Hits push the health bar your way, misses push it back. Empty it and you lose; finish the song to win.
+//  - The music is made live by your browser (Web Audio): drums, bass, and a melody your opponent sings. When
+//    you hit your notes YOU sing the melody back. Songs are made from a "seed" number, so they're the same
+//    every time you play them.
+//  - The song clock is the audio clock (AudioContext.currentTime), so arrows always match the beat.
+import { startGame, submitScore, reward, mountLeaderboard, toast, G, loadSave, writeSave, hasPass } from "../js/game-common.js";
+import { fmtNum } from "../js/ui.js";
+import * as THREE from "three";
+import { tuneRenderer } from "../js/gfx.js";
+import { DEFAULT_AVATAR, fixA } from "../js/avatar.js";
+import { buildAvatar, animateAvatar } from "../js/avatar3d.js";
+
+const $ = id => document.getElementById(id);
+const SONGS = [
+  { id: "warmup", n: "Warm Up", foe: "DJ Brickster", face: "🎧", c: "#38bdf8", bpm: 100, seed: 11, root: 57, scale: [0, 2, 4, 7, 9], av: { head: "#ffcf9e", torso: "#0ea5e9", arms: "#ffcf9e", legs: "#1e3a8a" } },
+  { id: "circuit", n: "Circuit Breaker", foe: "Robo Rex", face: "🤖", c: "#a3e635", bpm: 122, seed: 23, root: 52, scale: [0, 3, 5, 7, 10], av: { head: "#94a3b8", torso: "#475569", arms: "#94a3b8", legs: "#334155" } },
+  { id: "magma", n: "Magma Groove", foe: "Lady Lava", face: "🌋", c: "#f97316", bpm: 140, seed: 37, root: 55, scale: [0, 2, 3, 7, 8], av: { head: "#fdba74", torso: "#dc2626", arms: "#fdba74", legs: "#7f1d1d" } },
+  { id: "glitch", n: "System Glitch", foe: "The Glitch", face: "👾", c: "#e879f9", bpm: 168, seed: 51, root: 50, scale: [0, 1, 5, 7, 8], av: { head: "#e879f9", torso: "#111827", arms: "#a21caf", legs: "#111827" } },
+];
+const DIFFS = { easy: { n: "Easy", step: 4, fill: 0.6, speed: 520, mul: 1 }, normal: { n: "Normal", step: 2, fill: 0.5, speed: 680, mul: 1.5 }, hard: { n: "Hard", step: 2, fill: 0.72, speed: 860, mul: 2.2, sixteen: 0.25 } };
+const LANE_COLORS = ["#c24b99", "#00ffff", "#12fa05", "#f9393f"];   // ← ↓ ↑ →
+const KEYS = { ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3, KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3, KeyA: 0, KeyS: 1, KeyW: 2 };
+const WIN = { sick: 0.045, good: 0.09, bad: 0.135 };
+let pick = SONGS[0], diff = "normal", save = { best: {} };
+
+// ---------------- making a song from its seed ----------------
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function makeChart(song, d) {
+  const R = rng(song.seed * 97 + (d === "hard" ? 3 : d === "easy" ? 1 : 2)), D = DIFFS[d];
+  const beat = 60 / song.bpm, notes = [];
+  // 4 bars of drums, then 6 rounds of: opponent sings 4 bars → you sing the same 4 bars back
+  const INTRO = 4, PHRASE = 4, ROUNDS = 6;
+  let lane = 0;
+  for (let r = 0; r < ROUNDS; r++) {
+    const phrase = [], steps = PHRASE * 4 * 4;   // in 16th notes
+    for (let s = 0; s < steps; s++) {
+      const onBeat = s % D.step === 0, sixteenth = s % 2 === 1;   // (easy: quarter notes, normal/hard: eighth notes)
+      let p = onBeat ? D.fill * (0.75 + r * 0.05) : 0;
+      if (D.sixteen && sixteenth && R() < D.sixteen * (0.4 + r * 0.1)) p = 0.6;
+      if (s % 16 === 0) p = Math.max(p, 0.9);   // (nearly always a note on the first beat of a bar)
+      if (R() < p) {
+        lane = R() < 0.35 ? lane : (lane + 1 + Math.floor(R() * 3)) % 4;
+        phrase.push({ s, lane, deg: Math.floor(R() * song.scale.length), oct: R() < 0.25 ? 1 : 0 });
+      }
+    }
+    const start = INTRO + r * PHRASE * 2;
+    for (const who of [0, 1]) for (const n of phrase) notes.push({ who, lane: n.lane, t: (start + who * PHRASE) * 4 * beat + n.s * beat / 4, deg: n.deg, oct: n.oct, hit: false, judged: null });
+  }
+  return { notes: notes.sort((a, b) => a.t - b.t), bars: INTRO + ROUNDS * PHRASE * 2 + 2, beat };
+}
+
+// ---------------- the synth ----------------
+let ac = null, master = null, noiseBuf = null;
+function audio() {
+  if (ac) return ac;
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  master = ac.createGain(); master.gain.value = 0.55; master.connect(ac.destination);
+  noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return ac;
+}
+const midi = m => 440 * Math.pow(2, (m - 69) / 12);
+function env(t, a, d, peak) { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); g.connect(master); return g; }
+function kick(t) { const o = ac.createOscillator(), g = env(t, 0.003, 0.22, 0.9); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.15); o.connect(g); o.start(t); o.stop(t + 0.3); }
+function snare(t) { const n = ac.createBufferSource(); n.buffer = noiseBuf; const f = ac.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 1500; const g = env(t, 0.002, 0.15, 0.45); n.connect(f); f.connect(g); n.start(t); n.stop(t + 0.2); const o = ac.createOscillator(); o.type = "triangle"; o.frequency.value = 190; const g2 = env(t, 0.002, 0.08, 0.3); o.connect(g2); o.start(t); o.stop(t + 0.12); }
+function hat(t, open) { const n = ac.createBufferSource(); n.buffer = noiseBuf; const f = ac.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 7000; const g = env(t, 0.001, open ? 0.12 : 0.04, 0.18); n.connect(f); f.connect(g); n.start(t); n.stop(t + 0.15); }
+function bass(t, m, len) { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.value = midi(m); const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 420; const g = env(t, 0.01, len, 0.32); o.connect(f); f.connect(g); o.start(t); o.stop(t + len + 0.05); }
+function voice(t, m, who, len = 0.18) {
+  const o = ac.createOscillator(), o2 = ac.createOscillator();
+  o.type = who ? "square" : "sawtooth"; o2.type = "triangle";
+  o.frequency.value = midi(m); o2.frequency.value = midi(m) * 1.005;
+  const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = who ? 2600 : 1800;
+  const g = env(t, 0.01, len, who ? 0.16 : 0.13);
+  o.connect(f); o2.connect(f); f.connect(g); o.start(t); o2.start(t); o.stop(t + len + 0.05); o2.stop(t + len + 0.05);
+}
+function missSound(t) { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.2); const g = env(t, 0.005, 0.18, 0.15); o.connect(g); o.start(t); o.stop(t + 0.25); }
+function beep(t, m) { const o = ac.createOscillator(); o.type = "square"; o.frequency.value = midi(m); const g = env(t, 0.005, 0.15, 0.2); o.connect(g); o.start(t); o.stop(t + 0.2); }
+
+// ---------------- the 3D stage ----------------
+const gl = $("gl");
+const renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true });
+tuneRenderer(renderer, { adaptive: false });
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b0614); scene.fog = new THREE.Fog(0x0b0614, 14, 40);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+scene.add(new THREE.HemisphereLight(0x8b5cf6, 0x1e1b4b, 0.9));
+const spots = [];
+for (const [x, c] of [[-4, 0xf472b6], [0, 0xa78bfa], [4, 0x38bdf8]]) { const l = new THREE.PointLight(c, 30, 14); l.position.set(x, 5, 3); scene.add(l); spots.push(l); }
+const stage = new THREE.Mesh(new THREE.BoxGeometry(16, 0.6, 7), new THREE.MeshStandardMaterial({ color: 0x1e1235, roughness: 0.5 }));
+stage.position.y = -0.3; scene.add(stage);
+const edge = new THREE.Mesh(new THREE.BoxGeometry(16, 0.12, 0.12), new THREE.MeshBasicMaterial({ color: 0xf472b6 })); edge.position.set(0, 0.02, 3.5); scene.add(edge);
+const speakerMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6 });
+const cones = [];
+for (const x of [-1.1, 1.1]) {
+  const sp = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.6, 1.2), speakerMat); sp.position.set(x, 1.3, -1.6); scene.add(sp);
+  for (const y of [0.7, 1.8]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.1, 24), new THREE.MeshStandardMaterial({ color: 0x374151 })); c.rotation.x = Math.PI / 2; c.position.set(x, y, -0.98); scene.add(c); cones.push(c); }
+}
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 16), new THREE.MeshBasicMaterial({ color: 0x150a26 })); wall.position.set(0, 6, -4); scene.add(wall);
+const bars = [];
+for (let i = 0; i < 24; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1, 0.1), new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(i / 24, 0.8, 0.55) })); b.position.set(-9 + i * 0.78, 1, -3.9); scene.add(b); bars.push(b); }
+let foe = null, you = null;
+function buildSingers() {
+  if (foe) scene.remove(foe); if (you) scene.remove(you);
+  foe = buildAvatar(THREE, fixA(pick.av)); foe.position.set(-4, 0, 0.5); foe.rotation.y = 0.5; scene.add(foe);
+  you = buildAvatar(THREE, fixA(G.profile?.avatar || DEFAULT_AVATAR)); you.position.set(4, 0, 0.5); you.rotation.y = -0.5; scene.add(you);
+}
+// a singing pose: ← left arm out, → right arm out, ↑ both arms up, ↓ crouch
+const pose = { foe: { lane: -1, t: 0 }, you: { lane: -1, t: 0 } };
+function applyPose(g, p, dt, t) {
+  animateAvatar(g, t, false, true, dt);
+  const { armL, armR } = g.userData, k = Math.max(0, p.t);
+  if (p.lane === 0) armL.rotation.z = 1.5 * k; if (p.lane === 3) armR.rotation.z = -1.5 * k;
+  if (p.lane === 2) { armL.rotation.x = -2.6 * k; armR.rotation.x = -2.6 * k; }
+  g.scale.y = p.lane === 1 ? 1 - 0.12 * k : 1;
+  g.position.y = Math.abs(Math.sin(t * Math.PI * (song ? song.bpm / 60 : 1.5))) * 0.08;
+}
+
+// ---------------- the arrows (2D, on top) ----------------
+const ui = $("ui"), c2 = ui.getContext("2d");
+let W = 0, H = 0;
+function resize() {
+  const dpr = Math.min(2, devicePixelRatio || 1); W = ui.clientWidth; H = ui.clientHeight;
+  ui.width = W * dpr; ui.height = H * dpr; c2.setTransform(dpr, 0, 0, dpr, 0, 0);
+  renderer.setSize(gl.clientWidth, gl.clientHeight, false); camera.aspect = gl.clientWidth / gl.clientHeight; camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+const LANE_W = () => Math.min(78, W / 12), STRUM_Y = () => 70;
+const laneX = (who, lane) => { const w = LANE_W(), mid = who ? W * 0.75 : W * 0.25; return mid + (lane - 1.5) * w; };
+function arrow(x, y, lane, size, fill, outline) {
+  c2.save(); c2.translate(x, y); c2.rotate([0, -Math.PI / 2, Math.PI / 2, Math.PI][lane]);   // (the shape points left; turn it for ↓ ↑ →)
+  const s = size / 2;
+  c2.beginPath(); c2.moveTo(-s, 0); c2.lineTo(-s * 0.1, -s * 0.9); c2.lineTo(-s * 0.1, -s * 0.38); c2.lineTo(s * 0.9, -s * 0.38); c2.lineTo(s * 0.9, s * 0.38); c2.lineTo(-s * 0.1, s * 0.38); c2.lineTo(-s * 0.1, s * 0.9); c2.closePath();
+  if (fill) { c2.fillStyle = fill; c2.fill(); }
+  c2.lineWidth = 4; c2.strokeStyle = outline || "#000"; c2.stroke();
+  c2.restore();
+}
+
+// ---------------- playing ----------------
+let song = null, chart = null, startAt = 0, state = "menu", health = 0.5, score = 0, combo = 0, maxCombo = 0, counts = {}, pressed = [false, false, false, false], flashes = [0, 0, 0, 0], popText = null, schedBar = 0, nextIdx = 0;
+const songTime = () => (ac ? ac.currentTime - startAt : 0);
+function start() {
+  audio(); ac.resume();
+  song = pick; chart = makeChart(song, diff);
+  buildSingers();
+  health = 0.5; score = 0; combo = 0; maxCombo = 0; counts = { sick: 0, good: 0, bad: 0, miss: 0 }; popText = null;
+  startAt = ac.currentTime + 2.4; schedBar = 0; nextIdx = 0; state = "play";
+  $("menu").hidden = true; document.querySelector(".bb-lb").style.visibility = "hidden";   // (the leaderboard would cover the left arrows)
+  // count in: 3, 2, 1, GO
+  for (let i = 0; i < 4; i++) beep(startAt - 2 + i * 0.5, i === 3 ? 84 : 72);
+}
+// the music: schedule a bar at a time, a little ahead of the audio clock
+function schedule() {
+  if (state !== "play") return;
+  const beat = chart.beat, barLen = beat * 4;
+  while (startAt + schedBar * barLen < ac.currentTime + 0.4 && schedBar < chart.bars) {
+    const t0 = startAt + schedBar * barLen;
+    if (t0 < ac.currentTime - 0.05) { schedBar++; continue; }   // (a bar we're already past, e.g. the tab was hidden: skip it instead of playing it all at once)
+    const root = song.root - 24 + [0, 0, 5, 7][Math.floor(schedBar / 2) % 4];
+    for (let b = 0; b < 4; b++) {
+      const t = t0 + b * beat;
+      if (schedBar >= 1) { if (b % 2 === 0) kick(t); else snare(t); }
+      if (song.bpm > 130 && b === 3) kick(t + beat / 2);
+      hat(t + beat / 2, b === 3);
+      if (schedBar >= 2) { hat(t); bass(t, root, beat * 0.45); bass(t + beat / 2, root + (b === 3 ? 7 : 0), beat * 0.35); }
+    }
+    schedBar++;
+  }
+  // the opponent's voice, a moment before each of their notes
+  for (const n of chart.notes) {
+    if (n.who !== 0 || n.sched) continue;
+    if (startAt + n.t > ac.currentTime + 0.3) break;
+    n.sched = true; if (startAt + n.t >= ac.currentTime - 0.05) voice(Math.max(ac.currentTime, startAt + n.t), song.root + song.scale[n.deg] + 12 * n.oct, 0);
+  }
+}
+function judge(lane) {
+  if (state !== "play") return;
+  const t = songTime();
+  let best = null;
+  for (const n of chart.notes) {
+    if (n.who !== 1 || n.lane !== lane || n.judged) continue;
+    const d = n.t - t;
+    if (d > WIN.bad) break;
+    if (Math.abs(d) <= WIN.bad && (!best || Math.abs(d) < Math.abs(best.t - t))) best = n;
+  }
+  if (!best) { health -= 0.01; return; }   // (pressing when there's nothing to hit costs a tiny bit)
+  const err = Math.abs(best.t - t), kind = err <= WIN.sick ? "sick" : err <= WIN.good ? "good" : "bad";
+  best.judged = kind; counts[kind]++; combo++; maxCombo = Math.max(maxCombo, combo);
+  score += { sick: 350, good: 200, bad: 50 }[kind] * (1 + Math.min(combo, 100) / 100);
+  health = Math.min(1, health + { sick: 0.035, good: 0.025, bad: 0.005 }[kind]);
+  popText = { kind, t: performance.now() };
+  pose.you = { lane, t: 1 };
+  voice(ac.currentTime, song.root + song.scale[best.deg] + 12 * best.oct + 12, 1);
+}
+function missNote(n) {
+  n.judged = "miss"; counts.miss++; combo = 0; health -= hasPass("steady") ? 0.03 : 0.06; popText = { kind: "miss", t: performance.now() };
+  missSound(ac.currentTime);
+}
+addEventListener("keydown", e => {
+  const l = KEYS[e.code];
+  if (l == null || e.repeat || state !== "play" || document.activeElement?.tagName === "INPUT") return;
+  e.preventDefault(); pressed[l] = true; flashes[l] = 1; judge(l);
+});
+addEventListener("keyup", e => { const l = KEYS[e.code]; if (l != null) pressed[l] = false; });
+// touch: the 4 player lanes are tall buttons
+ui.addEventListener("pointerdown", e => {
+  if (state !== "play") return;
+  const r = ui.getBoundingClientRect(), x = e.clientX - r.left;
+  let lane = -1, bd = 1e9;
+  for (let l = 0; l < 4; l++) { const d = Math.abs(x - laneX(1, l)); if (d < bd) { bd = d; lane = l; } }
+  if (bd > LANE_W() * 1.2 && e.pointerType === "mouse") return;
+  if (e.pointerType !== "mouse") lane = Math.max(0, Math.min(3, Math.floor((x / W) * 4)));   // (on a phone: the whole screen is 4 lanes)
+  pressed[lane] = true; flashes[lane] = 1; judge(lane);
+  setTimeout(() => (pressed[lane] = false), 120);
+});
+async function finish(won) {
+  state = "done";
+  const total = counts.sick + counts.good + counts.bad + counts.miss || 1;
+  const acc = Math.round(((counts.sick + counts.good * 0.7 + counts.bad * 0.3) / total) * 1000) / 10;
+  score = Math.floor(score);
+  const key = `${song.id}-${diff}`, prev = save.best[key] || 0;
+  if (won && score > prev) { save.best[key] = score; writeSave(save); }
+  const grade = !won ? "F" : acc >= 98 ? "S" : acc >= 92 ? "A" : acc >= 82 ? "B" : acc >= 70 ? "C" : "D";
+  $("menubox").innerHTML = `<div class="bb-res"><h2>${won ? "🎉 You win!" : "💀 You lost!"}</h2><p style="color:#c4b5fd;font-weight:800">${song.n} · ${DIFFS[diff].n} · vs ${song.foe}</p>
+    <div class="big">${fmtNum(score)}</div><div class="grid"><div>${grade}<small>Grade</small></div><div>${acc}%<small>Accuracy</small></div><div>${maxCombo}<small>Best combo</small></div><div>${counts.miss}<small>Misses</small></div></div>
+    <p style="color:#c4b5fd;font-weight:800">Sick ${counts.sick} · Good ${counts.good} · Bad ${counts.bad}${won && score > prev ? " · 🏅 New best!" : ""}</p>
+    <div class="row-btns" style="display:flex;gap:8px"><button class="bb-go" style="background:#24133f" id="r-menu">Songs</button><button class="bb-go" id="r-again">Again</button></div></div>`;
+  $("menu").hidden = false; document.querySelector(".bb-lb").style.visibility = "";
+  $("r-again").onclick = start; $("r-menu").onclick = drawMenu;
+  if (won) {
+    const r = [2, 4, 6, 10][SONGS.indexOf(song)] * DIFFS[diff].mul;
+    reward(Math.round(r) * (hasPass("encore") ? 2 : 1), `Beat ${song.foe}!`);
+    submitScore(score).catch(() => {});
+  }
+}
+function drawMenu() {
+  state = "menu";
+  $("menubox").innerHTML = `<h2>🎤 BEAT BATTLE</h2><p>Your opponent sings a pattern, then you sing it back!</p>
+    <div class="bb-songs">${SONGS.map((s, i) => `<button class="bb-song ${s === pick ? "on" : ""}" data-song="${i}"><span class="face" style="background:${s.c}">${s.face}</span><span><b>${s.n}</b><small>vs ${s.foe} · ${s.bpm} BPM${save.best[`${s.id}-${diff}`] ? ` · best ${fmtNum(save.best[`${s.id}-${diff}`])}` : ""}</small></span></button>`).join("")}</div>
+    <div class="bb-diff">${Object.entries(DIFFS).map(([k, d]) => `<button data-diff="${k}" class="${k === diff ? "on" : ""}">${d.n}</button>`).join("")}</div>
+    <button class="bb-go" id="go">▶ Play</button>
+    <div class="bb-keys">Keys: ← ↓ ↑ → or D F J K · On a phone, tap the screen in 4 columns</div>`;
+  $("menubox").onclick = e => {
+    const s = e.target.closest("[data-song]"), d = e.target.closest("[data-diff]");
+    if (s) { pick = SONGS[+s.dataset.song]; drawMenu(); buildSingers(); }
+    if (d) { diff = d.dataset.diff; drawMenu(); }
+    if (e.target.closest("#go")) start();
+  };
+  $("menu").hidden = false;
+}
+
+// ---------------- every frame ----------------
+let last = performance.now(), clock = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
+  const playing = state === "play" && chart;
+  const t = playing ? songTime() : 0, beatPos = playing && t > 0 ? t / chart.beat : clock * 1.5;
+  if (playing) {
+    schedule();
+    for (const n of chart.notes) {
+      if (n.who === 0 && !n.judged && t >= n.t) { n.judged = "cpu"; pose.foe = { lane: n.lane, t: 1 }; }
+      if (n.who === 1 && !n.judged && t - n.t > WIN.bad) missNote(n);
+    }
+    if (health <= 0) { health = 0; finish(false); }
+    else if (t > chart.bars * chart.beat * 4 - chart.beat * 6 && chart.notes.every(n => n.judged)) finish(true);
+  }
+  // stage
+  pose.foe.t -= dt * 3; pose.you.t -= dt * 3;
+  if (foe) applyPose(foe, pose.foe, dt, clock);
+  if (you) applyPose(you, pose.you, dt, clock);
+  const pulse = Math.pow(1 - (beatPos % 1), 3);
+  cones.forEach(c => c.scale.set(1 + pulse * 0.15, 1, 1 + pulse * 0.15));
+  bars.forEach((b, i) => { b.scale.y = 0.4 + Math.abs(Math.sin(i * 1.7 + beatPos * 1.3)) * (playing ? 3 : 1) * (0.5 + pulse * 0.5); b.position.y = b.scale.y / 2; });
+  spots.forEach((l, i) => (l.intensity = 20 + pulse * 40 * (i === Math.floor(beatPos) % 3 ? 1 : 0.4)));
+  camera.position.set(0, 2.9, 9.2 + pulse * (playing ? -0.15 : 0)); camera.lookAt(0, 1.6, 0);
+  renderer.render(scene, camera);
+  // arrows
+  c2.clearRect(0, 0, W, H);
+  if (!playing && state !== "done") return;
+  const sy = STRUM_Y(), lw = LANE_W(), speed = DIFFS[diff].speed * Math.min(1, H / 800);
+  for (const who of [0, 1]) for (let l = 0; l < 4; l++) {
+    const lit = who === 1 ? flashes[l] : 0;
+    arrow(laneX(who, l), sy, l, lw * 0.9 * (1 + lit * 0.1), lit ? LANE_COLORS[l] : "rgba(140,140,160,.55)", "#111");
+  }
+  flashes = flashes.map(f => Math.max(0, f - dt * 6));
+  if (chart) for (const n of chart.notes) {
+    if (n.judged && n.judged !== "miss") continue;
+    const y = sy + (n.t - t) * speed;
+    if (y > H + 60) break;
+    if (y < -60) continue;
+    c2.globalAlpha = n.judged === "miss" ? 0.3 : 1;
+    arrow(laneX(n.who, n.lane), y, n.lane, lw * 0.9, LANE_COLORS[n.lane], "#111");
+  }
+  c2.globalAlpha = 1;
+  // health bar (yours on the right), score, combo, rating
+  const bw = Math.min(600, W * 0.6), bx = (W - bw) / 2, by = H - 46;
+  c2.fillStyle = "#000"; c2.fillRect(bx - 4, by - 4, bw + 8, 22);
+  c2.fillStyle = pick.c; c2.fillRect(bx, by, bw * (1 - health), 14);
+  c2.fillStyle = "#22c55e"; c2.fillRect(bx + bw * (1 - health), by, bw * health, 14);
+  c2.font = "28px system-ui"; c2.textAlign = "center";
+  c2.fillText(health < 0.2 ? "😵" : pick.face, bx + bw * (1 - health) - 18, by + 18); c2.fillText(health < 0.2 ? "😰" : "😎", bx + bw * (1 - health) + 18, by + 18);
+  c2.font = "900 16px Nunito, sans-serif"; c2.fillStyle = "#fff";
+  c2.fillText(`Score: ${fmtNum(Math.floor(score))} · Misses: ${counts.miss || 0} · Combo: ${combo}`, W / 2, by + 40);
+  if (popText && performance.now() - popText.t < 600) {
+    const a = 1 - (performance.now() - popText.t) / 600;
+    c2.globalAlpha = a; c2.font = "900 38px Nunito, sans-serif";
+    c2.fillStyle = { sick: "#fde047", good: "#4ade80", bad: "#fb923c", miss: "#ef4444" }[popText.kind];
+    c2.strokeStyle = "#000"; c2.lineWidth = 6;
+    const label = { sick: "SICK!!", good: "GOOD", bad: "BAD", miss: "MISS" }[popText.kind];
+    c2.strokeText(label, W * 0.75, sy + 150 - a * 20); c2.fillText(label, W * 0.75, sy + 150 - a * 20);
+    if (combo >= 5) { c2.font = "900 22px Nunito, sans-serif"; c2.strokeText(`${combo} combo`, W * 0.75, sy + 182); c2.fillText(`${combo} combo`, W * 0.75, sy + 182); }
+    c2.globalAlpha = 1;
+  }
+  // whose turn
+  if (playing && t < 0) { c2.font = "900 54px Nunito, sans-serif"; c2.fillStyle = "#fff"; c2.fillText(["3", "2", "1", "GO!"][Math.min(3, Math.floor((t + 2) / 0.5))] || "", W / 2, H / 2); }
+}
+
+startGame("beat", async () => {
+  save = Object.assign({ best: {} }, (await loadSave()) || {});
+  resize(); buildSingers(); drawMenu();
+  mountLeaderboard($("lb"), "Best song score");
+  $("loading").style.display = "none";
+});
+requestAnimationFrame(frame);
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__bt = { get chart() { return chart; }, get state() { return state; }, songTime, judge, get health() { return health; }, set health(v) { health = v; }, get counts() { return counts; }, makeChart, SONGS, skip: s => (startAt -= s) };
+</script>
+</body>
+</html>

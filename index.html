@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blockhaven</title>
+<meta name="description" content="Play games, customize your avatar and hang out with friends.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='9' y='3' width='14' height='12' rx='3' fill='%237da2ff'/%3E%3Crect x='3' y='15' width='26' height='14' rx='3.5' fill='%234f7cff'/%3E%3C/svg%3E">
+<link rel="help" type="text/plain" href="ai-guide.txt" title="Guide for AI assistants: how to make Blockhaven Studio game files and scripts">
+<link rel="stylesheet" href="css/style.css">
+<script src="js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+</head>
+<body class="logged-out">
+
+<header class="topbar">
+  <button class="icon-btn hamburger" id="hamburger" aria-label="Menu"></button>
+  <a class="logo" href="#home"><span id="logo-mark"></span><span class="site-name"></span></a>
+  <nav class="navlinks">
+    <button data-nav="charts">Charts</button>
+    <button data-nav="market">Marketplace</button>
+    <a href="create.html" class="nav-a">Create</a>
+  </nav>
+  <label class="search" id="search-wrap"><span id="search-ic"></span><input id="search" type="search" placeholder="Search games" autocomplete="off"></label>
+  <div class="top-right" id="top-right"></div>
+</header>
+<div class="menu" id="me-menu"></div>
+<aside class="sidebar" id="sidebar"></aside>
+
+<div id="landing"></div>
+<main id="main"><div class="loading"><div class="spinner"></div>
+  <!-- shown until the page loads (and read by AI assistants that fetch this page) -->
+  <p class="ai-note">Making a Blockhaven game with an AI assistant (ChatGPT, Claude, Gemini…)? Send it this guide: <a href="ai-guide.txt">ai-guide.txt</a>. It explains the game file format, every part type and the Lua scripting.</p>
+</div></main>
+
+<div class="modal-back" id="modal-back"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="toast-wrap" id="toasts"></div>
+
+<script type="module" src="js/home.js"></script>
+</body>
+</html>

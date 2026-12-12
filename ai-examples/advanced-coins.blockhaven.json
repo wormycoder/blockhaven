@@ -1,0 +1,164 @@
+{
+ "blockhaven": "game",
+ "v": 1,
+ "mode": "advanced",
+ "title": "Coin Rush (AI example)",
+ "desc": "Grab the coins!",
+ "settings": {
+  "sky": "#8fd2ff",
+  "cam": "both"
+ },
+ "passes": [],
+ "thumb": null,
+ "assets": null,
+ "tree": {
+  "i": "root",
+  "c": "DataModel",
+  "n": "Game",
+  "k": [
+   {
+    "i": "ws",
+    "c": "Workspace",
+    "n": "Workspace",
+    "p": {
+     "Gravity": 196.2
+    },
+    "k": [
+     {
+      "i": "base",
+      "c": "Part",
+      "n": "Baseplate",
+      "p": {
+       "Position": [
+        0,
+        -0.5,
+        0
+       ],
+       "Size": [
+        80,
+        1,
+        80
+       ],
+       "Color": "#5fb85f",
+       "Anchored": true,
+       "CanCollide": true,
+       "Material": "Grass",
+       "Orientation": [
+        0,
+        0,
+        0
+       ],
+       "Transparency": 0,
+       "Behavior": "None"
+      }
+     },
+     {
+      "i": "spawn",
+      "c": "SpawnLocation",
+      "n": "SpawnLocation",
+      "p": {
+       "Position": [
+        0,
+        0.25,
+        0
+       ],
+       "Size": [
+        6,
+        0.5,
+        6
+       ],
+       "Color": "#9ca3af",
+       "Anchored": true,
+       "CanCollide": true,
+       "Material": "Plastic",
+       "Orientation": [
+        0,
+        0,
+        0
+       ],
+       "Transparency": 0,
+       "Behavior": "Spawn"
+      }
+     }
+    ]
+   },
+   {
+    "i": "sss",
+    "c": "ServerScriptService",
+    "n": "ServerScriptService",
+    "k": [
+     {
+      "i": "s1",
+      "c": "Script",
+      "n": "Coins",
+      "s": "local Players = game:GetService(\"Players\")\nPlayers.PlayerAdded:Connect(function(player)\n\tlocal stats = Instance.new(\"Folder\")\n\tstats.Name = \"leaderstats\"\n\tstats.Parent = player\n\tlocal coins = Instance.new(\"IntValue\")\n\tcoins.Name = \"Coins\"\n\tcoins.Parent = stats\nend)\n\nlocal function spawnCoin()\n\tlocal coin = Instance.new(\"Part\")\n\tcoin.Size = Vector3.new(1.5, 1.5, 0.4)\n\tcoin.Color = Color3.fromRGB(255, 205, 40)\n\tcoin.Material = Enum.Material.Neon\n\tcoin.Anchored = true\n\tcoin.CanCollide = false\n\tcoin.Position = Vector3.new(math.random(-35, 35), 1.5, math.random(-35, 35))\n\tcoin.Parent = workspace\n\tcoin.Touched:Connect(function(hit)\n\t\tlocal player = Players:GetPlayerFromCharacter(hit.Parent)\n\t\tif player and coin.Parent then\n\t\t\tcoin:Destroy()\n\t\t\tplayer.leaderstats.Coins.Value += 1\n\t\t\tspawnCoin()\n\t\tend\n\tend)\nend\n\nfor i = 1, 10 do\n\tspawnCoin()\nend\n"
+     }
+    ]
+   },
+   {
+    "i": "sg",
+    "c": "StarterGui",
+    "n": "StarterGui",
+    "k": [
+     {
+      "i": "gui",
+      "c": "ScreenGui",
+      "n": "TitleGui",
+      "p": {
+       "Enabled": true,
+       "ResetOnSpawn": false
+      },
+      "k": [
+       {
+        "i": "lbl",
+        "c": "TextLabel",
+        "n": "Title",
+        "p": {
+         "Size": [
+          0,
+          300,
+          0,
+          50
+         ],
+         "Position": [
+          0.5,
+          -150,
+          0,
+          12
+         ],
+         "BackgroundColor3": "#111827",
+         "BackgroundTransparency": 0.3,
+         "Text": "Grab the coins!",
+         "TextColor3": "#fde047",
+         "TextSize": 26,
+         "Font": "FredokaOne"
+        },
+        "k": [
+         {
+          "i": "crn",
+          "c": "UICorner",
+          "n": "UICorner",
+          "p": {
+           "CornerRadius": [
+            0,
+            12
+           ]
+          }
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "i": "lighting",
+    "c": "Lighting",
+    "n": "Lighting",
+    "p": {
+     "ClockTime": 14
+    }
+   }
+  ]
+ }
+}

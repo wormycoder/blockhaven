@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Color Floor</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  .gstage { background: #0d0e1a; display: flex; align-items: center; justify-content: center; gap: 20px; padding: 16px; }
+  .cf-view { position: relative; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); flex: none; }
+  #gl { display: block; touch-action: none; cursor: pointer; }
+  #c { position: absolute; left: 0; top: 0; pointer-events: none; display: block; }
+  .side { width: 260px; max-height: 100%; overflow-y: auto; }
+  .side .panel { margin-bottom: 12px; }
+  .alive { list-style: none; font-weight: 800; font-size: 14px; }
+  .alive li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+  .alive li i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .alive li small { margin-left: auto; color: var(--muted); font-size: 11px; }
+  .alive li.out { opacity: .35; text-decoration: line-through; }
+  .alive li.me { color: #8fb0ff; }
+  .alive li.more { color: var(--muted); }
+  .alive li.vip { color: #ffd54a; }
+  @media (max-width: 760px) { .side { display: none; } .gstage { padding: 8px; } }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <div class="cf-view"><canvas id="gl"></canvas><canvas id="c"></canvas></div>
+  <div class="side">
+    <div class="panel"><h3 id="list-title">Players</h3><ul class="alive" id="alive"></ul></div>
+    <div class="panel" id="lb"></div>
+  </div>
+  <div class="loading-overlay" id="loading">Joining the server…</div>
+</div>
+
+<script type="module">
+// How online play works:
+// - Everyone in the game writes their own position to cf/players/{uid}.
+// - One player's browser is the "host". It runs the rounds and the bots and writes cf/state and cf/bots.
+//   If the host leaves, someone else takes over automatically.
+// - Each player checks for themselves whether they were standing on the right color.
+import { PS } from "../js/servers.js";
+import { startGame, submitScore, reward, mountLeaderboard, toast, esc, G, hasPass, onPasses } from "../js/game-common.js";
+import { setHealth, hpDie, hpFull } from "../js/healthbar.js";   // ❤️ the default health bar
+import { db, ref, set, update, remove, onValue, onDisconnect, runTransaction, serverTimestamp } from "../js/firebase.js";
+import * as THREE from "three";
+import { tuneRenderer, resRatio } from "../js/gfx.js";
+import { attachPerf } from "../js/perf.js";
+import { fixA, randomAvatar } from "../js/avatar.js";
+import { avatarPool, animateAvatar } from "../js/avatar3d.js";
+import { registerHacks, hack, mul, adminFrame, adminCam } from "../js/admin.js";   // 👑 admin hacks (only with permission from the database)
+const CF = PS ? `cfps/${PS}` : "cf";   // private servers get their own copy of the game (see js/servers.js)
+
+const $ = id => document.getElementById(id);
+const canvas = $("c"), ctx = canvas.getContext("2d");
+const N = 9, TILE = 60, GAP = 4, HUD = 90, SIZE = N * TILE, W = SIZE + 40, H = SIZE + HUD + 30;
+const OX = 20, OY = HUD;
+const LOBBY_SIZE = 8;        // bots fill the match up to this many players
+const DROP_MS = 1800, INTERMISSION_MS = 8000, RESULTS_MS = 5000, STALE_MS = 45000;
+const COLORS = [
+  { name: "RED", c: "#ef4444" }, { name: "BLUE", c: "#3b82f6" }, { name: "GREEN", c: "#22c55e" },
+  { name: "YELLOW", c: "#facc15" }, { name: "PURPLE", c: "#a855f7" }, { name: "ORANGE", c: "#f97316" },
+];
+const BOT_NAMES = ["Noodle", "Pixel", "Turbo", "Biscuit", "Zappy", "Mochi", "Rocket", "Waffle", "Gizmo", "Pebble", "Sprout", "Comet"];
+
+let scale = 1, renderer3 = null;
+function resize() {
+  const stage = document.querySelector(".gstage");
+  const sideW = innerWidth > 760 ? 300 : 0;
+  scale = Math.max(0.35, Math.min((stage.clientWidth - sideW - 32) / W, (stage.clientHeight - 32) / H));
+  const dpr = Math.min(devicePixelRatio, 2);
+  canvas.style.width = W * scale + "px"; canvas.style.height = H * scale + "px";
+  canvas.width = W * scale * dpr; canvas.height = H * scale * dpr;
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, 0);
+  if (renderer3) { renderer3.setPixelRatio(resRatio(dpr)); renderer3.setSize(W * scale, H * scale); }   // resRatio: the Resolution setting
+}
+addEventListener("resize", resize);
+
+// ---------------- shared state ----------------
+let offset = 0;
+onValue(ref(db, ".info/serverTimeOffset"), s => { offset = s.val() || 0; });
+const now = () => Date.now() + offset;
+
+let uid = null, myName = "You", myAv = fixA(null);
+let S = null;            // cf/state: { status, matchId, humans, round, phase, phaseEnd, phaseLen, target, tiles }
+let players = {};        // cf/players
+let botsNet = {};        // cf/bots (what the host sends)
+let hostInfo = null, isHost = false;
+const me = { x: OX + SIZE / 2, y: OY + SIZE / 2, moving: false, alive: false, match: 0 };
+const smooth = {};       // uid -> {x, y} drawn positions for other players/bots
+const falls = {};        // uid -> time they started falling
+let checkedRound = null, scoredMatch = null, lastStandingMatch = null;
+let idleTiles = randomTiles();
+
+function randomTiles() { let s = ""; for (let i = 0; i < N * N; i++) s += (Math.random() * COLORS.length) | 0; return s; }
+const tileIndexAt = (x, y) => {
+  const cx = Math.floor((x - OX) / TILE), cy = Math.floor((y - OY) / TILE);
+  return cx < 0 || cy < 0 || cx >= N || cy >= N ? -1 : cy * N + cx;
+};
+const tileCenter = i => ({ x: OX + (i % N) * TILE + TILE / 2, y: OY + Math.floor(i / N) * TILE + TILE / 2 });
+const presentUids = () => Object.entries(players).filter(([, p]) => p && (!p.t || now() - p.t < STALE_MS)).map(([k]) => k);
+const inMatch = () => S && S.status === "playing" && S.humans && S.humans[uid] && me.match === S.matchId;
+
+// ---------------- my player ----------------
+let myRef;
+function joinServer() {
+  myRef = ref(db, `${CF}/players/${uid}`);
+  onDisconnect(myRef).remove();
+  set(myRef, { n: myName, a: myAv, x: Math.round(me.x), y: Math.round(me.y), m: 0, alive: false, match: 0, t: serverTimestamp() }).catch(() => {});
+  addEventListener("pagehide", () => { remove(myRef); if (isHost) remove(ref(db, `${CF}/host`)); });
+  onValue(ref(db, `${CF}/players`), s => { players = s.val() || {}; renderList(); });
+  onValue(ref(db, `${CF}/bots`), s => { if (!isHost) botsNet = s.val() || {}; });
+  onValue(ref(db, `${CF}/state`), s => { onState(s.val()); });
+  onValue(ref(db, `${CF}/host`), s => {
+    hostInfo = s.val();
+    const was = isHost;
+    isHost = !!hostInfo && hostInfo.uid === uid;
+    if (isHost && !was) becomeHost();
+  });
+  setInterval(hostElection, 2000);
+  let lastSent = "", lastBeat = 0;
+  setInterval(() => {
+    const data = { x: Math.round(me.x), y: Math.round(me.y), m: me.moving ? 1 : 0 };
+    const key = JSON.stringify(data), t = Date.now();
+    if (key === lastSent && t - lastBeat < 10000) return;
+    if (t - lastBeat >= 10000) { data.t = serverTimestamp(); lastBeat = t; }
+    lastSent = key;
+    update(myRef, data).catch(() => {});
+  }, 100);
+}
+
+function onState(next) {
+  S = next;
+  if (!S) return;
+  // a new match started and I'm in it
+  if (S.status === "playing" && S.humans && S.humans[uid] && me.match !== S.matchId) {
+    me.match = S.matchId; me.alive = true; checkedRound = null; me.revived = false;
+    hpFull();
+    me.x = OX + 30 + Math.random() * (SIZE - 60); me.y = OY + 30 + Math.random() * (SIZE - 60);
+    delete falls[uid];
+    update(myRef, { match: S.matchId, alive: true, x: Math.round(me.x), y: Math.round(me.y) }).catch(() => {});
+  }
+  // tiles just dropped: was I on the right color?
+  if (inMatch() && me.alive && S.phase === "drop" && checkedRound !== S.round) {
+    checkedRound = S.round;
+    const i = tileIndexAt(me.x, me.y);
+    // 🎟️ Second Chance pass: the first fall of a match puts you back on a safe tile instead
+    if ((i < 0 || +S.tiles[i] !== S.target) && !hack("god") && hasPass("revive") && !me.revived) {
+      me.revived = true;
+      let best = null, bd = 1e9;
+      for (let k = 0; k < N * N; k++) { if (+S.tiles[k] !== S.target) continue; const c = tileCenter(k), d = Math.hypot(c.x - me.x, c.y - me.y); if (d < bd) { bd = d; best = c; } }
+      if (best) { me.x = best.x; me.y = best.y; toast("💖 Second Chance! You got saved this time."); }
+    } else if ((i < 0 || +S.tiles[i] !== S.target) && !hack("god")) {   // (👑 god mode: you never fall)
+      me.alive = false; falls[uid] = performance.now();
+      update(myRef, { alive: false }).catch(() => {});
+      lose(S.round, S.matchId);
+    }
+  }
+  if (S.status !== "playing") me.alive = false;
+  renderList();
+}
+
+async function lose(round, matchId) {
+  if (scoredMatch === matchId) return;
+  scoredMatch = matchId;
+  hpDie();
+  const survived = round - 1;
+  toast(`You fell! You survived ${survived} round${survived === 1 ? "" : "s"}.`);
+  const r = await submitScore(survived);
+  if (r.better && r.prev != null) toast(`New personal best: ${survived} rounds!`);
+  reward(Math.min(25, survived * 2), "Color Floor");
+}
+
+// ---------------- host ----------------
+let bots = {};           // host's own bot simulation
+async function hostElection() {
+  if (!uid) return;
+  if (isHost) {
+    if (document.hidden) { remove(ref(db, `${CF}/host`)).catch(() => {}); return; } // let a visible player run it
+    update(ref(db, `${CF}/host`), { t: serverTimestamp() }).catch(() => {});
+    return;
+  }
+  if (document.hidden) return;
+  if (hostInfo && hostInfo.t && hostInfo.t > now() - 8000) return;
+  await runTransaction(ref(db, `${CF}/host`), cur => (!cur || !cur.t || cur.t < now() - 8000) ? { uid, t: now() } : undefined).catch(() => {});
+}
+function becomeHost() {
+  onDisconnect(ref(db, `${CF}/host`)).remove();
+  bots = {};
+  for (const [k, b] of Object.entries(botsNet || {})) bots[k] = { ...b, speed: 130 + Math.random() * 55, tx: null, ty: null, think: 0, skill: 0.75 + Math.random() * 0.3 };
+  lastHostTick = performance.now();
+}
+const writeState = () => set(ref(db, `${CF}/state`), S).catch(() => {});
+const sendBots = () => {
+  const out = {};
+  for (const [k, b] of Object.entries(bots)) out[k] = { n: b.n, a: b.a, x: Math.round(b.x), y: Math.round(b.y), m: b.m ? 1 : 0, alive: b.alive };
+  set(ref(db, `${CF}/bots`), Object.keys(out).length ? out : null).catch(() => {});
+};
+// Bot brains. Each bot has a skill (some are pros, some are noobs). When a colour is called a bot:
+//  1. waits a human-like reaction time (quicker for good bots, and quicker as rounds speed up),
+//  2. picks a tile of the right colour it can actually REACH in the time left, preferring tiles in a group of
+//     the same colour (a bigger, safer spot) and not too crowded with other bots,
+//  3. aims near the middle of the tile (so it doesn't fall off the edge),
+//  4. sometimes makes a mistake (picks a wrong tile next to a right one), more often in later rounds, but
+//     may notice its mistake and run to a right tile if there's still time.
+const neighbours = i => [i - 1, i + 1, i - N, i + N].filter(j => j >= 0 && j < N * N && (Math.abs((j % N) - (i % N)) <= 1));
+function planBot(b, retry = false) {
+  const skill = b.skill ?? 0.9;
+  const acc = Math.max(0.62, Math.min(0.98, 0.99 * skill - S.round * 0.02));
+  b.think = retry ? 0.05 : Math.max(0.12, (0.55 - skill * 0.3) * (0.7 + Math.random() * 0.6) * Math.max(0.5, 1 - S.round * 0.04));
+  const left = Math.max(0.2, (S.phaseEnd - now()) / 1000 - b.think), reach = b.speed * left * 0.95;
+  const crowd = c => Object.values(bots).filter(o => o !== b && o.alive && o.tx != null && Math.hypot(o.tx - c.x, o.ty - c.y) < TILE * 0.6).length;
+  let best = null, bs = 1e9, nearestWrong = null, nw = 1e9;
+  for (let i = 0; i < N * N; i++) {
+    const c = tileCenter(i), d = Math.hypot(c.x - b.x, c.y - b.y);
+    if (+S.tiles[i] !== S.target) { if (d < nw) { nw = d; nearestWrong = c; } continue; }
+    if (d > reach && best) continue;   // (can't get there in time; only used if nothing else is reachable)
+    const group = neighbours(i).filter(j => +S.tiles[j] === S.target).length;
+    const score = d - group * TILE * 0.35 * skill + crowd(c) * TILE * 0.5 + Math.random() * TILE * (1.2 - skill);
+    if (score < bs || (best && best.far && d <= reach)) { bs = score; best = { ...c, far: d > reach }; }
+  }
+  b.wrong = false;
+  if (!best || Math.random() > acc) {
+    // a mistake: a wrong tile close by (looks like a near miss, not a random wander)
+    const c = nearestWrong || { x: OX + 20 + Math.random() * (SIZE - 40), y: OY + 20 + Math.random() * (SIZE - 40) };
+    b.tx = c.x + (Math.random() - 0.5) * TILE * 0.4; b.ty = c.y + (Math.random() - 0.5) * TILE * 0.4; b.wrong = !!best;
+  } else { b.tx = best.x + (Math.random() - 0.5) * TILE * 0.35; b.ty = best.y + (Math.random() - 0.5) * TILE * 0.35; }
+}
+function nextRound(t) {
+  S.round = (S.round || 0) + 1;
+  S.tiles = randomTiles();
+  S.target = (Math.random() * COLORS.length) | 0;
+  if (!S.tiles.includes(String(S.target))) {
+    const i = (Math.random() * N * N) | 0;
+    S.tiles = S.tiles.slice(0, i) + S.target + S.tiles.slice(i + 1);
+  }
+  S.phase = "pick";
+  S.phaseLen = Math.round(Math.max(1.3, 4.4 - S.round * 0.22) * 1000);
+  S.phaseEnd = t + S.phaseLen;
+  for (const b of Object.values(bots)) if (b.alive) planBot(b);
+  writeState();
+}
+function startMatch(t, humanUids) {
+  const humans = {};
+  humanUids.forEach(k => { humans[k] = String(players[k]?.n || "Player").slice(0, 20); });
+  bots = {};
+  const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
+  const count = Math.max(0, LOBBY_SIZE - humanUids.length);
+  for (let i = 0; i < count; i++) {
+    bots["bot" + i] = { n: "Bot_" + names[i % names.length], a: randomAvatar(), x: OX + 30 + Math.random() * (SIZE - 60), y: OY + 30 + Math.random() * (SIZE - 60), alive: true, m: 0, speed: 130 + Math.random() * 55, tx: null, ty: null, think: 0, skill: 0.75 + Math.random() * 0.3 };
+  }
+  S = { status: "playing", matchId: (S?.matchId || 0) + 1, humans, round: 0 };
+  nextRound(t);
+  sendBots();
+}
+function toIntermission(t) {
+  S = { status: "intermission", matchId: S?.matchId || 0, phaseEnd: t + INTERMISSION_MS, tiles: randomTiles() };
+  bots = {};
+  writeState(); sendBots();
+}
+
+let lastHostTick = performance.now(), botSend = 0;
+setInterval(() => {
+  const nowP = performance.now(), dt = Math.min((nowP - lastHostTick) / 1000, 0.5);
+  lastHostTick = nowP;
+  if (!isHost || !uid) return;
+  const t = now();
+  const present = presentUids();
+  if (!S) return toIntermission(t);
+
+  // move bots
+  let moved = false;
+  if (S.status === "playing" && S.phase === "pick") {
+    for (const b of Object.values(bots)) {
+      b.m = false;
+      if (!b.alive || b.tx == null || hack("freeze")) continue;   // (👑 freeze: bots stand still; works while you run the match)
+      b.think -= dt;
+      if (b.think > 0) continue;
+      // noticed the mistake? (better bots notice more often) then run to a right tile
+      if (b.wrong && (S.phaseEnd - now()) / S.phaseLen < 0.45) { b.wrong = false; if (Math.random() < (b.skill ?? 0.9) * 0.6) planBot(b, true); }
+      const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
+      if (d > 4) { const step = Math.min(d, b.speed * dt); b.x += (dx / d) * step; b.y += (dy / d) * step; b.m = true; moved = true; }
+    }
+  }
+  botSend += dt;
+  if (moved && botSend > 0.1) { botSend = 0; sendBots(); }
+
+  if (S.status === "intermission") {
+    if (!present.length) return;
+    if (t > S.phaseEnd + 5000) { S.phaseEnd = t + INTERMISSION_MS; writeState(); return; } // old countdown from an empty server
+    if (t >= S.phaseEnd) startMatch(t, present);
+  } else if (S.status === "playing") {
+    const stillHere = Object.keys(S.humans || {}).filter(k => players[k]);
+    if (!stillHere.length) return toIntermission(t); // every human left
+    if (S.phase === "pick" && t >= S.phaseEnd) {
+      S.phase = "drop"; S.phaseEnd = t + DROP_MS;
+      for (const b of Object.values(bots)) {
+        if (!b.alive) continue;
+        const i = tileIndexAt(b.x, b.y);
+        if (i < 0 || +S.tiles[i] !== S.target) b.alive = false;
+      }
+      writeState(); sendBots();
+    } else if (S.phase === "drop" && t >= S.phaseEnd) {
+      const humansAlive = stillHere.filter(k => players[k].alive && players[k].match === S.matchId);
+      if (!humansAlive.length) { S.status = "ended"; S.phaseEnd = t + RESULTS_MS; S.lastRound = S.round; writeState(); }
+      else nextRound(t);
+    }
+  } else if (S.status === "ended" && t >= S.phaseEnd) toIntermission(t);
+}, 100);
+
+// ---------------- input ----------------
+const keys = {};
+let pointer = null;
+addEventListener("keydown", e => { keys[e.code] = true; if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault(); });
+addEventListener("keyup", e => { keys[e.code] = false; });
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+const gl = $("gl");
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
+const local = e => { // where on the floor the finger / mouse is pointing
+  const r = gl.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera3);
+  return ray.ray.intersectPlane(floorPlane, hitP) ? toLogical(hitP.x, hitP.z) : pointer;
+};
+gl.addEventListener("pointerdown", e => { pointer = local(e); gl.setPointerCapture(e.pointerId); });
+gl.addEventListener("pointermove", e => { if (pointer) pointer = local(e); });
+gl.addEventListener("pointerup", () => { pointer = null; });
+gl.addEventListener("pointercancel", () => { pointer = null; });
+
+const canMove = () => !S || S.status !== "playing" || (inMatch() && me.alive);
+
+function step(dt) {
+  if (canMove()) {
+    let dx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+    let dy = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+    if (!dx && !dy && pointer) {
+      const ddx = pointer.x - me.x, ddy = pointer.y - me.y, d = Math.hypot(ddx, ddy);
+      if (d > 6) { dx = ddx / d; dy = ddy / d; }
+    }
+    // 👑 autopilot: walk to the middle of the closest tile of the right colour
+    if (!dx && !dy && hack("autopilot") && inMatch() && S.phase === "pick") {
+      let best = null, bd = 1e9;
+      for (let i = 0; i < N * N; i++) { if (+S.tiles[i] !== S.target) continue; const c = tileCenter(i), d = Math.hypot(c.x - me.x, c.y - me.y); if (d < bd) { bd = d; best = c; } }
+      if (best && bd > 3) { dx = (best.x - me.x) / bd; dy = (best.y - me.y) / bd; if (bd < 12) { dx *= bd / 12; dy *= bd / 12; } }
+    }
+    const len = Math.hypot(dx, dy);
+    me.moving = len > 0;
+    const spd = 200 * (uid && hasPass("boots") ? 1.2 : 1) * mul("speed");   // (👑 speed hack)
+    if (len) { const k = Math.min(1, len); me.x += (dx / len) * k * spd * dt; me.y += (dy / len) * k * spd * dt; }
+    me.x = Math.max(OX + 10, Math.min(OX + SIZE - 10, me.x));
+    me.y = Math.max(OY + 10, Math.min(OY + SIZE - 10, me.y));
+  } else me.moving = false;
+
+  // last one standing bonus
+  if (inMatch() && me.alive && S.phase === "pick" && lastStandingMatch !== S.matchId) {
+    const total = Object.keys(S.humans).length + Object.keys(currentBots()).length;
+    const othersAlive = entities().filter(e => !e.me && e.alive).length;
+    if (total > 1 && othersAlive === 0) {
+      lastStandingMatch = S.matchId;
+      reward(10, "Last one standing!");
+      toast("You outlasted everyone! Keep going for a high score.");
+    }
+  }
+}
+
+// ---------------- drawing ----------------
+const currentBots = () => (isHost ? bots : botsNet) || {};
+function entities() {
+  const list = [];
+  const playing = S && S.status === "playing";
+  const showMe = !playing || inMatch();
+  if (showMe) list.push({ id: uid, n: myName, a: myAv, x: me.x, y: me.y, m: me.moving, alive: !playing || me.alive, me: true, vip: uid && hasPass("vip") });
+  for (const [k, p] of Object.entries(players)) {
+    if (k === uid || !p || typeof p.x !== "number") continue;
+    if (p.t && now() - p.t > STALE_MS) continue;
+    const inThis = playing && S.humans && S.humans[k] && p.match === S.matchId;
+    if (playing && !inThis) continue;
+    list.push({ id: k, n: p.n, a: p.a, x: p.x, y: p.y, m: p.m, alive: !playing || !!p.alive, vip: !!p.vip });
+  }
+  if (playing) for (const [k, b] of Object.entries(currentBots())) list.push({ id: k, n: b.n, a: b.a, x: b.x, y: b.y, m: b.m, alive: !!b.alive, bot: true });
+  return list;
+}
+
+const avCache = new WeakMap();
+const cleanAv = src => {
+  if (!src || typeof src !== "object") return fixA(src);
+  if (!avCache.has(src)) avCache.set(src, fixA(src));
+  return avCache.get(src);
+};
+// ---------------- 3D view ----------------
+// 1 tile = 1 unit. Logical (x, y) on the 2D map → (X, Z) on the floor. Camera stays fixed like a top-down view.
+const toWorld = (x, y) => [(x - OX - SIZE / 2) / TILE, (y - OY - SIZE / 2) / TILE];
+const toLogical = (X, Z) => ({ x: X * TILE + OX + SIZE / 2, y: Z * TILE + OY + SIZE / 2 });
+const scene3 = new THREE.Scene();
+scene3.background = new THREE.Color(0x0d0e1a);
+const camera3 = new THREE.PerspectiveCamera(34, W / H, 0.1, 100);
+camera3.position.set(0, 17.2, 7.6);
+camera3.lookAt(0, 0, -0.55);
+scene3.add(new THREE.HemisphereLight(0xffffff, 0x2a2550, 1.6));
+let perf3 = null; // graphics settings (js/perf.js)
+const sun3 = new THREE.DirectionalLight(0xffffff, 1.9);
+sun3.position.set(-3, 10, 5); sun3.castShadow = true;
+sun3.shadow.mapSize.set(1024, 1024);
+Object.assign(sun3.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
+scene3.add(sun3);
+const glow = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ color: 0x1c1840 }));
+glow.rotation.x = -Math.PI / 2; glow.position.y = -6; scene3.add(glow);
+const tileGeo = new THREE.BoxGeometry(0.92, 0.4, 0.92);
+const tiles3 = [];
+for (let i = 0; i < N * N; i++) {
+  const m = new THREE.Mesh(tileGeo, new THREE.MeshLambertMaterial({ color: 0x444444 }));
+  const [X, Z] = toWorld(OX + (i % N) * TILE + TILE / 2, OY + Math.floor(i / N) * TILE + TILE / 2);
+  m.position.set(X, -0.2, Z);
+  m.receiveShadow = true;
+  m.userData.ci = -1;
+  scene3.add(m); tiles3.push(m);
+}
+const AV_SCALE = 0.5;
+const pool = avatarPool(THREE, scene3, AV_SCALE, 1.5);
+const clock3 = { t: 0 };
+
+function draw3D(dt) {
+  clock3.t += dt;
+  const playing = S && S.status === "playing";
+  const tiles = (S && S.tiles) || idleTiles;
+  let gone = 0;
+  if (playing && S.phase === "drop") gone = Math.min(1, (now() - (S.phaseEnd - DROP_MS)) / 300);
+  tiles3.forEach((m, i) => {
+    const ci = +tiles[i];
+    if (m.userData.ci !== ci) { m.userData.ci = ci; m.material.color.set(COLORS[ci]?.c || "#444"); }
+    const drop = playing && S.phase === "drop" && ci !== S.target ? gone : 0;
+    // 👑 ESP: the tiles that will fall sink a little and go dark while everyone's still picking
+    const hint = hack("esp") && playing && S.phase === "pick" && ci !== S.target;
+    // 🎟️ Tile Glow pass: the right tiles light up for you while everyone's picking
+    const glow = !hint && hasPass("glow") && playing && S.phase === "pick" && ci === S.target ? 1 + Math.sin(performance.now() / 160) * 0.5 : 0;
+    const look = hint ? "h" : glow ? "g" : "";
+    if (m.userData.look !== look || glow) { m.userData.look = look; m.material.color.set(COLORS[ci]?.c || "#444"); if (hint) m.material.color.multiplyScalar(0.25); if (glow) m.material.color.multiplyScalar(1.25 + glow * 0.35); }
+    m.visible = drop < 0.98;
+    m.scale.set(1 - drop * 0.6, 1, 1 - drop * 0.6);
+    m.position.y = -0.2 - drop * drop * 4 - (hint ? 0.12 : 0) + (glow ? 0.08 : 0);
+  });
+  for (const e0 of entities()) {
+    let e = e0;
+    if (!e.me) { // smooth other players' movement
+      const sm = smooth[e.id] || (smooth[e.id] = { x: e.x, y: e.y });
+      const k = 1 - Math.exp(-dt * 14);
+      sm.x += (e.x - sm.x) * k; sm.y += (e.y - sm.y) * k;
+      e = { ...e, x: sm.x, y: sm.y };
+    }
+    if (!e.alive && !falls[e.id]) falls[e.id] = performance.now();
+    if (e.alive) delete falls[e.id];
+    const fallT = falls[e.id] ? (performance.now() - falls[e.id]) / 1000 : 0;
+    if (fallT > 1.6) continue;
+    const color = e.vip ? "#ffd54a" : e.me ? "#9db8ff" : e.bot ? "#d1d5db" : "#ffffff";
+    const p = pool.get(e.id, cleanAv(e.a), e.alive ? e.n || "" : "", color);
+    const [X, Z] = toWorld(e.x, e.y);
+    // face the way you're walking
+    if (p.prev) {
+      const dx = X - p.prev[0], dz = Z - p.prev[1];
+      if (dx * dx + dz * dz > 1e-6) p.yaw = Math.atan2(dx, dz);
+    }
+    p.prev = [X, Z];
+    const diff = Math.atan2(Math.sin(p.yaw - p.body.rotation.y), Math.cos(p.yaw - p.body.rotation.y));
+    p.body.rotation.y += diff * (1 - Math.exp(-dt * 12));
+    p.group.position.set(X, -fallT * fallT * 7, Z);
+    animateAvatar(p.body, clock3.t, !!e.m && e.alive, e.alive, dt);
+  }
+  pool.sweep();
+  // 👑 the camera is fixed (unless the admin panel is moving it), then the panel's visuals (ESP boxes, FOV, freecam...)
+  if (!adminCam()) { camera3.position.set(0, 17.2, 7.6); camera3.lookAt(0, 0, -0.55); }
+  adminFrame(dt);
+  perf3?.update();
+  renderer3.render(scene3, camera3);
+}
+
+function banner(text, color, textColor = "#fff") {
+  ctx.textAlign = "center";
+  ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(W / 2 - 150, 14, 300, 46, 23); ctx.fill();
+  ctx.fillStyle = textColor; ctx.font = "900 26px Nunito, sans-serif";
+  ctx.fillText(text, W / 2, 47, W - 30);
+}
+
+function draw(dt) {
+  draw3D(dt);
+  ctx.clearRect(0, 0, W, H);
+  const playing = S && S.status === "playing";
+  // HUD (drawn on a see-through layer over the 3D view)
+  const humansHere = presentUids().length;
+  if (!S) banner("CONNECTING…", "#374151");
+  else if (S.status === "intermission") {
+    const left = Math.max(0, Math.ceil((S.phaseEnd - now()) / 1000));
+    banner(`NEXT MATCH IN ${left}`, "#4f7cff");
+    ctx.fillStyle = "#cfd2db"; ctx.font = "800 14px Nunito, sans-serif";
+    const nb = Math.max(0, LOBBY_SIZE - humansHere);
+    ctx.fillText(`${humansHere} player${humansHere === 1 ? "" : "s"} here${nb ? ` · ${nb} bot${nb === 1 ? "" : "s"} will fill the empty spots` : ""}`, W / 2, 80, W - 30);
+  } else if (S.status === "ended") {
+    banner("MATCH OVER", "#6b7280");
+    ctx.fillStyle = "#cfd2db"; ctx.font = "800 14px Nunito, sans-serif";
+    ctx.fillText(`Everyone fell by round ${S.lastRound}. Next match soon…`, W / 2, 80, W - 30);
+  } else if (playing) {
+    const col = COLORS[S.target];
+    banner(col.name + "!", col.c, S.target === 3 ? "#3b2f00" : "#fff");
+    if (S.phase === "pick") {
+      const left = Math.max(0, Math.min(1, (S.phaseEnd - now()) / S.phaseLen));
+      ctx.fillStyle = "#23243a"; ctx.fillRect(W / 2 - 150, 68, 300, 8);
+      ctx.fillStyle = left < 0.3 ? "#ef4444" : "#e5e7eb"; ctx.fillRect(W / 2 - 150, 68, 300 * left, 8);
+    }
+    ctx.textAlign = "left"; ctx.fillStyle = "#cfd2db"; ctx.font = "900 18px Nunito, sans-serif";
+    ctx.fillText("Round " + S.round, 20, 42);
+    ctx.textAlign = "right";
+    ctx.fillText(entities().filter(e => e.alive).length + " alive", W - 20, 42);
+    if (!inMatch() || !me.alive) {
+      const msg = inMatch() ? "You fell! Watching until the next match." : "Match in progress. You'll join the next one!";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(8,8,20,.78)"; ctx.beginPath(); ctx.roundRect(W / 2 - 200, H - 58, 400, 40, 12); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = "800 15px Nunito, sans-serif"; ctx.fillText(msg, W / 2, H - 32, W - 30);
+    }
+  }
+  if (isHost) { ctx.textAlign = "right"; ctx.fillStyle = "#4b5068"; ctx.font = "700 11px Nunito, sans-serif"; ctx.fillText("you are hosting", W - 20, H - 10); }
+}
+
+function renderList() {
+  const el = $("alive"); if (!el) return;
+  const playing = S && S.status === "playing";
+  if (playing) {
+    const rows = entities().map(e => `<li class="${e.alive ? "" : "out"} ${e.me ? "me" : ""} ${e.vip ? "vip" : ""}"><i style="background:${fixA(e.a).torso}"></i>${esc(e.n)}${e.bot ? "<small>bot</small>" : ""}</li>`);
+    $("list-title").textContent = `In this match (${rows.length})`;
+    el.innerHTML = rows.join("");
+  } else {
+    const here = presentUids();
+    const nb = Math.max(0, LOBBY_SIZE - here.length);
+    $("list-title").textContent = `In the server (${here.length})`;
+    el.innerHTML = here.map(k => `<li class="${k === uid ? "me" : ""}"><i style="background:${fixA(players[k].a).torso}"></i>${esc(players[k].n)}</li>`).join("")
+      + (nb ? `<li class="more">+ ${nb} bot${nb === 1 ? "" : "s"} next match</li>` : "");
+  }
+}
+setInterval(renderList, 1000);
+
+let last = performance.now();
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = Math.min((t - last) / 1000, 0.05); last = t;
+  step(dt); draw(dt);
+}
+
+// ---------------- 👑 what the admin panel can do here ----------------
+const hostOnly = f => () => { if (!isHost) return toast("That only works while your game is running the match. Try 'Run the match' first.", "err"); f(); };
+registerHacks({
+  hacks: ["god", "speed", "autopilot", "freeze"],
+  ctx: {
+    THREE, scene: scene3, camera: camera3, canvas: gl, height: 1.2,
+    me: () => { const [X, Z] = toWorld(me.x, me.y); return { x: X, y: 0, z: Z, grounded: true }; },
+    setPos(X, y, Z) { const p = toLogical(X, Z); me.x = Math.max(OX + 10, Math.min(OX + SIZE - 10, p.x)); me.y = Math.max(OY + 10, Math.min(OY + SIZE - 10, p.y)); },
+    ray: (ox, oy, oz, dx, dy, dz, max) => max,
+  },
+  players: () => entities().filter(e => !e.me).map(e => { const [X, Z] = toWorld(e.x, e.y); return { uid: e.id, name: e.n || "Player", x: X, y: 0, z: Z, ry: 0, bot: !!e.bot }; }),
+  tp: id => { const e = entities().find(x => x.id === id); if (e) { me.x = e.x; me.y = e.y; } },
+  actions: [
+    { label: "👑 Run the match (become the host)", perm: "killall", run: () => { set(ref(db, `${CF}/host`), { uid, t: serverTimestamp() }).then(() => toast("Your game runs the match now.")).catch(() => toast("Couldn't take over.", "err")); } },
+    { label: "💀 Knock out every bot", perm: "killall", run: hostOnly(() => { for (const b of Object.values(bots)) b.alive = false; sendBots(); toast("All bots knocked out!"); }) },
+    { label: "⏭ Skip to the drop now", perm: "killall", run: hostOnly(() => { if (S?.status === "playing" && S.phase === "pick") { S.phaseEnd = now(); toast("Dropping the tiles!"); } }) },
+    { label: "▶ Start the match now", perm: "killall", run: hostOnly(() => { if (S?.status === "intermission") { S.phaseEnd = now(); writeState(); } }) },
+  ],
+});
+
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__cf = { get S() { return S; }, get bots() { return bots; }, me, get host() { return isHost; } };   // (for automated tests)
+
+startGame("colorfloor", () => {
+  uid = G.user.uid;
+  myName = G.profile.username;
+  myAv = fixA(G.profile.avatar);
+  mountLeaderboard($("lb"), "Most rounds survived");
+  joinServer();
+  onPasses(() => { if (myRef) update(myRef, { vip: hasPass("vip") ? 1 : 0 }).catch(() => {}); });
+  $("loading").style.display = "none";
+});
+try {
+  renderer3 = new THREE.WebGLRenderer({ canvas: gl, antialias: true });
+  tuneRenderer(renderer3, { adaptive: false });   // reload instead of a black screen if the graphics crash
+  renderer3.shadowMap.enabled = true;
+  renderer3.shadowMap.type = THREE.PCFSoftShadowMap;
+  perf3 = attachPerf({ THREE, renderer: renderer3, scene: scene3, camera: camera3, sun: sun3, moveSun: false });
+} catch (e) {
+  $("loading").textContent = "Your browser doesn't support WebGL, so this 3D game can't run here.";
+  throw e;
+}
+resize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

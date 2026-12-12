@@ -1,0 +1,266 @@
+BLOCKHAVEN STUDIO: GUIDE FOR AI ASSISTANTS
+==========================================
+
+If someone sent you a link to Blockhaven or Blockhaven Studio and asked you to make a game, a map,
+a model or a script for it, this file tells you everything you need. Blockhaven is a Roblox-style
+game site that runs in the browser (three.js). Its Studio has two modes:
+
+  * Beginner mode: no code. A game is a list of parts (blocks with a behaviour, like "kill" or "finish").
+  * Advanced mode: a Roblox-Studio-style tree (Workspace, ServerScriptService, StarterGui...) with
+    real Luau/Lua scripts that use the Roblox API (game:GetService, Instance.new, .Touched...).
+
+You can't log in or upload anything yourself. Give the person a FILE (or code) and tell them how to
+add it, using the steps in section 1. Always give the whole file, never just a piece of it.
+
+------------------------------------------------------------------------------------------------
+1. WHAT YOU CAN MAKE, AND HOW THE PERSON ADDS IT
+------------------------------------------------------------------------------------------------
+  A) A whole game  ->  a file named  something.blockhaven.json
+       Studio -> My Games -> "⬆ Upload a game" -> pick the file. It becomes a new game in their account
+       (it never overwrites anything). Beginner games open in Beginner mode, Advanced ones in Advanced.
+  B) One object for an Advanced game (a model, a folder of parts, a GUI, a tool...)
+       ->  a file named  something.bhmodel.json
+       Advanced Studio -> Explorer -> "⬆ Insert file" (select where it should go first).
+  C) One script for an Advanced game  ->  plain Luau/Lua code
+       Either a file:  Name.server.lua (a Script), Name.client.lua (a LocalScript), Name.lua (a ModuleScript)
+       added with "⬆ Insert file", or code they paste into a script (+ Insert -> Script, double-click it).
+  D) A Roblox model: Advanced Studio can also insert Roblox .rbxmx (XML) files. Binary .rbxm can't be read.
+
+Which to pick: simple obbies / parkour / maps -> Beginner (A). Anything with rules, scores, GUIs,
+shops, NPCs, timers -> Advanced (A, B or C).
+
+All files are plain JSON (or Lua). Make sure the JSON is valid: double quotes, no comments, no trailing commas.
+
+------------------------------------------------------------------------------------------------
+2. SIZES, AXES AND COLOURS (both modes)
+------------------------------------------------------------------------------------------------
+  * Y is up. A part's x, y, z is its CENTRE. Sizes are full widths (w along X, h along Y, d along Z).
+    So a 1-tall floor whose top is at y = 0 has y = -0.5.
+  * The player is about 2.3 tall and 0.9 wide. They walk about 10 units/second.
+  * A normal jump goes about 2.5 high and about 6 across (gap between platform edges). Bounce pads
+    (power 26) throw about 7 high. Keep obby gaps at 2 to 5 and steps up at most 2.
+    (Blockhaven units are SMALLER than Roblox studs for jumping: don't copy Roblox obby spacing.)
+  * Rotation is in degrees: rx, ry, rz (Advanced: Orientation [x, y, z]), turned around Y first, then X, then Z.
+  * Colours are "#rrggbb" strings.
+  * Most games have no floor unless you add one. Beginner games can turn on a lava floor (settings.lava).
+  * Limit: 1500 parts in a Beginner game.
+
+------------------------------------------------------------------------------------------------
+3. BEGINNER GAME FILE (.blockhaven.json)
+------------------------------------------------------------------------------------------------
+{
+  "blockhaven": "game",
+  "v": 1,
+  "mode": "beginner",
+  "title": "My Obby",                         (up to 50 characters)
+  "desc": "A short description.",             (up to 400 characters)
+  "parts": [ ...parts... ],
+  "settings": {
+    "sky": "#8fd2ff",                         sky colour
+    "light": "day",                           "day" | "sunset" | "night"
+    "lava": false, "lavaY": 0,                a lava floor that resets players, and its height
+    "win": "finish",                          "finish" (touch a finish part) | "coins" (collect every coin)
+    "cam": "both",                            "both" (third person, zoom in for first) | "third" | "first"
+    "invis": true,                            allow invisible avatars
+    "slKey": "Shift"                          shift lock key, or "off"
+  },
+  "passes": [],                               leave empty (gamepasses are made in Studio)
+  "thumb": null
+}
+
+A part:
+  { "t": "normal", "x": 0, "y": 0.5, "z": 0, "w": 4, "h": 1, "d": 4, "c": "#a3a8b3" }
+
+  t (type) is one of:
+    normal      a plain solid block
+    spawn       where players start (put exactly one)
+    checkpoint  players respawn here after touching it
+    finish      touch it to finish: starts a timer + leaderboard for the game
+    kill        touching it sends you back to your checkpoint
+    bounce      launches players up            extra: "pw" power 8-60 (default 26)
+    speed       a short burst of speed
+    move        slides back and forth          extra: "ax" "x"|"y"|"z", "dist" 0.5-50, "spd" 0.1-5
+    spin        a spinning kill bar (make it long and thin, e.g. w 6, h 0.4, d 0.5)   extra: "spd" -6..6
+    fade        vanishes soon after you stand on it, then comes back
+    coin        a collectible coin (size 1 x 1 x 0.3)
+    teleport    step on it to go to the other teleporter with the same channel   extra: "ch" 1-9
+    conveyor    carries players                extra: "dir" "z+"|"z-"|"x+"|"x-", "spd" 1-30
+    ladder      walk into it to climb (tall and thin, e.g. w 3, h 10, d 0.6)
+    sign        shows a message when stepped on   extra: "txt" up to 120 characters
+    lowgrav     an invisible zone where players float and jump higher (make it big, e.g. 12 x 12 x 12)
+
+  Optional on any part:
+    "c": "#rrggbb"        colour (default depends on the type)
+    "neon": true          glows
+    "glass": true         see-through glass
+    "tr": 0.5             transparency 0-1
+    "nc": true            no collision: decoration players walk through (trees, clouds, signs)
+    "shape": "ball" | "cylinder" | "wedge" | "cornerwedge"   (leave out for a block)
+        - a cylinder lies along X: for a standing pillar use "rz": 90 and put the height in "w"
+        - a wedge is a ramp that rises toward +Z (use "ry": 180 to face it the other way)
+    "rx", "ry", "rz"      rotation in degrees
+    "g": "Name#id"        groups parts so Studio selects and moves them together (e.g. "House#a1")
+  Number ranges: x/z -2000..2000, y -500..2000, sizes 0.05..1000.
+
+Example: a tiny complete obby (valid file):
+{
+  "blockhaven": "game", "v": 1, "mode": "beginner", "title": "Tiny Lava Obby", "desc": "Jump to the gold pad!",
+  "settings": { "sky": "#8fd2ff", "light": "day", "lava": true, "lavaY": -2, "win": "finish", "cam": "both" },
+  "passes": [], "thumb": null,
+  "parts": [
+    { "t": "spawn", "x": 0, "y": 0.5, "z": 0, "w": 8, "h": 1, "d": 8 },
+    { "t": "normal", "x": 0, "y": 0.5, "z": 8, "w": 3, "h": 1, "d": 3, "c": "#60a5fa" },
+    { "t": "normal", "x": 0, "y": 1.5, "z": 13, "w": 3, "h": 1, "d": 3, "c": "#a78bfa" },
+    { "t": "kill", "x": 0, "y": 2.15, "z": 19, "w": 4, "h": 0.3, "d": 1 },
+    { "t": "normal", "x": 0, "y": 1.5, "z": 19, "w": 4, "h": 1, "d": 7, "c": "#f472b6" },
+    { "t": "checkpoint", "x": 0, "y": 1.5, "z": 27, "w": 5, "h": 1, "d": 5 },
+    { "t": "move", "x": 0, "y": 1.5, "z": 33, "w": 3, "h": 1, "d": 3, "ax": "x", "dist": 3, "spd": 1 },
+    { "t": "coin", "x": 0, "y": 3.5, "z": 33, "w": 1, "h": 1, "d": 0.3 },
+    { "t": "finish", "x": 0, "y": 1.5, "z": 39, "w": 6, "h": 1, "d": 6 },
+    { "t": "normal", "x": 6, "y": 3, "z": 20, "w": 1.2, "h": 6, "d": 1.2, "c": "#22c55e", "nc": true, "shape": "cylinder", "rz": 90 }
+  ]
+}
+Note the last part: a decorative pillar using "shape": "cylinder" with "rz": 90, so "w" (6) is its height.
+
+------------------------------------------------------------------------------------------------
+4. ADVANCED GAME FILE (.blockhaven.json with "mode": "advanced")
+------------------------------------------------------------------------------------------------
+{
+  "blockhaven": "game", "v": 1, "mode": "advanced",
+  "title": "...", "desc": "...",
+  "tree": { ...the DataModel, see below... },
+  "assets": null,
+  "settings": { same as Beginner: sky, cam, invis, slKey },
+  "passes": [], "thumb": null
+}
+
+The tree is made of nodes. Every node is an object:
+  { "i": "unique-id", "c": "ClassName", "n": "Name", "p": { properties }, "k": [ children ],
+    "s": "script source (scripts only)", "a": { behaviour settings (parts only) } }
+  - "i" must be unique in the file (any short string: "n1", "n2", ...). Missing ids get filled in.
+  - "k" can be left out when there are no children.
+
+The root node:
+  { "i": "root", "c": "DataModel", "n": "Game", "k": [ ...services... ] }
+Services (children of the root, one each; any you leave out are added automatically):
+  Workspace, Players, Lighting, ReplicatedStorage, ServerScriptService, ServerStorage,
+  StarterGui, StarterPack, StarterPlayer (with children StarterPlayerScripts and StarterCharacterScripts), SoundService
+  Service nodes look like: { "i": "ws", "c": "Workspace", "n": "Workspace", "p": { "Gravity": 196.2 }, "k": [...] }
+  Lighting properties: { "ClockTime": 14 }  (0-24; night is about 22, sunset about 18.2), "SkyColor": "#rrggbb"
+
+PARTS (classes Part, SpawnLocation, TrussPart, WedgePart, CornerWedgePart, MeshPart, Seat):
+  { "i": "p1", "c": "Part", "n": "Floor", "p": {
+      "Position": [0, -0.5, 0], "Size": [80, 1, 80], "Color": "#5fb85f",
+      "Transparency": 0, "Anchored": true, "CanCollide": true,
+      "Material": "Plastic",            Plastic | SmoothPlastic | Neon | Glass | Wood | Metal | Grass | Concrete
+      "Orientation": [0, 0, 0],         degrees
+      "Shape": "Block",                 optional: "Ball" | "Cylinder" (Part only; WedgePart is a wedge)
+      "Behavior": "None"                a Blockhaven extra, same as the Beginner types:
+                                        None | Spawn | Checkpoint | Finish | Kill | Bounce | Speed | Moving | Spinning |
+                                        Vanishing | Coin | Teleporter | Conveyor | Ladder | MessagePad | LowGravity
+  } }
+  Behaviour settings go in "a": { "BouncePower": 26, "Speed": 1, "Axis": "x", "Distance": 3, "Channel": 1, "Direction": "z+", "Text": "Hi" }
+  A SpawnLocation needs no Behavior (it's a spawn). A TrussPart is a ladder.
+  Put parts (and Models / Folders of parts) inside Workspace. Unanchored parts ("Anchored": false) fall and get pushed.
+
+SCRIPTS:
+  { "i": "s1", "c": "Script", "n": "GameScript", "s": "print(\"hello\")\n" }
+  Script       -> put in ServerScriptService (or inside a part / model in Workspace)
+  LocalScript  -> put in StarterPlayer > StarterPlayerScripts, StarterGui (inside a ScreenGui), or a Tool
+  ModuleScript -> anywhere (ReplicatedStorage is usual), used with require(...)
+  The source goes in "s" as one JSON string: escape quotes as \" and newlines as \n.
+
+OTHER CLASSES you can put in the tree (properties in "p", names like Roblox):
+  Containers: Model, Folder, Configuration
+  GUI (inside StarterGui -> ScreenGui): ScreenGui, BillboardGui, Frame, ScrollingFrame, TextLabel, TextButton, TextBox,
+       ImageLabel, ImageButton, UICorner, UIStroke, UIPadding, UIListLayout, UIGridLayout, UIGradient, UIScale,
+       UIAspectRatioConstraint
+  Remotes: RemoteEvent, RemoteFunction, BindableEvent, BindableFunction
+  Sound & animation: Sound ("SoundId": "blockhaven://coin"), Animation ("AnimationId": "blockhaven://wave")
+  Effects: PointLight, SpotLight, ParticleEmitter, Fire, Smoke, Sparkles, Decal, Texture, Highlight
+  Physics: Attachment, WeldConstraint, Weld, AlignPosition, LinearVelocity, VectorForce, AngularVelocity,
+       BodyVelocity, BodyPosition, SpecialMesh
+  Interaction: Tool (with a Part named "Handle" inside; put Tools in StarterPack), ClickDetector, ProximityPrompt, Humanoid, Team
+  Values: IntValue, NumberValue, StringValue, BoolValue, ObjectValue, Color3Value, Vector3Value  ("p": { "Value": ... })
+  Other: Message, Hint ("p": { "Text": "..." })
+
+Property value formats in the file:
+  Vector3  [x, y, z]                      Vector2  [x, y]
+  Color3   "#rrggbb"                      UDim2    [xScale, xOffset, yScale, yOffset]   (e.g. [0, 200, 0, 50])
+  UDim     [scale, offset]                Enums    their name as a string ("Center", "Neon", ...)
+  ColorSequence ["#from", "#to"]          NumberRange [min, max]
+  Reference to another object: that node's "i" id (e.g. WeldConstraint "Part0": "p1")
+  Common GUI properties: Size, Position, AnchorPoint, BackgroundColor3, BackgroundTransparency, BorderSizePixel,
+    Visible, ZIndex, Text, TextColor3, TextSize, TextScaled, Font ("GothamBold", "FredokaOne", "SourceSans"...),
+    TextXAlignment, TextYAlignment, RichText, Image ("https://..." or "asset://Name").
+
+------------------------------------------------------------------------------------------------
+5. WHAT THE LUAU/LUA SCRIPTS CAN DO
+------------------------------------------------------------------------------------------------
+Write normal Roblox-style Luau. Supported:
+  * game:GetService(...) for Players, Workspace, ReplicatedStorage, ServerScriptService, ServerStorage, Lighting,
+    TweenService, RunService, UserInputService, ContextActionService, Debris, MarketplaceService, SoundService,
+    StarterGui, CollectionService, PathfindingService (straight paths), TextService basics.
+  * Instance.new, :Clone(), :Destroy(), FindFirstChild, WaitForChild, GetChildren, GetDescendants, IsA,
+    :GetAttribute / :SetAttribute, .Changed, GetPropertyChangedSignal, ChildAdded / ChildRemoved.
+  * Vector3, Vector2, CFrame (Angles, lookAt, ToObjectSpace...), Color3 (fromRGB, new, fromHSV), UDim2, UDim,
+    BrickColor basics, Enum.*, TweenInfo, Ray / workspace:Raycast with RaycastParams, math, string, table, os.time, os.clock.
+  * Events: part.Touched / TouchEnded, Players.PlayerAdded / PlayerRemoving, player.CharacterAdded, Humanoid.Died,
+    button.MouseButton1Click, TextBox.FocusLost, ClickDetector.MouseClick, ProximityPrompt.Triggered,
+    Tool.Activated / Equipped, RunService.Heartbeat / RenderStepped, UserInputService.InputBegan.
+  * leaderstats (a Folder named "leaderstats" with IntValue / NumberValue / StringValue inside a player) shows a leaderboard.
+  * task.wait / task.spawn / task.delay / wait / spawn, require(ModuleScript), pcall, coroutines.
+  * Luau extras: +=, -=, continue, if-expressions, `backtick {strings}`, type annotations.
+  * Humanoid: Health, MaxHealth, WalkSpeed, JumpPower, :TakeDamage, :MoveTo (NPCs), :LoadAnimation(anim):Play()
+    with built-in emotes (blockhaven://wave, dance, dance2, dance3, cheer, point, laugh, clap, salute, shrug, sit,
+    punch, swing, jumpingjacks).
+  * Built-in sounds for Sound.SoundId: blockhaven://click pop jump coin ding hit hurt explosion laser shoot swoosh
+    whoosh powerup levelup win lose error step splash bell beep countdown go music (also https://... .mp3 links).
+  * workspace.Terrain:FillBlock / FillBall / FillCylinder / FillWedge / Clear (water can be swum in).
+  * Physics: unanchored parts, AssemblyLinearVelocity, :ApplyImpulse, BodyVelocity, BodyPosition, BodyForce,
+    LinearVelocity, AlignPosition, VectorForce, AngularVelocity, WeldConstraint, Explosion.
+  * MarketplaceService:UserOwnsGamePassAsync / PromptGamePassPurchase (gamepasses are set up by the creator in Studio).
+  * StarterGui:SetCore("SendNotification", { Title = "...", Text = "..." }).
+Partly there: DataStoreService works but only remembers things until the player leaves (nothing is saved
+for next time); HttpService has JSONEncode, JSONDecode and GenerateGUID but can't make web requests.
+Not available (it all runs in the player's browser): real separate servers (each player runs their own copy of every script, Scripts and LocalScripts
+included), Roblox asset ids for meshes / images / audio / animations, SurfaceGui, the io library and most of os.
+Remotes (RemoteEvent / RemoteFunction) still work between Scripts and LocalScripts, so normal Roblox patterns work.
+Players in the same game can see each other, but scripts don't share state between players.
+
+------------------------------------------------------------------------------------------------
+6. OBJECT FILE (.bhmodel.json) FOR "INSERT FILE"
+------------------------------------------------------------------------------------------------
+{ "blockhaven": "model", "v": 1, "node": { ...one node, with its children... }, "assets": {} }
+The node is exactly like a node in section 4 (a Model, Folder, Part, ScreenGui, Tool, Script...).
+Parts inside keep their Position, so place them where they should go in the world.
+
+------------------------------------------------------------------------------------------------
+7. A COMPLETE ADVANCED EXAMPLE (coin collector with a leaderboard)
+------------------------------------------------------------------------------------------------
+See https://<this site>/ai-examples/advanced-coins.blockhaven.json  (same folder as this guide)
+and ai-examples/beginner-obby.blockhaven.json for a longer Beginner obby. Short version:
+{
+  "blockhaven": "game", "v": 1, "mode": "advanced", "title": "Coin Rush", "desc": "Grab the coins!",
+  "settings": { "sky": "#8fd2ff", "cam": "both" }, "passes": [], "thumb": null, "assets": null,
+  "tree": { "i": "root", "c": "DataModel", "n": "Game", "k": [
+    { "i": "ws", "c": "Workspace", "n": "Workspace", "p": { "Gravity": 196.2 }, "k": [
+      { "i": "base", "c": "Part", "n": "Baseplate", "p": { "Position": [0, -0.5, 0], "Size": [80, 1, 80], "Color": "#5fb85f", "Anchored": true, "CanCollide": true, "Material": "Grass", "Orientation": [0, 0, 0], "Transparency": 0, "Behavior": "None" } },
+      { "i": "spawn", "c": "SpawnLocation", "n": "SpawnLocation", "p": { "Position": [0, 0.25, 0], "Size": [6, 0.5, 6], "Color": "#9ca3af", "Anchored": true, "CanCollide": true, "Material": "Plastic", "Orientation": [0, 0, 0], "Transparency": 0, "Behavior": "Spawn" } }
+    ] },
+    { "i": "sss", "c": "ServerScriptService", "n": "ServerScriptService", "k": [
+      { "i": "s1", "c": "Script", "n": "Coins", "s": "local Players = game:GetService(\"Players\")\nPlayers.PlayerAdded:Connect(function(player)\n\tlocal stats = Instance.new(\"Folder\")\n\tstats.Name = \"leaderstats\"\n\tstats.Parent = player\n\tlocal coins = Instance.new(\"IntValue\")\n\tcoins.Name = \"Coins\"\n\tcoins.Parent = stats\nend)\n\nlocal function spawnCoin()\n\tlocal coin = Instance.new(\"Part\")\n\tcoin.Size = Vector3.new(1.5, 1.5, 0.4)\n\tcoin.Color = Color3.fromRGB(255, 205, 40)\n\tcoin.Material = Enum.Material.Neon\n\tcoin.Anchored = true\n\tcoin.CanCollide = false\n\tcoin.Position = Vector3.new(math.random(-35, 35), 1.5, math.random(-35, 35))\n\tcoin.Parent = workspace\n\tcoin.Touched:Connect(function(hit)\n\t\tlocal player = Players:GetPlayerFromCharacter(hit.Parent)\n\t\tif player and coin.Parent then\n\t\t\tcoin:Destroy()\n\t\t\tplayer.leaderstats.Coins.Value += 1\n\t\t\tspawnCoin()\n\t\tend\n\tend)\nend\n\nfor i = 1, 10 do\n\tspawnCoin()\nend\n" }
+    ] }
+  ] }
+}
+
+------------------------------------------------------------------------------------------------
+8. CHECKLIST BEFORE YOU ANSWER
+------------------------------------------------------------------------------------------------
+  [ ] The file is valid JSON with "blockhaven": "game" (or "model"), "v": 1 and the right "mode".
+  [ ] Beginner: every part has t, x, y, z, w, h, d. Exactly one spawn. Jumps are at most ~2.5 up and ~5 across.
+  [ ] Advanced: root is DataModel with id "root"; ids are unique; parts are in Workspace; scripts are in the right place;
+      script source is one escaped string in "s".
+  [ ] You told the person the file name to save it as and the exact Studio steps from section 1.
+  [ ] If you wrote a script on its own, say which service / object to put it in and whether it's a Script,
+      LocalScript or ModuleScript.

@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Jet Brick</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+  .score { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 46px; font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.25); pointer-events: none; z-index: 5; text-align: center; line-height: 1; }
+  .score small { display: block; font-size: 14px; font-weight: 900; margin-top: 4px; text-shadow: 0 2px 0 rgba(0,0,0,.3); }
+  .jet-lb { position: absolute; top: 12px; right: 12px; width: 230px; z-index: 5; }
+  .jet-pl { position: absolute; top: 12px; left: 12px; width: 210px; z-index: 5; max-height: calc(100% - 90px); overflow: auto; }
+  .jet-pl h3 { font-size: 14px; margin-bottom: 6px; }
+  .jet-pl ul { list-style: none; font-weight: 800; font-size: 13px; }
+  .jet-pl li { display: flex; gap: 6px; align-items: center; padding: 3px 6px; border-radius: 6px; }
+  .jet-pl li .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .jet-pl li .st { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .jet-pl li.me .nm { color: #8fb0ff; }
+  .jet-pl li.mate { background: rgba(79,124,255,.16); }
+  .jet-help { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); background: rgba(10,11,14,.6); border-radius: 10px; padding: 8px 14px; font-weight: 800; font-size: 13px; z-index: 5; pointer-events: none; white-space: nowrap; }
+  .count { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font-size: 96px; font-weight: 900; z-index: 6; pointer-events: none; text-shadow: 0 6px 0 rgba(0,0,0,.25); text-align: center; line-height: 1; }
+  .count small { display: block; font-size: 18px; margin-top: 8px; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+  .jet-banner { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); background: rgba(10,11,14,.78); border: 1px solid var(--line); border-radius: 14px; padding: 10px 18px; font-weight: 900; font-size: 17px; z-index: 7; pointer-events: none; text-align: center; transition: opacity .3s; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+  .crash-card { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 8; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 16px 20px; text-align: center; width: min(360px, calc(100% - 24px)); box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+  .crash-card[hidden] { display: none; }
+  .crash-card h2 { font-size: 24px; font-weight: 900; }
+  .crash-card .big { font-size: 38px; font-weight: 900; color: var(--gold); line-height: 1.1; }
+  .crash-card p { color: var(--muted); font-weight: 800; margin: 4px 0 10px; }
+  .crash-card .row-btns { display: flex; gap: 8px; }
+  .crash-card .row-btns > * { flex: 1; }
+  @media (max-width: 760px) { .jet-lb { display: none; } .jet-pl { width: 150px; font-size: 12px; } .jet-pl li .st { font-size: 11px; } .count { font-size: 72px; } }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <canvas id="gl"></canvas>
+  <div class="score" id="score">0</div>
+  <div class="panel jet-pl" id="pl"><h3 id="pl-title">Players</h3><ul id="pl-list"></ul></div>
+  <div class="panel jet-lb" id="lb"></div>
+  <div class="count" id="count" hidden></div>
+  <div class="jet-banner" id="banner" style="opacity:0"></div>
+  <div class="jet-help" id="help">Hold Space, click or touch to fly up · Let go to drop</div>
+  <div class="crash-card" id="card" hidden>
+    <h2 id="c-title">Crashed!</h2>
+    <div class="big" id="c-score">0</div>
+    <p id="c-text"></p>
+    <div class="row-btns"><a class="btn btn-ghost" href="../index.html">Leave</a><button class="btn btn-green" id="again">Fly again</button></div>
+  </div>
+  <div class="overlay" id="over"><div class="box">
+    <h2>Jet Brick</h2>
+    <p>Fly through the gaps between the brick walls. Everyone online flies the <b>same course at the same time</b>. Be the last one still flying to win the round (+5 Bricks)!</p>
+    <p id="o-online" class="muted"></p>
+    <div class="row-btns"><a class="btn btn-ghost" href="../index.html">Leave</a><button class="btn btn-green" id="go">Fly!</button></div>
+  </div></div>
+  <div class="loading-overlay" id="loading">Fuelling up…</div>
+</div>
+<script type="module">
+// Jet Brick, online.
+// How multiplayer works (no host needed):
+// - Everyone writes their own state to rooms/jet/{uid}: waiting / flying / out, which round they're in, height and score.
+// - A round is named by its start time (server clock). The course (walls + coins) is made from that number,
+//   and how far it has scrolled only depends on the time since the start, so everyone in a round sees the same walls.
+// - Pressing Fly joins the next round that's counting down, or starts a new short countdown that others can join.
+// - Everyone in your round flies next to you as a see-through ghost. The last one still flying wins the round.
+import * as THREE from "three";
+import { db, ref, set, update, remove, onValue, onDisconnect, onChildAdded, onChildChanged, onChildRemoved } from "../js/firebase.js";
+import { roomName } from "../js/servers.js";
+import { startGame, submitScore, reward, mountLeaderboard, toast, fmtNum, esc, G, hasPass } from "../js/game-common.js";
+import { setHealth, hpDie, hpFull } from "../js/healthbar.js";   // ❤️ the default health bar
+import { buildAvatar, animateAvatar, nameTag } from "../js/avatar3d.js";
+import { DEFAULT_AVATAR } from "../js/avatar.js";
+import { tileTexture } from "../js/engine.js";
+import { tuneRenderer, ANTIALIAS } from "../js/gfx.js";
+import { attachPerf } from "../js/perf.js";
+import { registerHacks, hack, mul, val, adminFrame, adminCam } from "../js/admin.js";   // 👑 admin hacks (only with permission from the database)
+
+const $ = id => document.getElementById(id);
+
+// ---------------- rules of the game (change these freely) ----------------
+const TOP = 14, PX = -4;                 // ceiling height, where the players fly (x)
+const GAP = 7.5, X0 = 18;                // distance between walls, where the first wall starts
+const SPEED = 6;                         // how fast the course moves (units per second). It stays the same the whole run.
+const WAIT_GROUP = 4500, WAIT_SOLO = 1500; // countdown before a round (ms): longer when other people are online
+const WIN_BRICKS = 5;                    // Bricks for being the last one flying (only when 2+ people started the round)
+const STALE = 15000;                     // ignore players we haven't heard from for this long (ms)
+
+// ---------------- the course (the same for everyone in a round) ----------------
+// how far the course has scrolled t seconds after the round started (the same for everyone in the round)
+const distAt = t => Math.max(0, t) * SPEED;
+function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const wallCache = new Map();
+function wallInfo(round, i) {
+  const k = round + ":" + i;
+  let w = wallCache.get(k);
+  if (w) return w;
+  const r = rng((round % 2147483647) ^ Math.imul(i + 1, 2654435761));
+  const gapH = Math.max(3.4, 4.6 - i * 0.03), gapY = 2.8 + r() * (TOP - 5.6);
+  w = { i, x: X0 + i * GAP, gapH, gapY, color: Math.floor(r() * 6), coin: r() < 0.45 ? { x: X0 + i * GAP + 3.5, y: gapY + (r() - 0.5) * 2 } : null };
+  if (wallCache.size > 4000) wallCache.clear();
+  wallCache.set(k, w);
+  return w;
+}
+const passedWalls = d => Math.max(0, Math.ceil((d + PX - X0) / GAP));
+
+// ---------------- server clock ----------------
+let offset = 0;
+onValue(ref(db, ".info/serverTimeOffset"), s => { offset = s.val() || 0; });
+const now = () => Date.now() + offset;
+
+// ---------------- scene ----------------
+const canvas = $("gl");
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: ANTIALIAS }); }
+catch (e) { $("loading").textContent = "Your browser doesn't support WebGL, so this 3D game can't run here."; throw e; }
+tuneRenderer(renderer);   // smoother on Chromebooks (see js/gfx.js)
+const scene = new THREE.Scene();
+{
+  const c = document.createElement("canvas"); c.width = 2; c.height = 256;
+  const x = c.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, "#0ea5e9"); g.addColorStop(1, "#bae6fd");
+  x.fillStyle = g; x.fillRect(0, 0, 2, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t;
+}
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+camera.position.set(0, 7, 18); camera.lookAt(0, 7, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa88, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(-5, 12, 10); scene.add(sun);
+const perf = attachPerf({ THREE, renderer, scene, camera, sun, moveSun: false });
+const ground = new THREE.Mesh(new THREE.BoxGeometry(400, 2, 6), new THREE.MeshLambertMaterial({ color: 0x4ade80 }));
+ground.position.set(0, -1, 0); scene.add(ground);
+const clouds = [];
+for (let i = 0; i < 10; i++) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(3 + Math.random() * 4, 1 + Math.random(), 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }));
+  m.position.set(-30 + i * 7, 3 + Math.random() * 10, -12 - Math.random() * 6); scene.add(m); clouds.push(m);
+}
+const WALL_COLORS = [0x22c55e, 0xf97316, 0xa855f7, 0xef4444, 0x38bdf8, 0xfacc15];
+const wallMats = WALL_COLORS.map(c => new THREE.MeshLambertMaterial({ color: c, map: tileTexture(THREE) }));
+const coinGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.12, 24); coinGeo.rotateX(Math.PI / 2);
+const coinMat = new THREE.MeshLambertMaterial({ color: 0xfde047, emissive: 0x6b5200 });
+const visibleHalf = () => Math.tan((camera.fov * Math.PI) / 360) * 18 * camera.aspect;
+
+/** A jetpack flyer: the avatar, a pack and a flame. Ghosts (other players) are see-through. */
+function makeFlyer(a, ghost) {
+  const group = new THREE.Group();
+  const body = buildAvatar(THREE, a || DEFAULT_AVATAR);
+  body.scale.setScalar(0.55);
+  body.position.y = -0.65;
+  body.rotation.y = Math.PI / 2;
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.3), new THREE.MeshLambertMaterial({ color: 0x6b7280 }));
+  pack.position.set(-0.32, 0.1, 0);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.5, 10), new THREE.MeshBasicMaterial({ color: 0xff9a1f }));
+  flame.rotation.z = Math.PI; flame.position.set(-0.32, -0.4, 0);
+  group.add(body, pack, flame);
+  if (ghost) {
+    group.traverse(o => {
+      if (!o.material) return;
+      o.material = o.material.clone();
+      o.material.transparent = true; o.material.opacity = 0.5; o.material.depthWrite = false;
+    });
+  }
+  group.userData = { body, flame, ghost };
+  scene.add(group);
+  return group;
+}
+let mine = makeFlyer(null, false);
+
+// ---------------- walls and coins on screen ----------------
+let shownRound = null;
+const shown = new Map();   // wall index -> { top, bot, coin }
+function clearWalls() {
+  for (const w of shown.values()) { scene.remove(w.top, w.bot); w.top.geometry.dispose(); w.bot.geometry.dispose(); if (w.coin) scene.remove(w.coin); }
+  shown.clear();
+}
+function syncWalls(round, d) {
+  if (round !== shownRound) { clearWalls(); shownRound = round; }
+  if (round == null) return;
+  const half = visibleHalf();
+  const lo = Math.max(0, Math.ceil((d - half - 4 - X0) / GAP)), hi = Math.floor((d + half + 6 - X0) / GAP);
+  for (const [i, w] of shown) if (i < lo || i > hi) { scene.remove(w.top, w.bot); w.top.geometry.dispose(); w.bot.geometry.dispose(); if (w.coin) scene.remove(w.coin); shown.delete(i); }
+  for (let i = lo; i <= hi; i++) {
+    const info = wallInfo(round, i);
+    let w = shown.get(i);
+    if (!w) {
+      const botH = info.gapY - info.gapH / 2, topH = TOP + 4 - (info.gapY + info.gapH / 2), mat = wallMats[info.color];
+      const bot = new THREE.Mesh(new THREE.BoxGeometry(1.6, botH, 2), mat); bot.position.y = botH / 2;
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.6, topH, 2), mat); top.position.y = info.gapY + info.gapH / 2 + topH / 2;
+      scene.add(bot, top);
+      w = { top, bot, coin: null };
+      if (info.coin) { w.coin = new THREE.Mesh(coinGeo, coinMat); w.coin.position.y = info.coin.y; scene.add(w.coin); }
+      shown.set(i, w);
+    }
+    const sx = info.x - d;
+    w.top.position.x = w.bot.position.x = sx;
+    if (w.coin) {
+      w.coin.visible = !(round === myR && collected.has(i));
+      w.coin.rotation.y = performance.now() / 250;
+      let cx = info.coin.x - d, cy = info.coin.y;
+      if (round === myR && magnetPull.has(i)) { const m = magnetPull.get(i); cx += m.x; cy += m.y; }
+      w.coin.position.set(cx, cy, 0);
+    }
+  }
+}
+
+// ---------------- my run ----------------
+let state = "menu";       // menu | wait | fly | out
+let myR = 0, y = 6, vy = 0, score = 0, coinCount = 0, shield = 0, safe = 0, holding = false, overAt = 0, outAt = 0;
+let extraD = 0, bonus = 0, down = false;   // 👑 hacks: extra distance from the speed hack, score given by an admin, flying down
+const collected = new Set(), magnetPull = new Map();
+let mates = new Set(), wonRound = false;
+
+function queue() {
+  if (state === "wait" || state === "fly" || !G.user) return;
+  const t = now();
+  let best = null, anyone = false;
+  for (const o of others.values()) {
+    if (!live(o)) continue;
+    anyone = true;
+    if (o.d.s === "wait" && o.d.r > t + 700 && (best == null || o.d.r < best)) best = o.d.r;
+  }
+  myR = best ?? Math.round(t + (anyone ? WAIT_GROUP : WAIT_SOLO));
+  state = "wait";
+  y = 6; vy = 0; score = 0; coinCount = 0; safe = 0; extraD = 0; bonus = 0; collected.clear(); magnetPull.clear();
+  mates = new Set(); wonRound = false; lastFlyersInMyRound = [];
+  $("over").hidden = true; $("card").hidden = true;
+  $("score").innerHTML = "0";
+  sendNow();
+}
+function takeOff() {
+  state = "fly"; hpFull();
+  shield = hasPass("shield") ? 1 : 0;
+  y = 6; vy = 0;
+  sendNow();
+}
+async function crash() {
+  if (hack("god")) { vy = Math.max(vy, 4); return; }   // 👑 god mode: nothing can crash you
+  if (shield > 0) { shield--; safe = 1.3; vy = 6; toast("Shield used!"); return; }
+  state = "out"; outAt = now(); overAt = performance.now(); hpDie();
+  sendNow();
+  $("c-title").textContent = "Crashed!";
+  $("c-score").textContent = fmtNum(score);
+  $("c-text").textContent = "Saving…";
+  $("card").hidden = false;
+  const r = await submitScore(score);
+  reward(Math.min(25, Math.floor(score / 3) + coinCount), "Jet Brick");
+  $("c-text").textContent = (r.better ? (r.prev == null ? "You're on the leaderboard!" : `New best! (was ${fmtNum(r.prev)})`) : `Your best: ${fmtNum(r.prev)}`)
+    + (coinCount ? ` · ${coinCount} coin${coinCount === 1 ? "" : "s"}` : "") + " · Space to fly again";
+}
+
+// input: hold to fly
+const canRequeue = () => (state === "menu" && !$("over").hidden) || (state === "out" && performance.now() - overAt > 600);
+addEventListener("keydown", e => {
+  if (!["Space", "ArrowUp", "KeyW"].includes(e.code)) return;
+  e.preventDefault(); holding = true;
+  if (e.code === "Space" && !e.repeat && canRequeue()) queue();
+});
+addEventListener("keyup", e => { if (["Space", "ArrowUp", "KeyW"].includes(e.code)) holding = false; });
+// (only used by the 👑 Fly hack: S / ↓ / Shift fly down)
+addEventListener("keydown", e => { if (["KeyS", "ArrowDown", "ShiftLeft", "ShiftRight"].includes(e.code)) down = true; });
+addEventListener("keyup", e => { if (["KeyS", "ArrowDown", "ShiftLeft", "ShiftRight"].includes(e.code)) down = false; });
+canvas.addEventListener("pointerdown", e => { holding = true; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener("pointerup", () => { holding = false; });
+canvas.addEventListener("pointercancel", () => { holding = false; });
+$("go").onclick = () => queue();
+$("again").onclick = () => queue();
+
+// ---------------- other players ----------------
+const others = new Map();   // uid -> { d (their data), g (3D flyer), dispY, tagKey, tag, outT }
+const live = o => o.d && (o.d.t || 0) > now() - STALE;
+function upsert(uid, d) {
+  if (!d || typeof d !== "object" || uid === G.user?.uid) return;
+  let o = others.get(uid);
+  if (!o) { o = { d, g: null, dispY: d.y ?? 6, tagKey: "", tag: null, outT: 0 }; others.set(uid, o); }
+  const wasOut = o.d.s === "out";
+  if (o.g && JSON.stringify(o.d.a || null) !== JSON.stringify(d.a || null)) { scene.remove(o.g); o.g = null; }
+  o.d = d;
+  if (d.s === "out" && !wasOut) o.outT = performance.now();
+  // everyone who flew in my round counts towards "last one flying" (even if their crash happened between frames)
+  if ((state === "fly" || state === "out") && d.r === myR && (d.s === "fly" || d.s === "out")) mates.add(uid);
+  drawList();
+}
+function drop(uid) { const o = others.get(uid); if (o?.g) scene.remove(o.g); others.delete(uid); drawList(); }
+
+const STATE_TXT = { fly: "✈️ flying", wait: "⏳ ready", out: "💥 out", menu: "💤 menu" };
+let listSig = "";
+function drawList() {
+  const rows = [{ me: true, n: G.profile?.username || "You", s: state, sc: score, r: myR }];
+  for (const o of others.values()) if (live(o)) rows.push({ n: o.d.n || "Player", s: o.d.s || "menu", sc: o.d.sc || 0, r: o.d.r || 0 });
+  const order = { fly: 0, wait: 1, out: 2, menu: 3 };
+  rows.sort((a, b) => (order[a.s] ?? 4) - (order[b.s] ?? 4) || b.sc - a.sc);
+  const html = rows.map(r => {
+    const mate = !r.me && myR && r.r === myR && state !== "menu";
+    const st = r.s === "fly" || r.s === "out" ? `${STATE_TXT[r.s]} · ${fmtNum(r.sc)}` : STATE_TXT[r.s] || "";
+    return `<li class="${r.me ? "me" : ""} ${mate ? "mate" : ""}"><span class="nm">${esc(r.n)}</span><span class="st">${st}</span></li>`;
+  }).join("");
+  const sig = html + rows.length;
+  if (sig === listSig) return;
+  listSig = sig;
+  $("pl-title").textContent = `Players online (${rows.length})`;
+  $("pl-list").innerHTML = html;
+  $("o-online").textContent = rows.length > 1 ? `${rows.length - 1} other player${rows.length === 2 ? " is" : "s are"} here right now.` : "Nobody else is here yet. You'll fly solo until someone joins.";
+}
+
+let myRef = null, lastSent = "", lastBeat = 0;
+function packet() {
+  return { s: state, r: myR, y: +y.toFixed(2), vy: +vy.toFixed(2), sc: score, t: now() };
+}
+function sendNow() {
+  if (!myRef) return;
+  const p = packet(); lastSent = JSON.stringify({ ...p, t: 0 }); lastBeat = performance.now();
+  update(myRef, p).catch(() => {});
+  drawList();
+}
+function startNet() {
+  const uid = G.user.uid;
+  myRef = ref(db, `rooms/${roomName("jet")}/${uid}`);
+  onDisconnect(myRef).remove();
+  set(myRef, { n: G.profile.username || "Player", a: G.profile.avatar || DEFAULT_AVATAR, ...packet() }).catch(() => {});
+  const room = ref(db, `rooms/${roomName("jet")}`);
+  onChildAdded(room, s => upsert(s.key, s.val()));
+  onChildChanged(room, s => upsert(s.key, s.val()));
+  onChildRemoved(room, s => drop(s.key));
+  setInterval(() => {
+    const p = packet(), key = JSON.stringify({ ...p, t: 0 });
+    const beat = performance.now() - lastBeat > 5000;
+    if (key === lastSent && !beat) return;
+    lastSent = key; lastBeat = performance.now();
+    update(myRef, p).catch(() => {});
+  }, 100);
+  setInterval(drawList, 1000);
+  addEventListener("pagehide", () => remove(myRef));
+}
+
+// ---------------- messages ----------------
+let bannerT = 0;
+function banner(html, ms = 2600) { $("banner").innerHTML = html; $("banner").style.opacity = 1; clearTimeout(bannerT); bannerT = setTimeout(() => { $("banner").style.opacity = 0; }, ms); }
+
+/** Which round to show on screen: your own, or (when you're not flying) the one with the most people flying. */
+function viewRound() {
+  if (state === "wait" || state === "fly") return myR;
+  const counts = new Map();
+  for (const o of others.values()) if (live(o) && o.d.s === "fly") counts.set(o.d.r, (counts.get(o.d.r) || 0) + 1);
+  if (state === "out" && counts.has(myR)) return myR;
+  let best = null, bn = 0;
+  for (const [r, n] of counts) if (n > bn) { best = r; bn = n; }
+  return best;
+}
+
+// ---------------- loop ----------------
+const clock = new THREE.Clock();
+let t = 0, specName = "", lastFlyersInMyRound = [];
+function frame() {
+  requestAnimationFrame(frame);
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); }
+  const dt = Math.min(clock.getDelta(), 0.05);
+  t += dt;
+  const nowMs = now();
+
+  // round timing
+  if (state === "wait") {
+    // someone else's countdown ends sooner? join theirs so we fly together
+    for (const o of others.values()) if (live(o) && o.d.s === "wait" && o.d.r < myR && o.d.r > nowMs + 300) { myR = o.d.r; sendNow(); }
+    if (nowMs >= myR) takeOff();
+  }
+  const vr = viewRound();
+  const rt = vr ? (nowMs - vr) / 1000 : 0;
+  // 👑 speed hack: your own course scrolls faster (only for you; everyone else's stays on the clock)
+  if (state === "fly" && rt > 0 && hack("speed")) extraD += (mul("speed") - 1) * SPEED * dt;
+  const d = vr ? distAt(rt) + (vr === myR && state !== "menu" ? extraD : 0) : 0, spd = vr && rt > 0 ? SPEED : 0;
+  for (const c of clouds) { c.position.x -= dt * (spd ? spd * 0.25 : 0.6); if (c.position.x < -40) c.position.x = 40; }
+  syncWalls(vr, d);
+
+  // my flight
+  if (state === "fly") {
+    // 👑 autopilot: aim for the middle of the next gap (holding when we're below it, counting where we're heading)
+    if (hack("autopilot")) {
+      let nx = null;
+      for (let i = Math.max(0, Math.floor((d + PX - 2 - X0) / GAP)); !nx; i++) { const wi = wallInfo(myR, i); if (wi.x - d - PX > -1.3) nx = wi; }
+      holding = y + vy * 0.2 < nx.gapY - 0.15;
+    }
+    if (hack("fly")) {   // 👑 fly: no falling; hold to go up, S / ↓ / Shift to go down, let go to hover
+      vy = ((holding ? 1 : 0) - (down ? 1 : 0)) * Math.max(1, val("flySpeed") * 0.3);
+    } else {
+      vy += (holding ? 30 * mul("jump") : -24 * mul("gravity")) * dt;
+      vy = Math.max(-14 * Math.max(1, mul("gravity")), Math.min(11 * mul("jump"), vy));
+    }
+    y += vy * dt;
+    safe -= dt;
+    if (y > TOP - 0.4) { y = TOP - 0.4; vy = Math.min(vy, 0); } // bump the ceiling
+    if (y < 0.7) { y = 0.7; vy = 0; if (safe <= 0) crash(); }
+    const half = visibleHalf();
+    for (let i = Math.max(0, Math.floor((d + PX - 2 - X0) / GAP)); i <= Math.ceil((d + PX + 2 - X0) / GAP); i++) {
+      const wi = wallInfo(myR, i), sx = wi.x - d;
+      const hitX = Math.abs(sx - PX) < 0.8 + 0.35, inGap = y - 0.6 > wi.gapY - wi.gapH / 2 && y + 0.6 < wi.gapY + wi.gapH / 2;
+      if (hitX && !inGap && safe <= 0 && state === "fly" && !hack("noclip")) crash();   // 👑 noclip: fly straight through walls
+    }
+    // coins
+    const ci0 = Math.max(0, Math.floor((d - half - 4 - X0) / GAP)), ci1 = Math.ceil((d + half + 6 - X0) / GAP);
+    for (let i = ci0; i <= ci1; i++) {
+      const wi = wallInfo(myR, i);
+      if (!wi.coin || collected.has(i)) continue;
+      let cx = wi.coin.x - d, cy = wi.coin.y;
+      if (hasPass("magnet") || hack("magnet")) {   // (the Coin Magnet pass, or the 👑 coin magnet hack with any range)
+        const m = magnetPull.get(i) || { x: 0, y: 0 }, range = hack("magnet") ? val("magnetRange") : 5, pull = hack("magnet") ? Math.max(8, range * 2) : 8;
+        const dx = PX - (cx + m.x), dy = y - (cy + m.y), dd = Math.hypot(dx, dy);
+        if (dd < range && dd > 0.01) { m.x += (dx / dd) * pull * dt; m.y += (dy / dd) * pull * dt; magnetPull.set(i, m); }
+        cx += m.x; cy += m.y;
+      }
+      if (Math.hypot(cx - PX, cy - y) < 0.9) { collected.add(i); coinCount++; }
+    }
+    score = passedWalls(d) + coinCount * 2 + bonus;
+    // last one flying?
+    for (const [uid, o] of others) if (live(o) && o.d.r === myR && (o.d.s === "fly" || o.d.s === "out")) mates.add(uid);
+    const stillFlying = [...others.values()].filter(o => live(o) && o.d.r === myR && o.d.s === "fly").length;
+    if (!wonRound && mates.size > 0 && stillFlying === 0 && rt > 1) {
+      wonRound = true;
+      reward(WIN_BRICKS, "Last one flying!");
+      banner(`🏆 You're the last one flying! Keep going for a high score.`, 3500);
+    }
+  } else if (state === "wait") {
+    y = 6 + Math.sin(t * 2) * 0.4; vy = 0;
+  } else if (state === "menu") {
+    y += (6 + Math.sin(t * 2) * 0.6 - y) * Math.min(1, dt * 3);
+  } else if (state === "out") {
+    vy = Math.max(-16, vy - 24 * dt); y = Math.max(0.7, y + vy * dt);
+  }
+
+  // spectating: when the last person in my round crashes, say who won
+  if (state === "out") {
+    const fl = [...others.values()].filter(o => live(o) && o.d.r === myR && o.d.s === "fly");
+    if (fl.length === 0 && lastFlyersInMyRound.length === 1) {
+      const wnr = lastFlyersInMyRound[0];
+      banner(`🏆 <b>${esc(wnr.d.n || "Player")}</b> was the last one flying · ${fmtNum(wnr.d.sc || 0)}`, 3500);
+    }
+    lastFlyersInMyRound = fl;
+  }
+
+  // my flyer
+  mine.visible = state !== "out" || nowMs - outAt < 1200;
+  mine.position.set(PX, y, 0.45);
+  mine.rotation.z = state === "fly" ? Math.max(-0.5, Math.min(0.5, vy * 0.04)) : state === "out" ? -1.2 : 0;
+  if (state === "fly" && safe > 0 && Math.floor(safe * 10) % 2) mine.visible = false;
+  mine.userData.flame.visible = state === "fly" ? holding : state !== "out";
+  mine.userData.flame.scale.y = 0.8 + Math.random() * 0.5;
+  animateAvatar(mine.userData.body, t, false, false, dt);
+
+  // everyone else in the round on screen
+  let lane = 0;
+  for (const o of others.values()) {
+    const od = o.d;
+    const inView = live(o) && vr != null && od.r === vr && (od.s === "fly" || (od.s === "wait" && state === "wait") || (od.s === "out" && performance.now() - o.outT < 1200));
+    if (!inView) { if (o.g) o.g.visible = false; continue; }
+    if (!o.g) o.g = makeFlyer(od.a, true);
+    const age = Math.min(0.25, Math.max(0, (nowMs - (od.t || nowMs)) / 1000));
+    const target = od.s === "wait" ? 6 + Math.sin(t * 2 + lane) * 0.4 : Math.max(0.7, Math.min(TOP - 0.4, (od.y ?? 6) + (od.vy || 0) * age));
+    if (od.s === "out") o.dispY = Math.max(0.5, o.dispY - dt * 9);
+    else o.dispY += (target - o.dispY) * (1 - Math.exp(-dt * 14));
+    o.g.visible = true;
+    o.g.position.set(PX - 0.25 * (lane % 3), o.dispY, -0.35 - 0.35 * (lane % 3));
+    o.g.rotation.z = od.s === "out" ? -1.2 : Math.max(-0.5, Math.min(0.5, (od.vy || 0) * 0.04));
+    o.g.userData.flame.visible = od.s !== "out" && (od.vy || 0) > -3;
+    o.g.userData.flame.scale.y = 0.8 + Math.random() * 0.5;
+    const tagText = `${od.n || "Player"}${od.s === "fly" ? " · " + fmtNum(od.sc || 0) : ""}`;
+    if (o.tagKey !== tagText) {
+      if (o.tag) o.g.remove(o.tag);
+      o.tag = nameTag(THREE, tagText, "#ffffff", 2.4); o.tag.position.set(0, 1.25, 0); o.g.add(o.tag); o.tagKey = tagText;
+    }
+    lane++;
+  }
+
+  // HUD
+  if (state === "wait") {
+    const left = Math.max(0, myR - nowMs);
+    const n = [...others.values()].filter(o => live(o) && o.d.s === "wait" && o.d.r === myR).length;
+    $("count").hidden = false;
+    $("count").innerHTML = `${left > 2400 ? "Ready" : Math.ceil(left / 1000) || "GO!"}<small>${n ? `Racing ${n} other${n === 1 ? "" : "s"}` : "Get ready…"}</small>`;
+  } else if (state === "fly" && rt < 0.7) { $("count").hidden = false; $("count").innerHTML = "GO!"; }
+  else $("count").hidden = true;
+  if (state === "fly") $("score").innerHTML = String(score) + (shield ? `<small>🛡️ shield</small>` : "");
+  else if (state === "out" || state === "menu") {
+    const fl = [...others.values()].filter(o => live(o) && o.d.r === vr && o.d.s === "fly").sort((a, b) => (b.d.sc || 0) - (a.d.sc || 0));
+    specName = fl.length ? `Watching ${fl.map(o => o.d.n || "Player").slice(0, 2).join(", ")}${fl.length > 2 ? ` +${fl.length - 2}` : ""}` : "";
+    $("score").innerHTML = state === "out" ? `${score}${specName ? `<small>${esc(specName)}</small>` : ""}` : (specName ? `<small>${esc(specName)}</small>` : "");
+  }
+  $("help").style.opacity = state === "fly" && rt < 4 ? 1 : 0;
+  // 👑 the camera is fixed (unless the admin panel is flying it), then the panel's visuals (ESP, FOV, freecam...)
+  if (!adminCam()) { camera.position.set(0, 7, 18); camera.lookAt(0, 7, 0); }
+  adminFrame(dt);
+  perf.update();
+  renderer.render(scene, camera);
+}
+
+// 👑 what the admin panel can do here
+registerHacks({
+  hacks: ["fly", "noclip", "god", "speed", "jump", "gravity", "autopilot", "magnet"],
+  ctx: { THREE, scene, camera, canvas, height: 1, me: () => ({ x: PX, y, z: 0.45, grounded: false }), setPos(x, yy) { y = Math.max(0.7, Math.min(TOP - 0.4, yy)); vy = 0; }, ray: (ox, oy, oz, dx, dy, dz, max) => max },
+  players: () => [...others.entries()].filter(([, o]) => o.g?.visible).map(([uid, o]) => ({ uid, name: o.d.n || "Player", x: o.g.position.x, y: o.dispY - 0.6, z: o.g.position.z, ry: 0 })),
+  give: [
+    { label: "Score (this run)", kind: "number", value: 100, get: () => score, set: v => { bonus += Math.round(v) - score; score = Math.round(v); } },
+    { label: "Coins (this run)", kind: "number", value: 10, get: () => coinCount, set: v => { coinCount = Math.max(0, Math.round(v)); } },   // (each coin is worth 2 score)
+    { label: "Shields", kind: "number", value: 5, get: () => shield, set: v => { shield = Math.max(0, Math.round(v)); } },
+  ],
+});
+
+startGame("jet", () => {
+  scene.remove(mine);
+  mine = makeFlyer(G.profile.avatar, false);
+  mountLeaderboard($("lb"), "High scores");
+  startNet();
+  drawList();
+  $("loading").style.display = "none";
+});
+frame();
+
+// handy for automated testing
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__jet = { mates: () => [...mates], won: () => wonRound, state: () => state, round: () => myR, score: () => score, others, queue, hold: v => { holding = v; }, y: () => y };
+</script>
+</body>
+</html>

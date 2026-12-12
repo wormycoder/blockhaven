@@ -1,0 +1,1019 @@
+{
+  "rules": {
+    "users": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "displayName",
+        "username"
+      ],
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid",
+        "username": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "bricks": {
+          ".validate": "newData.isNumber() && newData.val() >= 0",
+          ".write": "auth != null && ((auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (root.child('admins/' + auth.uid + '/p/bricks').val() === true && (!root.child('admins/' + auth.uid + '/lim/bricks').exists() || (!data.exists() && newData.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val()) || (data.exists() && newData.val() - data.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val() && data.val() - newData.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val()))))"
+        },
+        "crypto": {
+          "$coin": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && $coin.length <= 8"
+          }
+        },
+        "displayName": {
+          ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 20"
+        }
+      }
+    },
+    "online": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "playing": {
+      ".read": true,
+      "$game": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isBoolean()"
+        }
+      }
+    },
+    "rooms": {
+      "$game": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "(auth != null && auth.uid === $uid) && (!newData.exists() || !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now))"
+        }
+      }
+    },
+    "cf": {
+      ".read": "auth != null",
+      "players": {
+        "$uid": {
+          ".write": "(auth != null && auth.uid === $uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+        }
+      },
+      "host": {
+        ".write": "(auth != null && (!data.exists() || data.child('uid').val() === auth.uid || data.child('t').val() < now - 8000) && (!newData.exists() || newData.child('uid').val() === auth.uid)) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+      },
+      "state": {
+        ".write": "(auth != null && root.child('cf/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+      },
+      "bots": {
+        ".write": "(auth != null && root.child('cf/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+      }
+    },
+    "stats": {
+      ".read": true,
+      "$game": {
+        "visits": {
+          ".write": "auth != null",
+          ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
+        },
+        "votes": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "favs": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isBoolean()"
+          }
+        }
+      }
+    },
+    "scores": {
+      ".read": true,
+      "$game": {
+        ".indexOn": [
+          "score"
+        ],
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['name', 'score']) && newData.child('score').isNumber() && newData.child('name').isString() && newData.child('name').val().length <= 20"
+        }
+      }
+    },
+    "market": {
+      ".read": true,
+      "items": {
+        "$item": {
+          ".write": "auth != null && ((!data.exists() && newData.child('creator').val() === auth.uid) || (!newData.exists() && data.child('creator').val() === auth.uid && (!data.child('sales').exists() || data.child('sales').val() === 0)))",
+          ".validate": "newData.hasChildren(['name', 'type', 'price', 'creator', 'creatorName', 't'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+          },
+          "type": {
+            ".validate": "newData.val() === 'hat' || newData.val() === 'acc' || newData.val() === 'face' || newData.val() === 'shirt' || newData.val() === 'skin' || newData.val() === 'bundle' || newData.val() === 'anim' || newData.val() === 'emote'"
+          },
+          "price": {
+            ".validate": "newData.isNumber() && newData.val() >= 0",
+            ".write": "auth != null && root.child('market/items/' + $item + '/creator').val() === auth.uid && root.child('market/items/' + $item + '/deleted').val() !== true"
+          },
+          "creatorName": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "sales": {
+            ".write": "auth != null && newData.val() === (data.exists() ? data.val() : 0) + 1 && newData.parent().parent().parent().parent().child('inventory/' + auth.uid + '/' + $item).exists() && !root.child('inventory/' + auth.uid + '/' + $item).exists()",
+            ".validate": "newData.isNumber()"
+          },
+          "offsale": {
+            ".write": "auth != null && (root.child('market/items/' + $item + '/creator').val() === auth.uid || (auth.provider === 'password' && (auth.token.email === 'worm@roblox-b3883.firebaseapp.com' || auth.token.email === 'ilvoeeli@roblox-b3883.firebaseapp.com')))",
+            ".validate": "newData.isBoolean()"
+          },
+          "art": {
+            ".write": "auth != null && root.child('market/items/' + $item + '/creator').val() === auth.uid && root.child('market/items/' + $item + '/deleted').val() !== true",
+            ".validate": "newData.hasChild('style') && newData.child('style').isString()"
+          },
+          "back": {
+            ".write": "auth != null && root.child('market/items/' + $item + '/creator').val() === auth.uid && root.child('market/items/' + $item + '/deleted').val() !== true",
+            ".validate": "newData.hasChild('style') && newData.child('style').isString()"
+          },
+          "base": {
+            ".write": "auth != null && root.child('market/items/' + $item + '/creator').val() === auth.uid && root.child('market/items/' + $item + '/deleted').val() !== true",
+            ".validate": "newData.isString() && newData.val().length <= 7"
+          },
+          "sleeves": {
+            ".write": "auth != null && root.child('market/items/' + $item + '/creator').val() === auth.uid && root.child('market/items/' + $item + '/deleted').val() !== true",
+            ".validate": "newData.val() === 'none' || newData.val() === 'short' || newData.val() === 'long'"
+          },
+          "disc": {
+            ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'",
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100"
+          },
+          "discEnd": {
+            ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'",
+            ".validate": "newData.isNumber()"
+          },
+          "deleted": {
+            ".write": "auth != null && (root.child('market/items/' + $item + '/creator').val() === auth.uid || (auth.provider === 'password' && (auth.token.email === 'worm@roblox-b3883.firebaseapp.com' || auth.token.email === 'ilvoeeli@roblox-b3883.firebaseapp.com')))",
+            ".validate": "newData.val() === true"
+          },
+          "anim": {
+            ".write": "auth != null && root.child('market/items/' + $item + '/creator').val() === auth.uid && root.child('market/items/' + $item + '/deleted').val() !== true",
+            ".validate": "(newData.child('k').val() === 'emote' && newData.hasChild('clip')) || (newData.child('k').val() === 'pack' && newData.hasChildren(['idle', 'walk', 'air']))"
+          },
+          "slot": {
+            ".write": "auth != null && root.child('market/items/' + $item + '/creator').val() === auth.uid && root.child('market/items/' + $item + '/deleted').val() !== true",
+            ".validate": "newData.isString() && newData.val().matches(/^[a-zA-Z]{2,12}$/)"
+          },
+          "sz": {
+            ".write": "auth != null && root.child('market/items/' + $item + '/creator').val() === auth.uid && root.child('market/items/' + $item + '/deleted').val() !== true",
+            ".validate": "newData.isNumber() && newData.val() >= 0.2 && newData.val() <= 4"
+          }
+        }
+      }
+    },
+    "inventory": {
+      "$uid": {
+        ".read": "auth != null",
+        "$item": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && (newData.parent().parent().parent().child('market/items/' + $item + '/creator').val() === $uid || (root.child('market/items/' + $item).exists() && root.child('market/items/' + $item + '/offsale').val() !== true && root.child('market/items/' + $item + '/deleted').val() !== true && newData.child('price').val() === root.child('market/items/' + $item + '/price').val() && newData.parent().parent().parent().child('users/' + $uid + '/bricks').val() === root.child('users/' + $uid + '/bricks').val() - newData.child('price').val()) || (newData.child('via').isString() && root.child('market/items/' + newData.child('via').val() + '/items/' + $item).exists() && newData.parent().child(newData.child('via').val()).exists() && !data.parent().child(newData.child('via').val()).exists()))"
+        }
+      }
+    },
+    "earnings": {
+      "$creator": {
+        ".read": "auth != null && (auth.uid === $creator || (auth.provider === 'password' && $creator === '@' + auth.token.email.replace('@roblox-b3883.firebaseapp.com', '')))",
+        "$sale": {
+          ".write": "auth != null && ((!newData.exists() && (auth.uid === $creator || (auth.provider === 'password' && $creator === '@' + auth.token.email.replace('@roblox-b3883.firebaseapp.com', '')))) || (!data.exists() && newData.child('from').val() === auth.uid && newData.child('amount').isNumber() && newData.child('amount').val() >= 0 && ((newData.child('item').isString() && newData.parent().parent().parent().child('inventory/' + auth.uid + '/' + newData.child('item').val()).exists() && !root.child('inventory/' + auth.uid + '/' + newData.child('item').val()).exists() && ((root.child('market/items/' + newData.child('item').val() + '/creator').val() === $creator && newData.child('amount').val() <= root.child('market/items/' + newData.child('item').val() + '/price').val()) || (($creator === '@worm' || $creator === '@ilvoeeli' || ($creator.beginsWith('@') && root.child('config/split/to/' + $creator.replace('@', '')).exists())) && newData.child('amount').val() <= root.child('market/items/' + newData.child('item').val() + '/price').val()))) || (newData.child('pass').isString() && ($creator === '@worm' || $creator === '@ilvoeeli' || ($creator.beginsWith('@') && root.child('config/split/to/' + $creator.replace('@', '')).exists())) && newData.parent().parent().parent().child('users/' + auth.uid + '/passes/' + newData.child('pass').val()).exists() && !root.child('users/' + auth.uid + '/passes/' + newData.child('pass').val()).exists() && newData.child('amount').val() <= 100000) || (newData.child('pass').isString() && newData.child('game').isString() && newData.child('pid').isString() && newData.child('pass').val() === newData.child('game').val() + '/' + newData.child('pid').val() && root.child('ugc/games/' + newData.child('game').val() + '/creator').val() === $creator && newData.parent().parent().parent().child('users/' + auth.uid + '/passes/' + newData.child('pass').val()).exists() && !root.child('users/' + auth.uid + '/passes/' + newData.child('pass').val()).exists() && newData.child('amount').val() <= root.child('ugc/games/' + newData.child('game').val() + '/passes/' + newData.child('pid').val() + '/price').val()) || (newData.child('spend').isString() && newData.child('spend').val().length <= 80 && ($creator === '@worm' || $creator === '@ilvoeeli' || ($creator.beginsWith('@') && root.child('config/split/to/' + $creator.replace('@', '')).exists())) && newData.child('amount').val() <= 100000 && newData.parent().parent().parent().child('users/' + auth.uid + '/bricks').val() <= root.child('users/' + auth.uid + '/bricks').val() - newData.child('amount').val()) || (newData.child('promo').val() === true && root.child('config/split/promo').val() === true && ($creator === '@worm' || $creator === '@ilvoeeli' || ($creator.beginsWith('@') && root.child('config/split/to/' + $creator.replace('@', '')).exists())) && newData.parent().parent().parent().child('promo/by').val() === auth.uid && newData.parent().parent().parent().child('promo/t').val() !== root.child('promo/t').val() && newData.child('amount').val() <= newData.parent().parent().parent().child('promo/bid').val()))))"
+        }
+      }
+    },
+    "usernames": {
+      ".read": "auth != null",
+      "$name": {
+        ".write": "(auth != null && auth.provider === 'password' && auth.token.email === $name + '@roblox-b3883.firebaseapp.com' && newData.val() === auth.uid && (!root.child('aliases/' + $name).isString() || root.child('aliases/' + $name).val() + '@roblox-b3883.firebaseapp.com' === auth.token.email)) || (auth != null && auth.provider === 'password' && !data.exists() && newData.val() === auth.uid && $name.matches(/^[a-z0-9_]{3,20}$/) && newData.parent().parent().child('nameChanges/' + auth.uid + '/t').val() === now) || (auth != null && data.val() === auth.uid && !newData.exists() && $name + '@roblox-b3883.firebaseapp.com' !== auth.token.email && newData.parent().parent().child('nameChanges/' + auth.uid + '/t').val() === now)"
+      }
+    },
+    "friendRequests": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".read": "auth != null && auth.uid === $from",
+          ".write": "auth != null && ((auth.uid === $from && $from !== $to && (!newData.exists() || !data.exists())) || (auth.uid === $to && !newData.exists()))",
+          ".validate": "newData.hasChildren(['name', 't']) && newData.child('name').isString() && newData.child('name').val().length <= 20"
+        }
+      }
+    },
+    "friends": {
+      "$uid": {
+        ".read": "auth != null",
+        "$f": {
+          ".write": "auth != null && (auth.uid === $uid || (auth.uid === $f && (!newData.exists() || root.child('friendRequests/' + $f + '/' + $uid).exists())))",
+          ".validate": "newData.hasChildren(['name', 't'])"
+        }
+      }
+    },
+    "studio": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "$pid": {
+          ".read": "auth != null && data.child('members/' + auth.uid).exists()",
+          "members": {
+            "$m": {
+              ".write": "auth != null && auth.uid === $m && (!newData.exists() || root.child('collabInvites/' + $m + '/' + $uid + ':' + $pid).exists())"
+            }
+          },
+          "pub": {
+            ".write": "false"
+          },
+          "invited": {
+            "$m": {
+              ".write": "auth != null && auth.uid === $m && !newData.exists()"
+            }
+          },
+          "$field": {
+            ".write": "auth != null && root.child('studio/' + $uid + '/' + $pid + '/members/' + auth.uid).exists()"
+          }
+        }
+      }
+    },
+    "ugc": {
+      "games": {
+        ".read": true,
+        "$id": {
+          ".write": "auth != null && ((!data.exists() && newData.child('creator').val() === auth.uid) || (data.child('creator').val() === auth.uid && (!newData.exists() || newData.child('creator').val() === auth.uid)))",
+          ".validate": "newData.hasChildren(['title', 'creator', 'creatorName', 't'])",
+          "title": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 50"
+          },
+          "desc": {
+            ".validate": "newData.isString() && newData.val().length <= 400"
+          },
+          "thumb": {
+            ".validate": "newData.isString() && newData.val().length <= 80000"
+          },
+          "hidden": {
+            ".write": "auth != null && ((auth.provider === 'password' && (auth.token.email === 'worm@roblox-b3883.firebaseapp.com' || auth.token.email === 'ilvoeeli@roblox-b3883.firebaseapp.com')) || root.child('ugc/games/' + $id + '/creator').val() === auth.uid)"
+          },
+          "passes": {
+            "$pid": {
+              ".validate": "$pid.matches(/^[A-Za-z0-9]{1,12}$/) && newData.hasChildren(['name', 'price']) && newData.child('price').isNumber() && newData.child('price').val() >= 1"
+            }
+          }
+        }
+      },
+      "maps": {
+        ".read": true,
+        "$id": {
+          ".write": "auth != null && (root.child('ugc/games/' + $id + '/creator').val() === auth.uid || newData.parent().parent().child('games/' + $id + '/creator').val() === auth.uid)"
+        }
+      }
+    },
+    "arena": {
+      ".read": "auth != null",
+      "players": {
+        "$uid": {
+          ".write": "(auth != null && auth.uid === $uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+        }
+      },
+      "host": {
+        ".write": "(auth != null && (!data.exists() || data.child('uid').val() === auth.uid || data.child('t').val() < now - 8000) && (!newData.exists() || newData.child('uid').val() === auth.uid)) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+      },
+      "match": {
+        ".write": "(auth != null && root.child('arena/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+      },
+      "bots": {
+        ".write": "(auth != null && root.child('arena/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+      },
+      "botLooks": {
+        ".write": "(auth != null && root.child('arena/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+      },
+      "hits": {
+        "$uid": {
+          ".write": "(auth != null && auth.uid === $uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+          "$hit": {
+            ".write": "(auth != null && !data.exists()) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+            ".validate": "newData.hasChildren(['f', 'd']) && newData.child('d').isNumber() && newData.child('d').val() >= 0 && newData.child('d').val() <= 200"
+          }
+        }
+      },
+      "botHits": {
+        ".write": "(auth != null && root.child('arena/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+        "$bot": {
+          "$hit": {
+            ".write": "(auth != null && !data.exists()) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+            ".validate": "newData.hasChildren(['f', 'd']) && newData.child('d').isNumber() && newData.child('d').val() >= 0 && newData.child('d').val() <= 200"
+          }
+        }
+      },
+      "feed": {
+        ".write": "(auth != null && root.child('arena/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+        "$entry": {
+          ".write": "(auth != null && !data.exists()) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+          ".validate": "newData.hasChildren(['k', 'v', 't'])"
+        }
+      },
+      "m": {
+        "$match": {
+          "players": {
+            "$uid": {
+              ".write": "(auth != null && auth.uid === $uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+            }
+          },
+          "host": {
+            ".write": "(auth != null && (!data.exists() || data.child('uid').val() === auth.uid || data.child('t').val() < now - 8000) && (!newData.exists() || newData.child('uid').val() === auth.uid)) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+          },
+          "match": {
+            ".write": "(auth != null && root.child('arena/m/' + $match + '/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+          },
+          "bots": {
+            ".write": "(auth != null && root.child('arena/m/' + $match + '/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+          },
+          "botLooks": {
+            ".write": "(auth != null && root.child('arena/m/' + $match + '/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+          },
+          "hits": {
+            "$uid": {
+              ".write": "(auth != null && auth.uid === $uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+              "$hit": {
+                ".write": "(auth != null && !data.exists()) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+                ".validate": "newData.hasChildren(['f', 'd']) && newData.child('d').isNumber() && newData.child('d').val() >= 0 && newData.child('d').val() <= 200"
+              }
+            }
+          },
+          "botHits": {
+            ".write": "(auth != null && root.child('arena/m/' + $match + '/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+            "$bot": {
+              "$hit": {
+                ".write": "(auth != null && !data.exists()) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+                ".validate": "newData.hasChildren(['f', 'd']) && newData.child('d').isNumber() && newData.child('d').val() >= 0 && newData.child('d').val() <= 200"
+              }
+            }
+          },
+          "feed": {
+            ".write": "(auth != null && root.child('arena/m/' + $match + '/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+            "$entry": {
+              ".write": "(auth != null && !data.exists()) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+              ".validate": "newData.hasChildren(['k', 'v', 't'])"
+            }
+          },
+          ".write": "(auth != null && data.child('host/uid').val() === auth.uid && !newData.exists()) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+        }
+      }
+    },
+    "gag": {
+      "global": {
+        ".read": "auth != null",
+        ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com')"
+      },
+      "bans": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || (auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'))",
+          ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com')"
+        }
+      },
+      "usernames": {
+        ".read": "auth != null",
+        "$name": {
+          ".write": "auth != null && newData.val() === auth.uid && (!data.exists() || data.val() === auth.uid)",
+          ".validate": "newData.isString() && $name.length <= 20"
+        }
+      },
+      "users": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || (auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'))",
+          ".write": "auth != null && (auth.uid === $uid || (auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'))"
+        }
+      },
+      "userInvites": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$lid": {
+            ".write": "auth != null && (auth.uid === $uid || newData.exists())"
+          }
+        }
+      },
+      "lobbies": {
+        ".read": "auth != null",
+        "$lid": {
+          ".write": "auth != null && ((auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (!data.exists() && newData.child('owner').val() === auth.uid) || (!newData.exists() && !data.child('plots').exists()))",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "private": {
+            ".validate": "newData.isBoolean()"
+          },
+          "plots": {
+            "$n": {
+              ".write": "auth != null && ((newData.val() === auth.uid && (!data.exists() || data.val() === auth.uid) && (root.child('gag/lobbies/' + $lid + '/private').val() !== true || root.child('gag/lobbies/' + $lid + '/owner').val() === auth.uid || root.child('gag/lobbies/' + $lid + '/invites/' + auth.uid).exists() || (auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'))) || (!newData.exists() && (data.val() === auth.uid || (auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'))))",
+              ".validate": "$n.matches(/^[0-5]$/) && newData.isString()"
+            }
+          },
+          "players": {
+            "$uid": {
+              ".write": "auth != null && (auth.uid === $uid || (auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'))"
+            }
+          },
+          "invites": {
+            "$uid": {
+              ".write": "auth != null && ((auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || root.child('gag/lobbies/' + $lid + '/owner').val() === auth.uid || root.child('gag/lobbies/' + $lid + '/players/' + auth.uid).exists())"
+            }
+          },
+          "events": {
+            ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com')"
+          },
+          "stock": {
+            ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com')"
+          },
+          "announce": {
+            ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com')"
+          },
+          "kick": {
+            ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com')"
+          }
+        }
+      },
+      "gardens": {
+        ".read": "auth != null",
+        "$lid": {
+          ".write": "auth != null && !newData.exists() && !root.child('gag/lobbies/' + $lid).exists()",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isString()"
+          }
+        }
+      },
+      "chat": {
+        ".read": "auth != null",
+        "$lid": {
+          ".write": "auth != null && !newData.exists() && !root.child('gag/lobbies/' + $lid).exists()",
+          "$msg": {
+            ".write": "auth != null && !data.exists() && newData.child('u').val() === auth.uid",
+            ".validate": "newData.child('t').isString() && newData.child('t').val().length <= 150 && newData.child('n').isString() && newData.child('n').val().length <= 20 && (newData.child('a').val() !== true || (auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'))"
+          }
+        }
+      },
+      "steals": {
+        "$victim": {
+          ".read": "auth != null && auth.uid === $victim",
+          "$k": {
+            ".write": "auth != null && ((auth.uid === $victim && !newData.exists()) || (!data.exists() && newData.child('from').val() === auth.uid) || (!newData.exists() && data.child('from').val() === auth.uid))"
+          }
+        }
+      },
+      "stolen": {
+        "$thief": {
+          ".read": "auth != null && auth.uid === $thief",
+          "$k": {
+            ".write": "auth != null && ((auth.uid === $thief && !newData.exists()) || (!data.exists() && newData.child('by').val() === auth.uid))"
+          }
+        }
+      },
+      "tradeReqs": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$tid": {
+            ".write": "auth != null && ((auth.uid === $uid && !newData.exists()) || (!data.exists() && newData.child('from').val() === auth.uid))"
+          }
+        }
+      },
+      "trades": {
+        "$tid": {
+          ".read": "auth != null && (!data.exists() || data.child('a').val() === auth.uid || data.child('b').val() === auth.uid)",
+          ".write": "auth != null && ((!data.exists() && newData.child('a').val() === auth.uid) || (!newData.exists() && (data.child('a').val() === auth.uid || data.child('b').val() === auth.uid)))",
+          "status": {
+            ".write": "auth != null && (root.child('gag/trades/' + $tid + '/a').val() === auth.uid || root.child('gag/trades/' + $tid + '/b').val() === auth.uid)",
+            ".validate": "newData.isString()"
+          },
+          "acc": {
+            ".write": "auth != null && (root.child('gag/trades/' + $tid + '/a').val() === auth.uid || root.child('gag/trades/' + $tid + '/b').val() === auth.uid)"
+          },
+          "offers": {
+            "$u": {
+              ".write": "auth != null && auth.uid === $u && (root.child('gag/trades/' + $tid + '/a').val() === auth.uid || root.child('gag/trades/' + $tid + '/b').val() === auth.uid)"
+            }
+          },
+          "escrow": {
+            "$u": {
+              ".write": "auth != null && auth.uid === $u && (root.child('gag/trades/' + $tid + '/a').val() === auth.uid || root.child('gag/trades/' + $tid + '/b').val() === auth.uid)"
+            }
+          },
+          "claimed": {
+            "$u": {
+              ".write": "auth != null && auth.uid === $u && (root.child('gag/trades/' + $tid + '/a').val() === auth.uid || root.child('gag/trades/' + $tid + '/b').val() === auth.uid)"
+            }
+          }
+        }
+      }
+    },
+    "chat": {
+      "$room": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "t"
+        ],
+        "$msg": {
+          ".write": "(auth != null && ((!data.exists() && newData.child('u').val() === auth.uid) || (data.exists() && !newData.exists() && (data.child('t').val() < now - 3600000 || (auth.provider === 'password' && (auth.token.email === 'worm@roblox-b3883.firebaseapp.com' || auth.token.email === 'ilvoeeli@roblox-b3883.firebaseapp.com')))))) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+          ".validate": "newData.hasChildren(['u', 'n', 'm', 't']) && newData.child('m').isString() && newData.child('m').val().length > 0 && newData.child('m').val().length <= 150 && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('t').isNumber() && newData.child('t').val() <= now"
+        }
+      }
+    },
+    "arenaLobby": {
+      ".read": "auth != null",
+      "players": {
+        "$uid": {
+          ".write": "(auth != null && auth.uid === $uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+          ".validate": "newData.hasChildren(['n','t'])"
+        }
+      },
+      "invites": {
+        "$to": {
+          "$from": {
+            ".write": "(auth != null && (auth.uid === $from || auth.uid === $to)) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+          }
+        }
+      },
+      "queue": {
+        "$mode": {
+          "$leader": {
+            ".write": "(auth != null) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+          }
+        }
+      },
+      "go": {
+        "$uid": {
+          ".write": "(auth != null) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+        }
+      },
+      "ps": {
+        "$ps": {
+          "players": {
+            "$uid": {
+              ".write": "(auth != null && auth.uid === $uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+              ".validate": "newData.hasChildren(['n','t'])"
+            }
+          },
+          "invites": {
+            "$to": {
+              "$from": {
+                ".write": "(auth != null && (auth.uid === $from || auth.uid === $to)) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+              }
+            }
+          },
+          "queue": {
+            "$mode": {
+              "$leader": {
+                ".write": "(auth != null) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+              }
+            }
+          },
+          "go": {
+            "$uid": {
+              ".write": "(auth != null) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+            }
+          }
+        }
+      }
+    },
+    "collabInvites": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$key": {
+          ".write": "auth != null && ((auth.uid === $to && !newData.exists()) || (newData.exists() && newData.child('from').val() === auth.uid && $key === auth.uid + ':' + newData.child('pid').val() && root.child('studio/' + auth.uid + '/' + newData.child('pid').val()).exists()) || (!newData.exists() && data.child('from').val() === auth.uid))"
+        }
+      }
+    },
+    "collabOf": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "privateServers": {
+      ".read": "auth != null",
+      "$game": {
+        "$ps": {
+          ".write": "(auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid) || (data.child('owner').val() === auth.uid && (!newData.exists() || newData.child('owner').val() === auth.uid)))) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+          ".validate": "!newData.exists() || (newData.hasChildren(['owner', 'name']) && newData.child('name').isString() && newData.child('name').val().length <= 30)"
+        }
+      }
+    },
+    "cfps": {
+      ".read": "auth != null",
+      "$ps": {
+        "players": {
+          "$uid": {
+            ".write": "(auth != null && auth.uid === $uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+          }
+        },
+        "host": {
+          ".write": "(auth != null && (!data.exists() || data.child('uid').val() === auth.uid || data.child('t').val() < now - 8000) && (!newData.exists() || newData.child('uid').val() === auth.uid)) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+        },
+        "state": {
+          ".write": "(auth != null && root.child('cfps/' + $ps + '/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+        },
+        "bots": {
+          ".write": "(auth != null && root.child('cfps/' + $ps + '/host/uid').val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+        }
+      }
+    },
+    "admins": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && ((auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (root.child('admins/' + auth.uid + '/p/admins').val() === true && $uid !== auth.uid))",
+        ".validate": "!newData.exists() || (newData.hasChildren(['name', 'p']) && newData.child('name').isString() && newData.child('name').val().length <= 20)"
+      }
+    },
+    "bans": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && ((auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (root.child('admins/' + auth.uid + '/p/ban').val() === true && (!newData.exists() || !root.child('admins/' + auth.uid + '/lim/banH').exists() || newData.child('until').val() <= now + root.child('admins/' + auth.uid + '/lim/banH').val() * 3600000) && !root.child('admins/' + $uid).exists())) && $uid !== root.child('usernames/worm').val()",
+        ".validate": "!newData.exists() || (newData.child('until').isNumber() && newData.child('reason').isString() && newData.child('reason').val().length <= 120)"
+      }
+    },
+    "dms": {
+      "$conv": {
+        ".read": "auth != null && ($conv.beginsWith(auth.uid + '_') || $conv.endsWith('_' + auth.uid))",
+        "$msg": {
+          ".write": "auth != null && !data.exists() && newData.child('u').val() === auth.uid && ($conv.beginsWith(auth.uid + '_') || $conv.endsWith('_' + auth.uid)) && (root.child('friends/' + auth.uid + '/' + $conv.replace(auth.uid, '').replace('_', '')).exists() || (auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || ($conv.replace(auth.uid, '').replace('_', '') === root.child('usernames/worm').val() && root.child('dmInbox/' + auth.uid + '/' + $conv.replace(auth.uid, '').replace('_', '')).exists())) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+          ".validate": "newData.hasChildren(['u', 'm', 't']) && newData.child('m').isString() && newData.child('m').val().length > 0 && newData.child('m').val().length <= 300 && newData.child('t').isNumber() && newData.child('t').val() <= now"
+        }
+      },
+      ".read": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com')"
+    },
+    "gameTweaks": {
+      "$game": {
+        ".read": "auth != null",
+        "$who": {
+          "$id": {
+            ".write": "auth != null && ((auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || ((root.child('admins/' + auth.uid + '/full').val() === true || root.child('admins/' + auth.uid + '/p/dataOthers').val() === true || ($who === auth.uid && root.child('admins/' + auth.uid + '/p/data').val() === true)) && (!root.child('admins/' + auth.uid + '/games').exists() || root.child('admins/' + auth.uid + '/games/' + $game).exists()))) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+            ".validate": "!newData.exists() || newData.isNumber()"
+          }
+        }
+      }
+    },
+    "rtc": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$msg": {
+          ".write": "auth != null && ((!data.exists() && newData.child('f').val() === auth.uid && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)) || (auth.uid === $to && !newData.exists()))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['f', 'c', 'k', 't']) && newData.child('c').isString() && newData.child('c').val().length <= 120 && newData.child('k').isString() && newData.child('k').val().matches(/^(offer|answer|ice|bye)$/) && newData.child('t').isNumber() && (!newData.child('d').exists() || (newData.child('d').isString() && newData.child('d').val().length <= 20000)))"
+        }
+      }
+    },
+    "voice": {
+      "$room": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['n', 't']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('t').isNumber() && (!newData.child('m').exists() || newData.child('m').isBoolean()))"
+        }
+      }
+    },
+    "calls": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".write": "auth != null && ((auth.uid === $from && $from !== $to && root.child('friends/' + $from + '/' + $to).exists() && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)) || (auth.uid === $to && !newData.exists()))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['n', 's', 't']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('s').isString() && newData.child('s').val().matches(/^(ring|ok|no|busy|end)$/) && newData.child('t').isNumber() && (!newData.child('v').exists() || newData.child('v').isNumber()))"
+        }
+      }
+    },
+    "dmInbox": {
+      "$to": {
+        ".read": "auth != null && auth.uid === $to",
+        "$from": {
+          ".write": "auth != null && ((auth.uid === $from && $from !== $to && (root.child('friends/' + $from + '/' + $to).exists() || (auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || ($to === root.child('usernames/worm').val() && root.child('dmInbox/' + $from + '/' + $to).exists())) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)) || auth.uid === $to)",
+          ".validate": "!newData.exists() || (newData.hasChildren(['n', 't', 'c']) && newData.child('n').isString() && newData.child('n').val().length <= 20 && newData.child('t').isNumber() && newData.child('c').isNumber() && (!newData.child('m').exists() || (newData.child('m').isString() && newData.child('m').val().length <= 150)))"
+        }
+      },
+      ".read": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com')"
+    },
+    "adminCfg": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "casino": {
+      "flips": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "t"
+        ],
+        "$id": {
+          ".write": "auth != null && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now) && ((!data.exists() && newData.child('host').val() === auth.uid && newData.child('bet').isNumber() && newData.child('bet').val() >= 1 && newData.child('bet').val() % 1 === 0 && !newData.child('joiner').exists() && !newData.child('flipT').exists() && !newData.child('paid').exists() && newData.parent().parent().parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() - newData.child('bet').val()) || (data.exists() && !data.child('joiner').exists() && data.child('host').val() !== auth.uid && newData.child('joiner/uid').val() === auth.uid && newData.child('flipT').val() === now && newData.child('host').val() === data.child('host').val() && newData.child('bet').val() === data.child('bet').val() && newData.child('side').val() === data.child('side').val() && !newData.child('paid').exists() && newData.parent().parent().parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() - data.child('bet').val()) || (data.exists() && !newData.exists() && data.child('host').val() === auth.uid && !data.child('joiner').exists() && newData.parent().parent().parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() + data.child('bet').val()) || (data.exists() && data.child('joiner').exists() && !data.child('paid').exists() && newData.child('paid').val() === true && newData.child('host').val() === data.child('host').val() && newData.child('bet').val() === data.child('bet').val() && newData.child('side').val() === data.child('side').val() && newData.child('flipT').val() === data.child('flipT').val() && newData.child('joiner/uid').val() === data.child('joiner/uid').val() && ((auth.uid === data.child('host').val() && ((data.child('flipT').val() % 2 === 0 && data.child('side').val() === 'h') || (data.child('flipT').val() % 2 === 1 && data.child('side').val() === 't'))) || (auth.uid === data.child('joiner/uid').val() && ((data.child('flipT').val() % 2 === 0 && data.child('side').val() === 't') || (data.child('flipT').val() % 2 === 1 && data.child('side').val() === 'h')))) && newData.parent().parent().parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() + data.child('bet').val() * 2) || (data.exists() && !newData.exists() && data.child('paid').val() === true && data.child('flipT').val() < now - 600000))",
+          ".validate": "newData.hasChildren(['host', 'hostName', 'bet', 'side', 't']) && newData.child('hostName').isString() && newData.child('hostName').val().length <= 20 && (newData.child('side').val() === 'h' || newData.child('side').val() === 't') && (!newData.child('joiner').exists() || (newData.child('joiner/name').isString() && newData.child('joiner/name').val().length <= 20))"
+        }
+      },
+      "spins": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now) && ((newData.child('t').val() === now && newData.child('bet').isNumber() && newData.child('bet').val() >= 1 && newData.child('bet').val() % 1 === 0 && !newData.child('claimed').exists() && newData.parent().parent().parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() - newData.child('bet').val()) || (data.exists() && !data.child('claimed').exists() && data.child('bet').val() >= 10 && data.child('t').val() % 500 === 77 && newData.child('claimed').val() === true && newData.child('t').val() === data.child('t').val() && newData.child('bet').val() === data.child('bet').val() && newData.parent().parent().child('jackpot/pot').val() === 0))",
+          ".validate": "newData.hasChildren(['bet', 't'])"
+        }
+      },
+      "jackpot": {
+        ".read": "auth != null",
+        "pot": {
+          ".write": "auth != null && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now) && ((newData.parent().parent().child('spins/' + auth.uid).child('t').val() === now && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= (data.exists() ? data.val() : 0) + newData.parent().parent().child('spins/' + auth.uid).child('bet').val() / 10 + 1) || (newData.val() === 0 && root.child('casino/spins/' + auth.uid).child('t').val() % 500 === 77 && root.child('casino/spins/' + auth.uid).child('bet').val() >= 10 && !root.child('casino/spins/' + auth.uid).child('claimed').exists() && newData.parent().parent().child('spins/' + auth.uid).child('claimed').val() === true && newData.parent().parent().parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() + data.val()))",
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "last": {
+          ".write": "auth != null && newData.parent().parent().child('spins/' + auth.uid).child('claimed').val() === true && !root.child('casino/spins/' + auth.uid).child('claimed').exists()",
+          ".validate": "newData.hasChildren(['name', 'amt', 't']) && newData.child('name').isString() && newData.child('name').val().length <= 20"
+        }
+      },
+      "pots": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "t"
+        ],
+        "$id": {
+          ".write": "auth != null && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now) && ((!data.exists() && newData.child('host').val() === auth.uid && newData.child('bet').isNumber() && newData.child('bet').val() >= 1 && newData.child('bet').val() % 1 === 0 && newData.child('max').isNumber() && newData.child('max').val() >= 2 && newData.child('max').val() <= 8 && newData.child('max').val() % 1 === 0 && newData.child('n').val() === 1 && newData.child('seats/0/uid').val() === auth.uid && !newData.child('seats/1').exists() && newData.child('t').val() === now && !newData.child('rollT').exists() && !newData.child('paid').exists() && newData.parent().parent().parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() - newData.child('bet').val()) || (data.exists() && !data.child('rollT').exists() && data.child('n').val() < data.child('max').val() && !(data.child('seats/0/uid').val() === auth.uid || data.child('seats/1/uid').val() === auth.uid || data.child('seats/2/uid').val() === auth.uid || data.child('seats/3/uid').val() === auth.uid || data.child('seats/4/uid').val() === auth.uid || data.child('seats/5/uid').val() === auth.uid || data.child('seats/6/uid').val() === auth.uid || data.child('seats/7/uid').val() === auth.uid) && newData.child('n').val() === data.child('n').val() + 1 && newData.child('seats/' + data.child('n').val() + '/uid').val() === auth.uid && (data.child('n').val() === 0 || newData.child('seats/0/uid').val() === data.child('seats/0/uid').val()) && (data.child('n').val() === 1 || newData.child('seats/1/uid').val() === data.child('seats/1/uid').val()) && (data.child('n').val() === 2 || newData.child('seats/2/uid').val() === data.child('seats/2/uid').val()) && (data.child('n').val() === 3 || newData.child('seats/3/uid').val() === data.child('seats/3/uid').val()) && (data.child('n').val() === 4 || newData.child('seats/4/uid').val() === data.child('seats/4/uid').val()) && (data.child('n').val() === 5 || newData.child('seats/5/uid').val() === data.child('seats/5/uid').val()) && (data.child('n').val() === 6 || newData.child('seats/6/uid').val() === data.child('seats/6/uid').val()) && (data.child('n').val() === 7 || newData.child('seats/7/uid').val() === data.child('seats/7/uid').val()) && newData.child('host').val() === data.child('host').val() && newData.child('bet').val() === data.child('bet').val() && newData.child('max').val() === data.child('max').val() && newData.child('t').val() === data.child('t').val() && !newData.child('paid').exists() && (!newData.child('rollT').exists() || (newData.child('n').val() === data.child('max').val() && newData.child('rollT').val() === now)) && newData.parent().parent().parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() - data.child('bet').val()) || (data.exists() && !data.child('rollT').exists() && data.child('n').val() >= 2 && newData.child('rollT').val() === now && newData.child('seats/0/uid').val() === data.child('seats/0/uid').val() && newData.child('seats/1/uid').val() === data.child('seats/1/uid').val() && newData.child('seats/2/uid').val() === data.child('seats/2/uid').val() && newData.child('seats/3/uid').val() === data.child('seats/3/uid').val() && newData.child('seats/4/uid').val() === data.child('seats/4/uid').val() && newData.child('seats/5/uid').val() === data.child('seats/5/uid').val() && newData.child('seats/6/uid').val() === data.child('seats/6/uid').val() && newData.child('seats/7/uid').val() === data.child('seats/7/uid').val() && newData.child('host').val() === data.child('host').val() && newData.child('bet').val() === data.child('bet').val() && newData.child('max').val() === data.child('max').val() && newData.child('t').val() === data.child('t').val() && newData.child('n').val() === data.child('n').val() && !newData.child('paid').exists() && (data.child('host').val() === auth.uid || ((data.child('seats/0/uid').val() === auth.uid || data.child('seats/1/uid').val() === auth.uid || data.child('seats/2/uid').val() === auth.uid || data.child('seats/3/uid').val() === auth.uid || data.child('seats/4/uid').val() === auth.uid || data.child('seats/5/uid').val() === auth.uid || data.child('seats/6/uid').val() === auth.uid || data.child('seats/7/uid').val() === auth.uid) && data.child('t').val() < now - 120000))) || (data.exists() && !newData.exists() && data.child('host').val() === auth.uid && data.child('n').val() === 1 && !data.child('rollT').exists() && newData.parent().parent().parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() + data.child('bet').val()) || (data.exists() && data.child('rollT').exists() && !data.child('paid').exists() && newData.child('paid').val() === true && newData.child('seats/0/uid').val() === data.child('seats/0/uid').val() && newData.child('seats/1/uid').val() === data.child('seats/1/uid').val() && newData.child('seats/2/uid').val() === data.child('seats/2/uid').val() && newData.child('seats/3/uid').val() === data.child('seats/3/uid').val() && newData.child('seats/4/uid').val() === data.child('seats/4/uid').val() && newData.child('seats/5/uid').val() === data.child('seats/5/uid').val() && newData.child('seats/6/uid').val() === data.child('seats/6/uid').val() && newData.child('seats/7/uid').val() === data.child('seats/7/uid').val() && newData.child('host').val() === data.child('host').val() && newData.child('bet').val() === data.child('bet').val() && newData.child('max').val() === data.child('max').val() && newData.child('t').val() === data.child('t').val() && newData.child('n').val() === data.child('n').val() && newData.child('rollT').val() === data.child('rollT').val() && data.child('seats/' + (data.child('rollT').val() % data.child('n').val()) + '/uid').val() === auth.uid && newData.parent().parent().parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() + data.child('bet').val() * data.child('n').val()) || (data.exists() && !newData.exists() && data.child('paid').val() === true && data.child('rollT').val() < now - 600000))",
+          ".validate": "newData.hasChildren(['host', 'hostName', 'bet', 'max', 'n', 't', 'seats']) && newData.child('hostName').isString() && newData.child('hostName').val().length <= 20",
+          "seats": {
+            "$k": {
+              ".validate": "newData.hasChildren(['uid', 'name']) && newData.child('name').isString() && newData.child('name').val().length <= 20"
+            }
+          }
+        }
+      }
+    },
+    "donate": {
+      "booths": {
+        ".read": "auth != null",
+        "$i": {
+          ".write": "auth != null && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now) && ((newData.child('uid').val() === auth.uid && newData.child('t').val() === now && (!data.exists() || data.child('uid').val() === auth.uid || data.child('t').val() < now - 90000)) || (!newData.exists() && data.exists() && (data.child('uid').val() === auth.uid || data.child('t').val() < now - 90000)))",
+          ".validate": "$i.matches(/^([0-9]|1[0-5])$/) && newData.hasChildren(['uid', 'name', 't']) && newData.child('name').isString() && newData.child('name').val().length <= 20 && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 80)) && (!newData.child('color').exists() || newData.child('color').val().matches(/^#[0-9a-fA-F]{6}$/)) && (!newData.child('raised').exists() || (newData.child('raised').isNumber() && newData.child('raised').val() >= 0)) && (!newData.child('amts').exists() || (newData.child('amts').isString() && newData.child('amts').val().length <= 60))"
+        }
+      },
+      "gifts": {
+        "$to": {
+          ".read": "auth != null && auth.uid === $to",
+          "$id": {
+            ".write": "auth != null && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now) && ((!data.exists() && newData.child('from').val() === auth.uid && $to !== auth.uid && newData.child('amt').isNumber() && newData.child('amt').val() >= 1 && newData.child('amt').val() % 1 === 0 && newData.child('t').val() === now && newData.parent().parent().parent().parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() - newData.child('amt').val()) || (data.exists() && !newData.exists() && $to === auth.uid && newData.parent().parent().parent().parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() + data.child('amt').val()))",
+            ".validate": "newData.hasChildren(['from', 'fromName', 'amt', 't']) && newData.child('fromName').isString() && newData.child('fromName').val().length <= 20"
+          }
+        }
+      },
+      "feed": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "t"
+        ],
+        "$id": {
+          ".write": "auth != null && ((!data.exists() && newData.child('from').val() === auth.uid && newData.child('t').val() === now && newData.parent().parent().child('gifts/' + newData.child('to').val() + '/' + $id + '/amt').val() === newData.child('amt').val() && !root.child('donate/gifts/' + newData.child('to').val() + '/' + $id).exists()) || (data.exists() && !newData.exists() && data.child('t').val() < now - 86400000))",
+          ".validate": "newData.hasChildren(['from', 'fromName', 'to', 'toName', 'amt', 't']) && newData.child('fromName').isString() && newData.child('fromName').val().length <= 20 && newData.child('toName').isString() && newData.child('toName').val().length <= 20"
+        }
+      },
+      "stats": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "raised",
+          "donated"
+        ],
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 20 && newData.child('raised').isNumber() && newData.child('raised').val() >= 0 && newData.child('donated').isNumber() && newData.child('donated').val() >= 0"
+        }
+      }
+    },
+    "aliases": {
+      ".read": true,
+      "$name": {
+        ".write": "auth != null && auth.provider === 'password' && ((!newData.exists() && data.isString() && data.val() + '@roblox-b3883.firebaseapp.com' === auth.token.email) || (newData.isString() && newData.val() + '@roblox-b3883.firebaseapp.com' === auth.token.email && newData.parent().parent().child('usernames/' + $name).val() === auth.uid))",
+        ".validate": "newData.isString() && newData.val().length <= 20"
+      }
+    },
+    "nameChanges": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && auth.provider === 'password' && newData.child('t').val() === now && (!data.exists() || data.child('t').val() < now - 604800000)",
+        ".validate": "newData.hasChildren(['t'])"
+      }
+    },
+    "draw": {
+      ".read": "auth != null",
+      "players": {
+        "$uid": {
+          ".write": "auth != null && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+          ".validate": "!newData.exists() || (newData.child('n').isString() && newData.child('n').val().length <= 20 && (!newData.child('score').exists() || (newData.child('score').isNumber() && newData.child('score').val() >= 0 && newData.child('score').val() < 100000)))"
+        }
+      },
+      "state": {
+        ".write": "auth != null && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+      },
+      "strokes": {
+        ".write": "auth != null && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+      },
+      "live": {
+        ".write": "auth != null && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+      },
+      "correct": {
+        ".write": "auth != null && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+      },
+      "chat": {
+        "$id": {
+          ".write": "auth != null && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+          ".validate": "!newData.exists() || (newData.child('text').isString() && newData.child('text').val().length <= 80)"
+        }
+      }
+    },
+    "gear": {
+      "$uid": {
+        ".read": "auth != null",
+        "$gid": {
+          ".write": "auth != null && auth.uid === $uid && $gid.length <= 40",
+          ".validate": "newData.hasChildren(['name', 'slot', 'data']) && newData.child('name').isString() && newData.child('name').val().length <= 40 && newData.child('slot').isString() && newData.child('slot').val().length <= 12 && newData.child('data').isString() && newData.child('data').val().length <= 1000000"
+        }
+      }
+    },
+    "adminCmds": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$cmd": {
+          ".write": "auth != null && ((auth.uid === $uid && !newData.exists()) || (auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (newData.child('op').isString() && newData.child('op').val().beginsWith('_') && (root.child('admins/' + auth.uid + '/full').val() === true || root.child('admins/' + auth.uid + '/p/control').val() === true || root.child('admins/' + auth.uid + '/p/c' + newData.child('op').val()).val() === true) && $uid !== root.child('usernames/worm').val() && (root.child('admins/' + auth.uid + '/full').val() === true || !root.child('admins/' + auth.uid + '/games').exists() || root.child('admins/' + auth.uid + '/games/' + newData.child('g').val()).exists())) || (newData.child('op').isString() && newData.child('op').val() === '~save' && (root.child('admins/' + auth.uid + '/full').val() === true || root.child('admins/' + auth.uid + '/p/dataOthers').val() === true) && (root.child('admins/' + auth.uid + '/full').val() === true || !root.child('admins/' + auth.uid + '/games').exists() || root.child('admins/' + auth.uid + '/games/' + newData.child('g').val()).exists())) || (newData.child('op').isString() && !newData.child('op').val().beginsWith('_') && newData.child('op').val() !== '~save' && (root.child('admins/' + auth.uid + '/full').val() === true || root.child('admins/' + auth.uid + '/p/giveOthers').val() === true) && (root.child('admins/' + auth.uid + '/full').val() === true || !root.child('admins/' + auth.uid + '/games').exists() || root.child('admins/' + auth.uid + '/games/' + newData.child('g').val()).exists())))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['g', 'op', 't']) && newData.child('g').isString() && newData.child('g').val().length <= 30 && newData.child('op').isString() && newData.child('op').val().length <= 30 && newData.child('t').isNumber())"
+        }
+      }
+    },
+    "gameCode": {
+      ".read": true,
+      "$k": {
+        ".write": "auth != null && ((auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || root.child('admins/' + auth.uid + '/full').val() === true)",
+        ".validate": "!newData.exists() || $k === '_index' || (newData.child('html').isString() && newData.child('v').isNumber())"
+      }
+    },
+    "gameDrafts": {
+      ".read": "auth != null && ((auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || root.child('admins/' + auth.uid + '/full').val() === true)",
+      "$k": {
+        ".write": "auth != null && ((auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || root.child('admins/' + auth.uid + '/full').val() === true)",
+        ".validate": "!newData.exists() || $k === '_index' || (newData.child('html').isString() && newData.child('t').isNumber())"
+      }
+    },
+    "chatLog": {
+      ".read": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com')",
+      "$uid": {
+        "$id": {
+          ".write": "(auth != null && auth.uid === $uid && !data.exists() && newData.exists()) || ((auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') && !newData.exists())",
+          ".validate": "!newData.exists() || (newData.hasChildren(['r', 'm', 't']) && newData.child('m').isString() && newData.child('m').val().length > 0 && newData.child('m').val().length <= 150 && newData.child('r').isString() && newData.child('r').val().length <= 100 && newData.child('t').isNumber() && newData.child('t').val() <= now)"
+        }
+      }
+    },
+    "announce": {
+      ".read": true,
+      ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com')",
+      ".validate": "!newData.exists() || (newData.hasChildren(['id', 'm', 't']) && newData.child('m').isString() && newData.child('m').val().length > 0 && newData.child('m').val().length <= 300 && (!newData.child('n').exists() || (newData.child('n').isString() && newData.child('n').val().length <= 30)))"
+    },
+    "promo": {
+      ".read": true,
+      ".write": "((auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') && !newData.exists()) || (auth != null && newData.exists() && newData.child('by').val() === auth.uid && root.child('ugc/games/' + newData.child('game').val() + '/creator').val() === auth.uid && root.child('ugc/games/' + newData.child('game').val() + '/hidden').val() !== true && newData.child('bid').isNumber() && newData.child('bid').val() >= ((data.exists() && root.child('ugc/games/' + data.child('game').val()).exists() && root.child('ugc/games/' + data.child('game').val() + '/hidden').val() !== true && data.child('t').val() >= now - ((now - 374400000) % 604800000)) ? data.child('bid').val() + 500 : 5000) && newData.parent().child('users/' + auth.uid + '/bricks').val() === root.child('users/' + auth.uid + '/bricks').val() - newData.child('bid').val())",
+      ".validate": "!newData.exists() || newData.hasChildren(['game', 'by', 'name', 'bid', 't'])",
+      "game": {
+        ".validate": "newData.isString() && newData.val().length <= 60"
+      },
+      "by": {
+        ".validate": "newData.isString()"
+      },
+      "name": {
+        ".validate": "newData.isString() && newData.val().length <= 30"
+      },
+      "bid": {
+        ".validate": "newData.isNumber() && newData.val() >= 5000"
+      },
+      "t": {
+        ".validate": "newData.isNumber() && newData.val() <= now + 60000 && newData.val() >= now - 60000"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "bb2": {
+      "$room": {
+        ".read": "auth != null",
+        "players": {
+          "$uid": {
+            ".write": "(auth != null && auth.uid === $uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+          }
+        },
+        "boats": {
+          "$uid": {
+            ".write": "(auth != null && auth.uid === $uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+          }
+        },
+        "plots": {
+          "$uid": {
+            ".write": "(auth != null && auth.uid === $uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+            "b": {
+              "$bid": {
+                ".write": "auth != null && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+              }
+            }
+          }
+        },
+        "slots": {
+          "$i": {
+            ".write": "auth != null && (newData.exists() ? newData.val() === auth.uid : data.val() === auth.uid) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+          }
+        },
+        "rocks": {
+          "$id": {
+            ".write": "auth != null",
+            "h": {
+              ".validate": "newData.isNumber()"
+            },
+            "r": {
+              ".validate": "newData.isNumber()"
+            }
+          }
+        },
+        "invites": {
+          "$to": {
+            ".write": "auth != null && auth.uid === $to",
+            "$from": {
+              ".write": "(auth != null && auth.uid === $from) && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)"
+            }
+          }
+        },
+        "chat": {
+          "$msg": {
+            ".write": "auth != null && !data.exists() && !(root.child('bans/' + auth.uid).exists() && root.child('bans/' + auth.uid + '/until').val() > now)",
+            ".validate": "newData.child('m').isString() && newData.child('m').val().length <= 200"
+          }
+        }
+      }
+    },
+    "config": {
+      "split": {
+        ".read": true,
+        ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'",
+        ".validate": "newData.hasChildren(['creator', 'to'])",
+        "creator": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "to": {
+          "$name": {
+            ".validate": "$name.matches(/^[a-z0-9_]{3,20}$/) && newData.isNumber() && newData.val() > 0 && newData.val() <= 100"
+          }
+        },
+        "promo": {
+          ".validate": "newData.isBoolean()"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "tags": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'",
+        ".validate": "newData.hasChildren(['t', 'c'])",
+        "t": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+        },
+        "c": {
+          ".validate": "newData.isString() && newData.val().matches(/^#[0-9a-fA-F]{6}$/)"
+        },
+        "n": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "suggestions": {
+      ".read": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'",
+      ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'",
+      "$sid": {
+        ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && !data.exists() && newData.child('by').val() === auth.uid && newData.parent().parent().child('suggestLast/' + auth.uid).val() === newData.child('t').val() && (!root.child('suggestLast/' + auth.uid).exists() || root.child('suggestLast/' + auth.uid).val() < now - 55000))",
+        ".validate": "!newData.exists() || newData.hasChildren(['by', 'n', 'm', 't'])",
+        "by": {
+          ".validate": "newData.isString()"
+        },
+        "n": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "m": {
+          ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 500"
+        },
+        "t": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000 && newData.val() >= now - 60000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "suggestLast": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isNumber() && newData.val() <= now + 60000 && newData.val() >= now - 60000"
+      }
+    }
+  }
+}

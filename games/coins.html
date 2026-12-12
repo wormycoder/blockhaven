@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Collect 1M Coins</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  .cc-top { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 5; text-align: center; width: min(460px, 90vw); }
+  .cc-top b { display: block; font-size: clamp(26px, 4vw, 40px); font-weight: 900; color: #fde047; text-shadow: 0 3px 0 #a16207, 0 6px 16px rgba(0,0,0,.4); }
+  .cc-goal { height: 14px; border-radius: 8px; background: rgba(10,11,14,.6); overflow: hidden; border: 2px solid rgba(255,255,255,.25); margin-top: 4px; }
+  .cc-goal i { display: block; height: 100%; background: linear-gradient(90deg, #facc15, #fb923c); }
+  .cc-top small { font-weight: 900; color: #fff; text-shadow: 0 2px 4px #000; font-size: 12px; }
+  .cc-btns { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); z-index: 6; display: flex; flex-direction: column; gap: 8px; }
+  .cc-btns button { width: 64px; height: 64px; border-radius: 16px; border: 3px solid rgba(0,0,0,.35); font-size: 26px; font-weight: 900; color: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.35); cursor: pointer; }
+  .cc-btns button small { display: block; font-size: 10px; }
+  .cc-shop { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(4,6,10,.5); }
+  .cc-shop .box { width: min(520px, 94vw); max-height: 82vh; overflow: auto; background: #15181f; border: 1px solid #2a2f3a; border-radius: 18px; padding: 18px; }
+  .cc-shop h2 { margin: 0 0 12px; display: flex; align-items: center; gap: 8px; } .cc-shop h2 span { margin-left: auto; color: #fde047; font-size: 18px; }
+  .cc-up { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; background: #0e1015; border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+  .cc-up .ic { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; font-size: 24px; }
+  .cc-up small { display: block; color: #9aa3b5; font-weight: 700; font-size: 12px; }
+  .cc-prompt { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 6; background: rgba(10,11,14,.85); border: 2px solid #facc15; border-radius: 14px; padding: 8px 14px 8px 8px; font-weight: 900; display: flex; gap: 10px; align-items: center; cursor: pointer; }
+  .cc-prompt kbd { background: #facc15; color: #111827; border-radius: 8px; padding: 4px 10px; font: inherit; }
+  .cc-pop { position: absolute; z-index: 7; pointer-events: none; font-weight: 900; font-size: 18px; color: #fde047; text-shadow: 0 2px 0 #a16207, 0 2px 8px #000; animation: ccPop .9s ease-out forwards; }
+  @keyframes ccPop { to { transform: translateY(-50px) scale(1.2); opacity: 0; } }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage">
+  <div id="world" class="world-host"></div>
+  <div class="cc-top"><b id="coins">🪙 0</b><div class="cc-goal"><i id="goal" style="width:0%"></i></div><small id="goal-t">0 / 1,000,000</small></div>
+  <div class="cc-btns">
+    <button id="b-shop" style="background:#16a34a" title="Upgrades">🛒<small>Upgrades</small></button>
+    <button id="b-reb" style="background:#7c3aed" title="Rebirth">♻️<small>Rebirth</small></button>
+  </div>
+  <button class="toggle-lb btn btn-ghost btn-sm" id="toggle-lb">🏆</button>
+  <div class="hud-right panel" id="lb"></div>
+  <div class="cc-prompt" id="prompt" hidden><kbd>E</kbd><span id="prompt-t"></span></div>
+  <div class="hint" id="hint">Walk into coins to collect them · Open gates to reach better coins · Get to 1,000,000!</div>
+  <div class="loading-overlay" id="loading">Dropping coins everywhere…</div>
+</div>
+<script type="module">
+// 🪙 Collect 1M Coins: run around, grab coins, buy upgrades, open gates to richer zones, and reach a million.
+//
+// How it works:
+//  - Coins are glowing discs placed around the zone you're in. Walk close enough (your MAGNET range) and they
+//    fly to you. A new one appears somewhere else a moment later, so there are always coins to grab.
+//  - Five zones in a row, each behind a gate that costs coins to open. Better zones have bigger coins:
+//    bronze 1 → silver 5 → gold 25 → diamond 150 → rainbow 1,000 (times your value upgrades and rebirths).
+//  - Upgrades: Walk speed, Magnet range, Coin value, and More coins (more on the ground at once).
+//  - At 1,000,000 coins you can REBIRTH: coins, upgrades and gates reset, but every coin is worth more forever.
+//  - Your save keeps everything. Every 100,000 coins you ever collect gives Bricks.
+import { startGame, submitScore, reward, mountLeaderboard, toast, esc, G, hasPass, loadSave, writeSave, fmtNum } from "../js/game-common.js";
+import { startWorld } from "../js/engine.js";
+import { createFx, sfx } from "../js/fx.js";
+
+const $ = id => document.getElementById(id);
+const GOAL = 1e6, ZL = 70, ZW = 64;   // zone length (z) and width (x)
+const ZONES = [
+  { n: "Meadow", floor: "#4ade80", mat: "grass", coin: ["#d97706", 1, "Bronze"], gate: 0, deco: "#16a34a" },
+  { n: "Desert", floor: "#fcd34d", mat: "sand", coin: ["#cbd5e1", 5, "Silver"], gate: 2500, deco: "#65a30d" },
+  { n: "Snowfield", floor: "#f1f5f9", mat: "concrete", coin: ["#facc15", 25, "Gold"], gate: 25000, deco: "#e2e8f0" },
+  { n: "Crystal Caves", floor: "#312e81", mat: "slate", coin: ["#22d3ee", 150, "Diamond"], gate: 150000, deco: "#a78bfa" },
+  { n: "Rainbow Road", floor: "#1e1b4b", mat: "plate", coin: ["#f472b6", 1000, "Rainbow"], gate: 500000, deco: "#f472b6" },
+];
+const UPS = {
+  speed: { n: "Walk speed", ic: "👟", c: "#0ea5e9", d: l => `${16 + l * 2} speed`, cost: l => Math.floor(40 * Math.pow(1.7, l)), max: 20 },
+  magnet: { n: "Magnet range", ic: "🧲", c: "#ef4444", d: l => `${(2 + l * 0.8).toFixed(1)} studs`, cost: l => Math.floor(60 * Math.pow(1.75, l)), max: 20 },
+  value: { n: "Coin value", ic: "💰", c: "#eab308", d: l => `×${(1 + l * 0.5).toFixed(1)} coins`, cost: l => Math.floor(100 * Math.pow(1.9, l)), max: 30 },
+  more: { n: "More coins", ic: "🪙", c: "#16a34a", d: l => `${20 + l * 4} on the ground`, cost: l => Math.floor(150 * Math.pow(2.1, l)), max: 10 },
+};
+const zoneZ = i => i * ZL;   // centre of zone i
+function mapParts() {
+  const P = [{ t: "spawn", x: 0, y: 0.1, z: -ZL / 2 + 8, w: 8, h: 0.2, d: 8, c: "#fde047" }];
+  ZONES.forEach((Z, i) => {
+    const z = zoneZ(i);
+    P.push({ t: "normal", x: 0, y: -1, z, w: ZW, h: 2, d: ZL, c: Z.floor, mat: Z.mat });
+    for (const sx of [-1, 1]) P.push({ t: "normal", x: sx * (ZW / 2 + 1), y: 4, z, w: 2, h: 10, d: ZL, c: "#475569", tr: 0.6 });   // side walls
+    // a few trees / crystals / pillars to make each zone look different
+    for (let k = 0; k < 8; k++) {
+      const x = (k % 2 ? 1 : -1) * (ZW / 2 - 4 - (k % 3) * 3), dz = -ZL / 2 + 8 + k * 7.5;
+      if (i === 0) P.push({ t: "normal", x, y: 1.5, z: z + dz, w: 1, h: 3, d: 1, c: "#92400e", mat: "wood", nc: true }, { t: "normal", x, y: 4, z: z + dz, w: 3.5, h: 3.5, d: 3.5, c: Z.deco, shape: "ball", nc: true });
+      if (i === 1) P.push({ t: "normal", x, y: 1.5, z: z + dz, w: 1, h: 3, d: 1, c: Z.deco, nc: true }, { t: "normal", x: x + 0.9, y: 2, z: z + dz, w: 0.8, h: 1, d: 0.8, c: Z.deco, nc: true });
+      if (i === 2) P.push({ t: "normal", x, y: 2, z: z + dz, w: 3, h: 4, d: 3, c: "#e2e8f0", shape: "wedge", nc: true });
+      if (i === 3) P.push({ t: "normal", x, y: 2, z: z + dz, w: 1.4, h: 4, d: 1.4, c: k % 2 ? "#a78bfa" : "#22d3ee", neon: true, ry: 30, nc: true });
+      if (i === 4) P.push({ t: "normal", x, y: 3, z: z + dz, w: 1, h: 6, d: 1, c: ["#ef4444", "#f97316", "#facc15", "#22c55e", "#3b82f6", "#a855f7"][k % 6], neon: true, nc: true });
+    }
+  });
+  P.push({ t: "normal", x: 0, y: 4, z: -ZL / 2 - 1, w: ZW, h: 10, d: 2, c: "#475569", tr: 0.6 });   // back wall
+  P.push({ t: "normal", x: 0, y: 4, z: zoneZ(ZONES.length - 1) + ZL / 2 + 1, w: ZW, h: 10, d: 2, c: "#475569", tr: 0.6 });   // end wall
+  return P;
+}
+const fmtC = n => (n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, "") + "M" : fmtNum(Math.floor(n)));
+
+startGame("coins", async () => {
+  const fresh = () => ({ coins: 0, total: 0, up: { speed: 0, magnet: 0, value: 0, more: 0 }, gates: 1, reb: 0, paid: 0 });
+  const S = Object.assign(fresh(), (await loadSave()) || {});
+  S.up = Object.assign(fresh().up, S.up || {});
+  let world, fx;
+  try {
+    world = await startWorld($("world"), {
+      parts: mapParts(), settings: { sky: "#7dd3fc" }, avatar: G.profile.avatar, name: G.profile.username, room: "rooms/coins", uid: G.user.uid,
+      shiftKey: G.game.shiftLockKey,
+      hooks: { onFrame: (dt, api) => { if (fx) frame(dt, api); }, onKey: (code, down) => { if (down && code === "KeyE") useGate(); } },
+    });
+  } catch (e) { console.error(e); $("loading").textContent = "Your browser doesn't support WebGL, so this 3D game can't run here."; return; }
+  fx = createFx(world.THREE, world.scene);
+
+  // ---------------- gates ----------------
+  const gates = [];
+  function buildGates() {
+    gates.forEach(g => g.part && world.removePart(g.part)); gates.length = 0;
+    for (let i = 1; i < ZONES.length; i++) {
+      if (i < S.gates) continue;
+      const z = zoneZ(i) - ZL / 2;
+      gates.push({ i, z, part: world.addPart({ t: "normal", x: 0, y: 4, z, w: ZW, h: 10, d: 1.5, c: ZONES[i].coin[0], tr: 0.35, neon: true }) });
+    }
+    // gate signs
+    signs.forEach(s => world.scene.remove(s)); signs.length = 0;
+    for (const g of gates) signs.push(label(`🔒 ${ZONES[g.i].n}: ${fmtC(ZONES[g.i].gate)} coins`, 0, 10, g.z - 1));
+  }
+  const signs = [];
+  function label(text, x, y, z) {
+    const THREE = world.THREE, cv = document.createElement("canvas"); cv.width = 1024; cv.height = 128;
+    const g = cv.getContext("2d"); g.font = "900 64px system-ui, sans-serif"; g.textAlign = "center"; g.lineWidth = 10; g.strokeStyle = "#111827"; g.strokeText(text, 512, 88); g.fillStyle = "#fff"; g.fillText(text, 512, 88);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true }));
+    sp.position.set(x, y, z); sp.scale.set(16, 2, 1); world.scene.add(sp); return sp;
+  }
+  function nearGate() { const p = world.player.pos; return gates.find(g => g.i === S.gates && Math.abs(p.z - g.z) < 6); }
+  function useGate() {
+    const g = nearGate(); if (!g) return;
+    const cost = ZONES[g.i].gate;
+    if (S.coins < cost) return toast(`You need ${fmtC(cost)} coins to open ${ZONES[g.i].n}.`, "err");
+    S.coins -= cost; S.gates++; sfx("levelup", 0.45); fx.burst(0, 3, g.z, 0xfde047, 40, 10);
+    toast(`🔓 ${ZONES[g.i].n} is open! ${ZONES[g.i].coin[2]} coins are worth ${ZONES[g.i].coin[1]} each.`);
+    buildGates(); spawnAll(); save(); hud();
+  }
+  $("prompt").onclick = useGate;
+
+  // ---------------- coins ----------------
+  // each coin: a flat glowing cylinder the game moves itself (spin + bob), and collects when you're close enough
+  const coins = [];
+  const maxCoins = () => 20 + S.up.more * 4 + (hasPass("coinrain") ? 15 : 0);
+  const magnet = () => (2 + S.up.magnet * 0.8) * (hasPass("magnet") ? 1.6 : 1);
+  const valueMul = () => (1 + S.up.value * 0.5) * (1 + S.reb) * (hasPass("coins2x") ? 2 : 1);
+  function spawnCoin() {
+    const zone = Math.floor(Math.random() * S.gates), Z = ZONES[zone];
+    // most coins appear in your newest zone, the rest in older ones
+    const zi = Math.random() < 0.65 ? S.gates - 1 : zone;
+    const x = (Math.random() - 0.5) * (ZW - 8), z = zoneZ(zi) + (Math.random() - 0.5) * (ZL - 10);
+    const big = Math.random() < 0.06;   // 1 in 16 is a big coin worth 10×
+    const c = { x, y: big ? 1.6 : 1.1, z, zone: zi, big, t: Math.random() * 6, fly: 0 };
+    c.part = world.addPart({ t: "normal", x, y: c.y, z, w: 0.25, h: big ? 2.2 : 1.3, d: big ? 2.2 : 1.3, c: ZONES[zi].coin[0], shape: "cylinder", neon: true, nc: true });
+    coins.push(c);
+  }
+  function spawnAll() { coins.forEach(c => world.removePart(c.part)); coins.length = 0; for (let i = 0; i < maxCoins(); i++) spawnCoin(); }
+
+  // ---------------- HUD, shop, rebirth ----------------
+  function hud() {
+    $("coins").textContent = `🪙 ${fmtC(S.coins)}`;
+    $("goal").style.width = Math.min(100, (S.coins / GOAL) * 100) + "%";
+    $("goal-t").textContent = S.coins >= GOAL ? "🎉 1,000,000! You can rebirth now" : `${fmtC(S.coins)} / 1M${S.reb ? ` · ♻️ ${S.reb} rebirth${S.reb > 1 ? "s" : ""} (×${1 + S.reb})` : ""}`;
+  }
+  function openShop() {
+    const el = document.createElement("div"); el.className = "cc-shop";
+    const draw = () => { el.innerHTML = `<div class="box"><h2>🛒 Upgrades <span>🪙 ${fmtC(S.coins)}</span></h2>
+      ${Object.entries(UPS).map(([k, u]) => { const l = S.up[k], maxed = l >= u.max, c = u.cost(l); return `<div class="cc-up"><span class="ic" style="background:${u.c}">${u.ic}</span><div><b>${u.n}</b> · level ${l}${maxed ? " (max)" : ""}<small>Now: ${u.d(l)}${maxed ? "" : ` → next: ${u.d(l + 1)}`}</small></div>
+        ${maxed ? `<b style="color:#4ade80">MAX</b>` : `<button class="btn btn-sm ${S.coins >= c ? "btn-green" : ""}" data-buy="${k}" ${S.coins >= c ? "" : "disabled"}>🪙 ${fmtC(c)}</button>`}</div>`; }).join("")}
+      <div class="row-btns"><button class="btn btn-ghost" data-close>Close</button></div></div>`; };
+    draw();
+    el.onclick = e => {
+      const b = e.target.closest("[data-buy]");
+      if (b) { const k = b.dataset.buy, c = UPS[k].cost(S.up[k]); if (S.coins >= c && S.up[k] < UPS[k].max) { S.coins -= c; S.up[k]++; applyUps(); sfx("coin", 0.35); if (k === "more") spawnAll(); save(); hud(); draw(); } }
+      if (e.target === el || e.target.closest("[data-close]")) el.remove();
+    };
+    document.querySelector(".gstage").appendChild(el); document.exitPointerLock?.();
+  }
+  function rebirth() {
+    if (S.coins < GOAL) return toast(`Rebirth unlocks at 1,000,000 coins (you have ${fmtC(S.coins)}).`, "err");
+    S.coins = 0; S.up = fresh().up; S.gates = 1; S.reb++;
+    applyUps(); buildGates(); spawnAll(); world.teleport(0, 1, -ZL / 2 + 8); hud();
+    sfx("levelup", 0.5); toast(`♻️ Rebirth ${S.reb}! Every coin is now worth ×${1 + S.reb}.`);
+    reward(Math.min(50, 10 + S.reb * 5), "Rebirth"); save(true);
+  }
+  $("b-shop").onclick = openShop; $("b-reb").onclick = rebirth;
+  const applyUps = () => world.setHumanoid({ walk: (16 + S.up.speed * 2) * (hasPass("speed") ? 1.2 : 1) });
+
+  // ---------------- every frame ----------------
+  let saveT = 0, popT = 0, gateShown = null;
+  function pop(text, big) {
+    const el = document.createElement("div"); el.className = "cc-pop"; el.textContent = text;
+    el.style.left = 46 + Math.random() * 8 + "%"; el.style.top = 42 + Math.random() * 6 + "%"; if (big) el.style.fontSize = "28px";
+    document.querySelector(".gstage").appendChild(el); setTimeout(() => el.remove(), 900);
+  }
+  function frame(dt, api) {
+    fx.step(dt);
+    const p = api.player.pos, mr = magnet();
+    for (let i = coins.length - 1; i >= 0; i--) {
+      const c = coins[i];
+      c.t += dt;
+      const dx = p.x - c.x, dz = p.z - c.z, dy = p.y + 1 - c.y, d = Math.hypot(dx, dz, dy);
+      if (c.fly || d < mr) {
+        // flying to you
+        c.fly += dt;
+        const k = Math.min(1, dt * 12);
+        c.x += dx * k; c.y += dy * k; c.z += dz * k;
+        if (d < 0.9 || c.fly > 0.6) {
+          const val = ZONES[c.zone].coin[1] * (c.big ? 10 : 1) * valueMul();
+          S.coins += val; S.total += val;
+          world.removePart(c.part); coins.splice(i, 1);
+          if ((popT -= 1) < 0 || c.big) { pop(`+${fmtC(val)}`, c.big); popT = 2; }
+          sfx("coin", c.big ? 0.5 : 0.2);
+          if (c.big) fx.burst(p.x, p.y + 1.5, p.z, 0xfde047, 16, 7);
+          setTimeout(() => { if (coins.length < maxCoins()) spawnCoin(); }, 600 + Math.random() * 1400);
+          // Bricks every 100,000 coins ever collected
+          const m = Math.floor(S.total / 100000);
+          if (m > S.paid) { S.paid = m; reward(2, `${fmtC(m * 100000)} coins collected`); }
+          hud();
+          continue;
+        }
+      }
+      world.movePart(c.part, c.x, c.y + (c.fly ? 0 : Math.sin(c.t * 2.5) * 0.2), c.z);
+    }
+    while (coins.length < maxCoins() - 6) spawnCoin();   // (top up if anything went missing)
+    const g = nearGate();
+    if (g !== gateShown) { gateShown = g; $("prompt").hidden = !g; if (g) $("prompt-t").textContent = `Open ${ZONES[g.i].n} · 🪙 ${fmtC(ZONES[g.i].gate)}`; }
+    if ((saveT += dt) > 12) save();
+  }
+  function save(score) { saveT = 0; writeSave(S); if (score || Math.random() < 0.3) submitScore(Math.floor(S.total)).catch(() => {}); }
+  addEventListener("beforeunload", () => writeSave(S));
+
+  buildGates(); spawnAll(); applyUps(); hud();
+  mountLeaderboard($("lb"), "Most coins collected");
+  $("toggle-lb").onclick = () => $("lb").classList.toggle("show");
+  setTimeout(() => { $("hint").style.opacity = "0"; }, 12000);
+  $("loading").style.display = "none";
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__cc = { S, world, coins, useGate, rebirth, openShop };
+});
+</script>
+</body>
+</html>
