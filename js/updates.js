@@ -11,6 +11,14 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.66", date: "2026-12-11", title: "Wider, longer stages and dark stage gates",
+    changes: [
+      "🌊 Every stage is twice as wide again (the water too) and 1.4x longer. The river by the plots is twice as wide as well.",
+      "⬛ The colored arch and sign at the start of each stage are gone. Instead there's a dark grey wall from the water all the way up to the roof. You sail straight through it (no collision).",
+      "🪨 More obstacles, mines, geysers and roof supports, spread out to fill the bigger stages.",
+    ],
+  },
+  {
     v: "3.65", date: "2026-12-11", title: "Themed roof supports, and roofs you can pass through",
     changes: [
       "🏛️ Every stage's roof is held up by supports that fit its theme: giant trees with hanging vines, huge pines, stacked boulders, ice pillars with icicles, steel girders, coral, glowing lava columns with magma drips, ship masts with sails, and giant crystals. Each one has a brace reaching out over the river.",
