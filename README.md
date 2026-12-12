@@ -598,6 +598,10 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.82: Solid water really is solid
+
+- Blocks with `x.sk` (Screwdriver → water: Solid) used to be held up by a stiff spring force, so they always sank about 0.2 into the water. Now `staticContacts` treats the water surface as a floor for them: every sample point below the water level gets the same `resolveContact` as land (no sinking, land friction, no crash damage).
+
 ## v3.81: Shield bubbles grow
 
 - `shieldAnim(b,dt)` runs from `shieldStep` for every shield: `b.shA` goes 0→1 in 0.75s when on (ease-out with a small wobble) and back to 0 in 0.35s when off. While it grows, the bubble's bottom stays on the generator's base, then it settles centered on it; it starts a bit brighter and fades to the normal see-through look.

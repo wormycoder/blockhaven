@@ -11,6 +11,13 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.82", date: "2026-12-12", title: "Solid water really is solid",
+    changes: [
+      "🧱 Blocks set to \"Solid\" water in the Screwdriver now sit right ON the water like it's land. They no longer sink a little way in, so boats, cars and anything built on top line up properly.",
+      "🛞 Wheels set to Solid water drive across the water like a road.",
+    ],
+  },
+  {
     v: "3.81", date: "2026-12-12", title: "Shield bubbles grow",
     changes: [
       "🫧 Shield Generators: the bubble no longer pops out of nowhere. It grows out of the generator's base like a soap bubble (with a little wobble) and shrinks back in when it turns off.",

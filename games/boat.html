@@ -1229,8 +1229,7 @@ class Structure{
   for(const b of this.blocks){
    _r.subVectors(b.pos,this.com).applyQuaternion(q);_p.addVectors(_r,this.pos);waterInfo(_p.x,_p.z,_w);
    const hy=a10*b.half.x+a11*b.half.y+a12*b.half.z;const bx=b.x;const f=bx&&bx.nw?0:clamp((_w.level-(_p.y-hy))/(2*hy),0,1);_f.set(0,0,0);
-   if(bx&&bx.sk){const d=_w.level-(_p.y-hy);if(d>-.02){const n=Math.max(1,this.fam?this.fam._fs:this.nSk),vy=this.vel.y+this.angVel.z*_r.x-this.angVel.x*_r.z;
-    const FM=this.fam?this.fam._fm:this.mass;_f.y+=FM*G*4/n*Math.min(d+.02,2)-FM*3/n*vy;_f.x-=FM*.25/n*(this.vel.x-_w.fx);_f.z-=FM*.25/n*(this.vel.z-_w.fz);sub+=b.vol*.5;}}
+   // ("Solid" water blocks rest ON the surface like it's land: that's a contact, done in staticContacts, not a force)
    if(f>0){_f.y+=b.vol*f*G*(bx&&bx.bu!=null?(bx.bu<.001?0:bx.bu):1);_v.crossVectors(this.angVel,_r).add(this.vel);_v.x-=_w.fx;_v.z-=_w.fz;const A=b.area*f,sp=Math.hypot(_v.x,_v.z);
     _f.x-=A*(.35*_v.x+.035*_v.x*sp);_f.z-=A*(.35*_v.z+.035*_v.z*sp);_f.y-=A*(2.2*Math.sqrt(Math.max(1,bx&&bx.bu||1))*_v.y+.12*_v.y*Math.abs(_v.y));sub+=f*b.vol;}
    if(balF&&b.type==='balloon'&&b.on)_f.y+=balF*balPow(b);/* (a bigger balloon pulls harder) */
@@ -1262,6 +1261,8 @@ class Structure{
   this.angVel.multiplyScalar(1/(1+h*((balOn?2.5:.25)+3*Math.min(1,sr*3))));this.vel.multiplyScalar(1/(1+h*.03));
  }
  staticContacts(){
+  if(this.nSk)for(const b of this.blocks){if(!(b.x&&b.x.sk)||BLOCKS[b.type].ghost)continue;   // 🧱 solid water: the surface is a floor for these blocks, exactly like land
+   for(const sp of b.samples){this.localToWorld(sp,_p);waterInfo(_p.x,_p.z,_w);if(_w.level>-1e3&&_p.y<_w.level)resolveContact(this,null,_p,UP,_w.level-_p.y,b,null);}}
   const r=this.radius+.5,p=this.pos;gatherStatics(p.x-r,p.z-r,p.x+r,p.z+r,p.y-r,p.y+r,_near);if(!_near.length)return;
   const cands=[];
   for(const b of this.blocks){if(b.x&&b.x.nc||BLOCKS[b.type].ghost)continue;this.localToWorld(b.pos,_c);const br=b.hlen+.05;cands.length=0;
