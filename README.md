@@ -593,6 +593,15 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.63: the spawn island, from real screenshots
+
+- Rebuilt from screenshots Worm found (top-down, close-up of a team area, the river exit). Replaces 3.60/3.61's guesses.
+- Layout: `SLOTS` 150 apart (z = -25, -175, -325 each side, the 7th at z = -473), `LAGOON_Z0=-373`, `IX=282`, `IZ0=-650`, `PLOT_SPAWN` on the middle pad (local z -131).
+- No sea: `waterInfo` returns level -1e4 (no water) outside the river, the lagoon, the plots and the two arenas. `SANDBOX` (x 1600) and `BATTLE` (x -1500) have their own water patches and sit beyond the view distance.
+- Per team: tall `wall()`s (6 high, 3 thick, solid even on diagonals), the Y path and 3 pads (`PADS`), bushes and lanterns. Rim: `rimSeg()` cliffs 6-13 high. Underside: 4 shrinking dark layers.
+- Trees, bushes, wall tops and lanterns go through `put()` into one `InstancedMesh` per kind (`userData.noLod` so perf.js never hides them).
+- `database.rules.json` did not change.
+
 ## v3.62: blue sky in Build a Boat
 
 - The sky sphere was 1600 away but `js/perf.js` caps `camera.far` at the View distance setting (900, or 500 on Chromebooks), so it was never drawn and the background showed black. Now the sky is a unit sphere scaled to `camera.far*.9` every frame, and the sun follows the camera at `camera.far*.8`. Any other game with a big sky sphere and perf.js has the same problem.

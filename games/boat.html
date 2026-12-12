@@ -393,10 +393,10 @@ const hex=c=>'#'+c.toString(16).padStart(6,'0');
 // ================= CONSTANTS =================
 const G=28, STEP=1/60;
 const ZONE_MIN=new V3(-48,1,-100), ZONE_MAX=new V3(48,1000,100);   // every plot: 96 wide, 200 long (twice as big each way), build as high as you like
-const PLOT_SPAWN=new V3(0,1,-105);   // (in the plot's own directions: just behind it, looking toward the water)
+const PLOT_SPAWN=new V3(0,1.3,-131);   // (on your team's middle spawn pad, behind the plot, looking toward the river)   // (in the plot's own directions: just behind it, looking toward the water)
 // the 7 plots: where their middle is and which way they face (a = turn; their +z points at the water)
-const SLOTS=[{x:-120,z:10,a:HPI},{x:120,z:10,a:-HPI},{x:-120,z:-110,a:HPI},{x:120,z:-110,a:-HPI},{x:-120,z:-230,a:HPI},{x:120,z:-230,a:-HPI},{x:0,z:-380,a:0}];
-const SLOT_X=SLOTS;const LAGOON_Z0=-280,IX=246,IZ0=-486;
+const SLOTS=[{x:-120,z:-25,a:HPI},{x:120,z:-25,a:-HPI},{x:-120,z:-175,a:HPI},{x:120,z:-175,a:-HPI},{x:-120,z:-325,a:HPI},{x:120,z:-325,a:-HPI},{x:0,z:-473,a:0}];
+const SLOT_X=SLOTS;const LAGOON_Z0=-373,IX=282,IZ0=-650;
 const slotQ=i=>new Q().setFromAxisAngle(UP,SLOTS[i].a),slotPos=i=>new V3(SLOTS[i].x,0,SLOTS[i].z);
 const TEAM_COLS=[{n:'Blue',c:0x3a7bff},{n:'Red',c:0xff4d4d},{n:'Green',c:0x4ade80},{n:'Yellow',c:0xffd23f},{n:'Magenta',c:0xe040fb},{n:'White',c:0xf4f4f5},{n:'Black',c:0x3f3f46}];
 const RIMS=[],WATERS=[];const PLOT_OFF=new V3(0,0,0),PLOT_Q=new Q(),_pqi=new Q();let mySlot=0;
@@ -409,7 +409,7 @@ const ROOM=PS?('ps_'+PS):'main';   // (a private server gets a room of its own)
 const RIVER_HALF=20, RIVER_START=60, STAGE_LEN=110, STAGES=20, DROP=4, FALLS=[];   // (one long straight river: no waterfalls)
 const RIVER_END=RIVER_START+STAGE_LEN*STAGES;
 const STAGE_GOLD=25,CHEST_GOLD=500;
-const SANDBOX=new V3(450,0,0), BATTLE=new V3(-450,0,0), ARENA_R=125;
+const SANDBOX=new V3(1600,0,0), BATTLE=new V3(-1500,0,0), ARENA_R=125;   // (out of sight from the spawn island, each with its own sea)
 const MOTOR_F=75, BALLOON_CAP=3, MAX_ALT=30, CANNON_SPEED=60;
 const PR=0.35, STAND_H=2.05, CROUCH_H=.95, STEP_UP=0.62, JUMP_V=13.7, JET_UP=22, JET_MAX=11, JET_DRAIN=.2, JET_PRICE=400;let PH=STAND_H;   // (0.7 wide: fits a 1-block gap · jump = 13.7²/(2·28) = 3.35 blocks)
 
@@ -729,10 +729,11 @@ function waterInfo(x,z,o){
   for(const P of HZ.pools){const dx=x-P.x,dz=z-P.z;if(Math.abs(dz)>P.r||Math.abs(dx)>P.r)continue;const d=Math.hypot(dx,dz);if(d>P.r||d<.01)continue;const k=1-d/P.r,sp=3+9*k,pull=2+5*k;
    o.fx+=-dz/d*sp-dx/d*pull;o.fz+=dx/d*sp-dz/d*pull;}
   for(const k of FALLS){const zb=RIVER_START+k*STAGE_LEN;if(z<zb&&zb-z<14){o.fz=7;}}}
- else{o.level=0;o.fx=0;o.fz=0;
-  if(z>IZ0+10&&z<RIVER_START-1){const ax=Math.abs(x);
-   if(ax<20||(ax<49&&z<LAGOON_Z0)){o.fz=4.5;o.fx=-x*.08;}   // the lagoon (and the far plot once it's water): downstream, a little toward the middle
-   else if(ax<222)for(const S of SLOTS)if(S.a!==0&&Math.sign(S.x)===Math.sign(x)&&Math.abs(z-S.z)<50){o.fx=-Math.sign(x)*5;o.fz=(S.z-z)*.12;break;}}}
+ else{o.level=-1e4;o.fx=0;o.fz=0;   // (no sea under the floating island: off the edge there's only sky)
+  if(Math.abs(x)<IX+40&&z>IZ0&&z<RIVER_START-1){const ax=Math.abs(x);
+   if(ax<20||(ax<49&&z<LAGOON_Z0)){o.level=0;o.fz=4.5;o.fx=-x*.08;}   // the lagoon (and the far plot once it's water): downstream, a little toward the middle
+   else if(ax<222)for(const S of SLOTS)if(S.a!==0&&Math.sign(S.x)===Math.sign(x)&&Math.abs(z-S.z)<50){o.level=0;o.fx=-Math.sign(x)*5;o.fz=(S.z-z)*.12;break;}}
+  else if(Math.abs(x-SANDBOX.x)<270&&Math.abs(z-SANDBOX.z)<270||Math.abs(x-BATTLE.x)<ARENA_R+45&&Math.abs(z-BATTLE.z)<ARENA_R+45)o.level=0;}
  return o;}
 function addWater(x0,z0,x1,z1,y,mat){const w=x1-x0,d=z1-z0;const g=new THREE.PlaneGeometry(w,d);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/14,uv.getY(i)*d/14);
  g.rotateX(-HPI);const m=new THREE.Mesh(g,mat);m.position.set((x0+x1)/2,y,(z0+z1)/2);m.receiveShadow=true;scene.add(m);return m;}
@@ -852,93 +853,82 @@ function rockRespawns(){const now=Date.now();for(const st of ROCKS){if(!st.disab
 let plateMesh, chest, chestPos, plotBorder, plotSign;const plates=[],CUTS=[];
 function setPlotWater(slot,on){const c=CUTS[slot];if(!c)return;for(const b of c){b.disabled=on;if(b.mesh)b.mesh.visible=!on;}if(plates[slot])plates[slot].visible=!on;if(RIMS[slot])for(const m of RIMS[slot])m.visible=!on;if(WATERS[slot])WATERS[slot].visible=on;if(slot===mySlot&&plotBorder)plotBorder.visible=!on;}
 function buildWorld(){
- // ocean
- addWater(-1000,-1000,1000,58,0,oceanMat);addWater(-1000,58,-46,RIVER_END+400,0,oceanMat);addWater(46,58,1000,RIVER_END+400,0,oceanMat);
- // 🏝️ the start island (like Build a Boat's): dark grass everywhere except the lagoon and the plots
+ // 🏝️ the spawn island, like Build a Boat's: it floats in the sky. The river runs down the middle, 3 plots touch it on each side and
+ // the 7th is at the river's end. Each team's area is dark grass with a dark red border; behind each plot a sandy path splits into
+ // 3 round spawn pads in the team's color. Pine trees and purple bushes everywhere, a rim of red-brown cliffs with pines, and a dark underside.
+ // (No sea here: only the two arenas far away have water.)
+ addWater(SANDBOX.x-270,SANDBOX.z-270,SANDBOX.x+270,SANDBOX.z+270,0,oceanMat);addWater(BATTLE.x-ARENA_R-45,BATTLE.z-ARENA_R-45,BATTLE.x+ARENA_R+45,BATTLE.z+ARENA_R+45,0,oceanMat);
  const R=rng(3),holes=[[-20,LAGOON_Z0,20,62]];
  const cutRect=i=>{const S=SLOTS[i];return S.a===0?[S.x-48,S.z-100,S.x+48,S.z+100]:[S.x-100,S.z-48,S.x+100,S.z+48];};
  for(let i=0;i<SLOTS.length;i++)holes.push(cutRect(i));
+ const GROUND=0x3f7a35,PLOTG=0x67b056,MAROON=0x5c221c,TAN=0xe8d29a;
  // fill a rectangle with ground boxes, leaving the holes out: split it into columns at every hole edge, then fill the gaps in each column
  const fillGround=(x0,x1,z0,z1)=>{const xs=[...new Set([x0,x1,...holes.flatMap(h=>[h[0],h[2]])])].filter(x=>x>=x0&&x<=x1).sort((a,b)=>a-b);
   for(let i=0;i<xs.length-1;i++){const a=xs[i],b=xs[i+1],m=(a+b)/2,zs=holes.filter(h=>h[0]<m&&h[2]>m).map(h=>[h[1],h[3]]).sort((p,q)=>p[0]-q[0]);let z=z0;
-   for(const[h0,h1]of zs){if(h0>z)addBox(a,-14,z,b,1,Math.min(h0,z1),0x5cb84a,{tex:'grass'});z=Math.max(z,h1);}if(z<z1)addBox(a,-14,z,b,1,z1,0x5cb84a,{tex:'grass'});}};
- fillGround(-IX,IX,IZ0,58);
- addBox(-IX-10,-14,IZ0-10,-IX,.35,58,0xe3cf8f,{tex:'sand'});addBox(IX,-14,IZ0-10,IX+10,.35,58,0xe3cf8f,{tex:'sand'});addBox(-IX,-14,IZ0-10,IX,.35,IZ0,0xe3cf8f,{tex:'sand'});
+   for(const[h0,h1]of zs){if(h0>z)addBox(a,-14,z,b,1,Math.min(h0,z1),GROUND,{tex:'grass'});z=Math.max(z,h1);}if(z<z1)addBox(a,-14,z,b,1,z1,GROUND,{tex:'grass'});}};
+ fillGround(-IX,IX,IZ0,61);
  addWater(-20,IZ0+20,20,62,.03,THEMES[1].wm);   // (the lagoon flows, like the river)
- const brown=plainMat(0x5b3a21);
+ // scenery that repeats a lot is drawn with instancing (one draw call per kind), so hundreds of trees cost almost nothing
+ const IN={},put=(k,x,y,z,sx,sy,sz,ry=0)=>(IN[k]||(IN[k]=[])).push([x,y,z,sx,sy,sz,ry]);
+ // a straight strip on the ground from a to b (world points), h high and w wide; axis-aligned ones are solid
+ const seg=(a,b,h,w,col,solid,y=1)=>{const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);scene.add(part(SG.box,plainMat(col),w,h,len+(solid?w:0),(a.x+b.x)/2,y+h/2,(a.z+b.z)/2,0,Math.atan2(dx,dz),0));
+  if(solid&&(Math.abs(dx)<.01||Math.abs(dz)<.01))addBox(Math.min(a.x,b.x)-w/2,y,Math.min(a.z,b.z)-w/2,Math.max(a.x,b.x)+w/2,y+h,Math.max(a.z,b.z)+w/2,col,{noMesh:true});};
+ const WALL_H=6,WALL_W=3;
+ const wall=(a,b,h=WALL_H,w=WALL_W)=>{const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz),ang=Math.atan2(dx,dz),mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
+  scene.add(part(SG.box,plainMat(MAROON),w,h,len+w,mx,1+h/2,mz,0,ang,0));
+  put('wallTop',mx,1+h+.3,mz,w+.3,.6,len+w+.3,ang);
+  const n=Math.max(1,Math.floor(len/4));for(let k=0;k<=n;k+=2){const t=k/n;put('wallTop',a.x+dx*t,1+h+1.2,a.z+dz*t,w+.3,1.4,1.8,ang);}
+  if(Math.abs(dx)<.01||Math.abs(dz)<.01)addBox(Math.min(a.x,b.x)-w/2,1,Math.min(a.z,b.z)-w/2,Math.max(a.x,b.x)+w/2,1+h+.6,Math.max(a.z,b.z)+w/2,MAROON,{noMesh:true});
+  else{const m=Math.ceil(len/1.5);for(let k=0;k<=m;k++){const t=k/m,x=a.x+dx*t,z=a.z+dz*t;addBox(x-w/2,1,z-w/2,x+w/2,1+h+.6,z+w/2,MAROON,{noMesh:true});}}};
+ const PADS=[[0,-131],[-11,-125],[11,-125]];
  for(let i=0;i<SLOTS.length;i++){const S=SLOTS[i],[cx0,cz0,cx1,cz1]=cutRect(i),q=slotQ(i),P=slotPos(i),L=(x,y,z)=>new V3(x,y,z).applyQuaternion(q).add(P);
-  // the build area: light green ground that turns into water when you launch
-  CUTS.push([addBox(cx0,-14,cz0,cx1,1,cz1,0x6cc25a,{tex:'grass'})]);
+  // the build area: lighter green ground that turns into water when you launch
+  CUTS.push([addBox(cx0,-14,cz0,cx1,1,cz1,PLOTG,{tex:'grass'})]);
   const pg=new THREE.PlaneGeometry(96,200);const pm=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({visible:false}));/* (no grid drawn: an invisible floor your clicks land on) */pm.rotation.set(-HPI,S.a,0,'YXZ');pm.position.copy(P).setY(1.012);pm.receiveShadow=true;scene.add(pm);plates.push(pm);
-  // a brown path around it (not on the water side)
-  const e=[[cx0-1.4,cz0-1.4,cx1+1.4,cz0],[cx0-1.4,cz1,cx1+1.4,cz1+1.4],[cx0-1.4,cz0,cx0,cz1],[cx1,cz0,cx1+1.4,cz1]];
-  for(const[a,b,c,d]of e){const mid=new V3((a+c)/2,0,(b+d)/2);if(Math.abs(mid.x)<21&&mid.z>LAGOON_Z0-3)continue;if(S.a!==0&&Math.abs(mid.x)<21)continue;if(S.a===0&&mid.z>S.z+99)continue;addBox(a,1,b,c,1.06,d,0xa8a29e,{tex:'cobble',noCollide:true});}
-  // team color: a glowing rim on the build area, a team tree where you spawn, and a banner
-  const TC=TEAM_COLS[i],rm=plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.3}),rim=[];
-  for(const[a,b,c,d]of[[-48.4,-100.4,48.4,-100],[-48.4,100,48.4,100.4],[-48.4,-100,-48,100],[48,-100,48.4,100]]){const m=part(SG.box,rm,c-a,.3,d-b,0,0,0);m.position.copy(L((a+c)/2,1.15,(b+d)/2));m.quaternion.copy(q);scene.add(m);rim.push(m);}
-  RIMS.push(rim);
-  // (your team's color is on the rim around your plot and on the flag)
-  {const pole=part(SG.box,plainMat(0xe5e7eb),.5,18,.5,0,0,0);pole.position.copy(L(-20,10,-112));scene.add(pole);
-   const flag=part(SG.box,plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.35}),4.2,2.4,.15,0,0,0);flag.position.copy(L(-17.8,17.2,-112));flag.quaternion.copy(q);scene.add(flag);}
+  RIMS.push([]);   // (the real game has no colored rim around the plot: your team color is on your spawn pads)
+  const TC=TEAM_COLS[i];
+  // the team area's dark red border: down both sides and round the back
+  const zs=S.a===0?95:44,bd=[[-75,zs],[-75,-120],[-42,-152],[42,-152],[75,-120],[75,zs]];
+  for(let k=0;k<bd.length-1;k++)wall(L(bd[k][0],0,bd[k][1]),L(bd[k+1][0],0,bd[k+1][1]));
+  // the sandy path from the plot, splitting into 3 round spawn pads in the team's color
+  const pth=(x0,z0,x1,z1,w)=>seg(L(x0,0,z0),L(x1,0,z1),.12,w,TAN,false,1.01);
+  pth(0,-100,0,-116,2.6);pth(0,-116,0,-128,2.2);pth(0,-116,-10,-122.5,2.2);pth(0,-116,10,-122.5,2.2);
+  {const j=L(0,1.08,-116);scene.add(part(SG.box,plainMat(TAN),3.4,.18,3.4,j.x,1.1,j.z,0,S.a+Math.PI/4,0),part(SG.box,plainMat(0x6b5a3a),1,.2,1,j.x,1.12,j.z,0,S.a+Math.PI/4,0));}
+  for(const [px,pz] of PADS){const c=L(px,0,pz);scene.add(part(SG.cyl,plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.15}),9.4,.3,9.4,c.x,1.15,c.z),part(SG.cyl,plainMat(TAN),6.6,.34,6.6,c.x,1.17,c.z));
+   for(let k=0;k<6;k++){const an=k/6*Math.PI*2+S.a;scene.add(part(SG.box,plainMat(TAN),.7,.33,1.5,c.x+Math.sin(an)*3.9,1.16,c.z+Math.cos(an)*3.9,0,an,0));}}
+  // blocky bushes and little cube lanterns round the spawn
+  for(const [bx,bz] of[[-17,-108],[17,-108],[-19,-130],[19,-130],[-8,-142],[8,-142],[-24,-118],[24,-118]]){const c=L(bx,0,bz),n=2+(R()*3|0);
+   for(let k=0;k<n;k++){const sz=1.7+R()*1.1;put('bush',c.x+(R()-.5)*2.6,1+sz/2+(k>1?sz*.7:0),c.z+(R()-.5)*2.6,sz,sz,sz,R()*1.5);}}
+  for(let k=0;k<16;k++){const lx=(R()-.5)*44,lz=-102-R()*44;if(Math.abs(lx)<2.5||PADS.some(([px,pz])=>Math.hypot(lx-px,lz-pz)<6))continue;const c=L(lx,0,lz);put('lamp',c.x,1.35,c.z,.7,.7,.7,S.a);}
   // flowing water for when you launch (hidden until then): it flows toward the lagoon, like the river
   const ww=96,wg=new THREE.PlaneGeometry(ww,200),wuv=wg.attributes.uv;for(let k=0;k<wuv.count;k++)wuv.setXY(k,wuv.getX(k)*ww/14,wuv.getY(k)*200/14);
   const wm=new THREE.Mesh(wg,THEMES[1].wm);wm.rotation.set(-HPI,S.a,0,'YXZ');wm.position.copy(P).setY(.04);wm.visible=false;scene.add(wm);WATERS.push(wm);}
- // bushes and purple flowers on the dark grass (not on the paths, plots or water)
  const inHole=(x,z,m)=>holes.some(h=>x>h[0]-m&&x<h[2]+m&&z>h[1]-m&&z<h[3]+m);
- for(let i=0;i<260;i++){const x=-IX+4+R()*(IX*2-8),z=IZ0+4+R()*(58-IZ0-8);if(inHole(x,z,3))continue;
-  if(R()<.55){const s=.9+R()*1.3;scene.add(part(SG.sph,plainMat([0x2f6d2a,0x3a7d30,0x4c8c3a][i%3]),s*1.6,s,s*1.6,x,1+s*.35,z));}
-  else for(let k=0;k<3;k++)scene.add(part(SG.box,plainMat(k?0x8b5cf6:0x6d28d9),.35,.35,.35,x+(R()-.5)*1.4,1.2,z+(R()-.5)*1.4));}
- for(let i=0;i<26;i++){const t=i/26,x=t<.5?(R()<.5?-1:1)*(IX-6):(-IX+12+R()*(IX*2-24)),z=t<.5?IZ0+10+R()*(58-IZ0-20):IZ0+6;if(!inHole(x,z,4))tree(x,1,z,R);}
+ // keep the spawn pads clear: is (x,z) in some team's spawn area? (turned into that plot's own directions)
+ const inSpawn=(x,z)=>SLOTS.some(S=>{const dx=x-S.x,dz=z-S.z,c=Math.cos(S.a),s=Math.sin(S.a),lx=dx*c-dz*s,lz=dx*s+dz*c;return Math.abs(lx)<27&&lz<-97&&lz>-150;});
+ const nearBorder=(x,z)=>SLOTS.some(S=>{const dx=x-S.x,dz=z-S.z,c=Math.cos(S.a),s=Math.sin(S.a),lx=dx*c-dz*s,lz=dx*s+dz*c;return Math.abs(Math.abs(lx)-75)<5&&lz>-125&&lz<100;});
  plateMesh=plates[0];
- // 🌴 palm trees on the beaches and in the gaps between the plots, striped beach umbrellas and a sun
- const palmMat=texMat(0x9a6b3f,'wood');
- const palm=(x,z,y=1)=>{const h=5+R()*3.5,lean=(R()-.5)*.5;
-  for(let k=0;k<5;k++){const t=(k+.5)/5;scene.add(part(SG.box,palmMat,.75-.12*t,h/5+.12,.75-.12*t,x+lean*h*t*t*1.3,y+h*t,z));}
-  const tx=x+lean*h*1.3,ty=y+h;
-  for(let k=0;k<7;k++){const a=k/7*Math.PI*2+R()*.4,fr=part(SG.box,plainMat(k%2?0x2f9e44:0x45b95a),.5,.12,3.6,0,0,0);fr.position.set(tx+Math.sin(a)*1.6,ty-.1,z+Math.cos(a)*1.6);fr.rotation.set(.55,a,0,'YXZ');scene.add(fr);}
-  for(const o of[[.4,.1],[-.35,.25]])scene.add(part(SG.sph,plainMat(0x4a2f18),.5,.5,.5,tx+o[0],ty-.6,z+o[1]));};
- for(let i=0;i<46;i++){const side=i%2?1:-1;let x,z;
-  if(i<14){x=side*(IX-4-R()*14);z=IZ0+12+R()*(58-IZ0-24);}                        // along the far edges of the island
-  else if(i<30){x=side*(40+R()*160);z=[-50,-170,-290][i%3]+(R()-.5)*8;}            // in the gaps between the plots
-  else{x=side*(24+R()*30);z=IZ0+8+R()*30;}                                         // down by the far beach
-  if(!inHole(x,z,3))palm(x,z);}
- for(let i=0;i<10;i++){const side=i%2?1:-1,x=side*(24+R()*3),z=-60-R()*30,c=[0xef4444,0xfacc15,0x3b82f6,0xffffff][i%4];
-  if(inHole(x,z,1))continue;scene.add(part(SG.cyl,plainMat(0xe5e7eb),.15,3,.15,x,2.5,z));scene.add(part(DG.cone,plainMat(c),4.2,1.3,4.2,x,4.3,z));}
- // ⛰️ scenery from Build a Boat's real spawn island: cliffs along the edges and between the plots, a temple on a cliff, a pillar ringed by trees,
- // a small sand island with flowers out in the water, a forest behind, and boulders. (The plots themselves stay flat, like the real ones.)
- {const rockC=[0x8b8f94,0x7b8791,0x9aa6b2,0x6f7a84];
-  const cap=(x0,x1,y,z0,z1)=>addBox(x0,y,z0,x1,y+.45,z1,0x5cb84a,{tex:'grass'});
-  // a cliff: a row of rock columns of different heights (the first few are low, so you can jump up). axis 'x' = the row runs along x
-  const cliff=(axis,a0,a1,c0,c1,hMin,hMax,plateau)=>{let t=a0,i=0;const tops=[];
-   while(t<a1){const w=5+R()*8,te=Math.min(a1,t+w);let h=hMin+R()*(hMax-hMin);const mid=(t+te)/2;
-    if(plateau&&mid>plateau[0]&&mid<plateau[1])h=plateau[2];
-    h*=Math.min(1,(i+1)/3,(Math.ceil((a1-t)/9))/3);h=Math.max(h,2.2);
-    const x0=axis==='x'?t:c0,x1=axis==='x'?te:c1,z0=axis==='x'?c0:t,z1=axis==='x'?c1:te;
-    addBox(x0,-14,z0,x1,1+h,z1,rockC[i%4],{tex:'cobble'});cap(x0,x1,1+h,z0,z1);tops.push([(x0+x1)/2,1+h+.45,(z0+z1)/2,x1-x0,z1-z0]);t=te;i++;}
-   return tops;};
-  const stone=plainMat(0xeceff3,{roughness:.6});
-  // 🏛️ a temple on the cliff between two teams (like the one between White and Red)
-  const temple=(cx,cz,y)=>{scene.add(part(SG.box,stone,30,1,13,cx,y+.5,cz));scene.add(part(SG.box,stone,26,.6,11,cx,y+1.3,cz));
-   for(const dx of[-11,-6.6,-2.2,2.2,6.6,11])for(const dz of[-4.2,4.2]){const c=part(SG.box,stone,1.5,8,1.5,dx+cx,y+5.6,cz+dz);scene.add(c);addBox(cx+dx-.75,y,cz+dz-.75,cx+dx+.75,y+9.6,cz+dz+.75,0xeceff3,{noMesh:true});}
-   scene.add(part(SG.box,stone,29,1.4,12,cx,y+10.3,cz));scene.add(part(SG.box,stone,24,1.2,9,cx,y+11.5,cz));scene.add(part(SG.box,plainMat(0xc2410c),20,1,7,cx,y+12.6,cz));};
-  // gaps between the plot rows: cliffs 14 wide, with the temple on one and a pillar with trees on the other
-  const gapCliffs=[[-50,1,[96,144,10]],[-50,-1,null],[-170,1,null],[-170,-1,[-132,-108,12]]];
-  for(const [gz,sx,pl] of gapCliffs){const x0=sx>0?36:-212,x1=sx>0?212:-36,tops=cliff('x',x0,x1,gz-7,gz+7,5,12,pl);
-   if(gz===-50&&sx>0)temple(120,gz,1+10+.45);
-   if(gz===-170&&sx<0){const px=-120,py=1+12+.45;scene.add(part(SG.box,stone,3,24,3,px,py+12,gz));addBox(px-1.5,py,gz-1.5,px+1.5,py+24,gz+1.5,0xeceff3,{noMesh:true});scene.add(part(SG.box,stone,4.4,1.2,4.4,px,py+24.4,gz));
-    for(let k=0;k<8;k++){const a=k/8*6.28;tree(px+Math.cos(a)*6,py,gz+Math.sin(a)*3.5,R);}}
-   for(const [tx,ty,tz,tw] of tops)if(R()<.25&&!(pl&&tx>pl[0]-4&&tx<pl[1]+4))tree(tx,ty,tz,R);}
-  // the big cliffs along the far east and west edges (like the real "left cliff"), and along the south shore behind the last plot
-  cliff('z',-480,52,-246,-236,8,18,null);cliff('z',-480,52,236,246,8,18,null);
-  cliff('x',-246,-62,-486,-474,6,13,null);cliff('x',62,246,-486,-474,6,13,null);
-  // a forest in the open ground to the south
-  for(let i=0;i<70;i++){const x=(R()<.5?-1:1)*(62+R()*165),z=-300-R()*165;if(inHole(x,z,5))continue;if(R()<.35)palm(x,z);else tree(x,1,z,R);}
-  // 🏝️ small sand islands with a palm and flowers, out in the water
-  for(const [ix,iz] of[[-150,90],[170,100],[-60,110],[70,84]]){addBox(ix-8,-14,iz-8,ix+8,1.2,iz+8,0xe3cf8f,{tex:'sand'});palm(ix+2,iz-2,1.2);
-   for(let k=0;k<9;k++)scene.add(part(SG.box,plainMat([0xf472b6,0xfacc15,0xffffff,0xa78bfa][k%4]),.4,.5,.4,ix+(R()-.5)*11,1.45,iz+(R()-.5)*11));}
-  // flowers beside the trees on the grass, and scattered rocks
-  for(let i=0;i<160;i++){const x=(R()-.5)*(IX*2-24),z=IZ0+12+R()*(58-IZ0-24);if(inHole(x,z,5))continue;scene.add(part(SG.box,plainMat([0xf472b6,0xfacc15,0xffffff,0xa78bfa][i%4]),.4,.55,.4,x,1.25,z));}
-  for(let i=0;i<70;i++){const x=(R()-.5)*(IX*2-20),z=IZ0+10+R()*(58-IZ0-20);if(inHole(x,z,6))continue;const s=.8+R()*1.8;scene.add(part(DG.rock,plainMat([0x8b8f94,0x9aa6b2,0x6b7280][i%3]),s*1.5,s,s*1.2,x,1+s*.3,z,R(),R()*3,0));}}
+ // 🌲 low-poly pine trees: a trunk and 2-3 cones, in 3 greens
+ const pine=(x,y,z,h)=>{const th=h*.22;put('trunk',x,y+th/2,z,.7,th,.7);const col=['pineA','pineB','pineC'][R()*3|0],n=2+(R()<.5?1:0);
+  for(let k=0;k<n;k++){const t=k/n,w=h*(.5-.16*t),ch=h*.42;put(col,x,y+th+t*h*.5+ch/2,z,w,ch,w,R()*3);}};
+ for(let i=0;i<900;i++){const x=(R()*2-1)*(IX-6),z=IZ0+6+R()*(58-IZ0-8);if(inHole(x,z,6)||inSpawn(x,z)||nearBorder(x,z))continue;pine(x,1,z,7+R()*10);}
+ for(let i=0;i<260;i++){const x=(R()*2-1)*(IX-4),z=IZ0+4+R()*(58-IZ0-6);if(inHole(x,z,2)||inSpawn(x,z))continue;const sz=1.2+R()*1.4;put(R()<.5?'purpleA':'purpleB',x,1+sz*.25,z,sz,sz*.55,sz,R()*3);}
+ // ⛰️ the rim: red-brown cliffs with grass on top and pines, sticking out by different amounts so the edge isn't a straight line
+ const rimSeg=(x0,z0,x1,z1)=>{const h=6+R()*7;addBox(x0,-18,z0,x1,1+h,z1,MAROON,{});addBox(x0,1+h,z0,x1,1.6+h,z1,GROUND,{tex:'grass'});
+  for(let k=0;k<3;k++)if(R()<.6){const t=R();put('wallTop',x0+(x1-x0)*t,2.3+h,z0+(z1-z0)*(1-t),2.2,1.4,2.2,0);}
+  const n=2+(R()*2|0);for(let k=0;k<n;k++)pine(x0+(x1-x0)*R(),1.6+h,z0+(z1-z0)*R(),9+R()*10);};
+ const edgeX=(xa,xb,z,sg)=>{for(let x=xa;x<xb;){const w=9+R()*9,xe=Math.min(xb,x+w),o=2+R()*14;rimSeg(x,sg>0?z-6:z-o,xe,sg>0?z+o:z+6);x=xe;}};
+ const edgeZ=(za,zb,x,sg)=>{for(let z=za;z<zb;){const w=9+R()*9,ze=Math.min(zb,z+w),o=2+R()*14;rimSeg(sg>0?x-6:x-o,z,sg>0?x+o:x+6,ze);z=ze;}};
+ edgeX(-IX-6,-52,61,1);edgeX(52,IX+6,61,1);edgeX(-IX-6,IX+6,IZ0,-1);edgeZ(IZ0,61,-IX,-1);edgeZ(IZ0,61,IX,1);
+ // the dark underside of the floating island (layers that get smaller going down)
+ for(const [m,y0,y1,c] of[[0,-34,-14,0x4a2a1c],[30,-56,-34,0x33201a],[80,-78,-56,0x241712],[150,-96,-78,0x1a110d]])addBox(-IX+m,y0,IZ0+m,IX-m,y1,58-m*.6,c,{noCollide:true,shadow:false});
+ // clouds below the island, so it looks like it floats
+ {const cm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,fog:false,depthWrite:false});
+  for(let i=0;i<46;i++){const c=new THREE.Mesh(GEOM.block,cm);c.scale.set(40+R()*70,8+R()*8,30+R()*50);c.position.set((R()*2-1)*900,-80-R()*90,-950+R()*1300);c.raycast=noop;c.castShadow=false;scene.add(c);}}
+ {const cone=new THREE.ConeGeometry(.5,1,6),D={trunk:[GEOM.block,0x5a3a22],pineA:[cone,0x86b965],pineB:[cone,0x5f9b4b],pineC:[cone,0x3f7d3b],purpleA:[DG.oct,0x7c3aed],purpleB:[DG.oct,0x9b6bf2],bush:[GEOM.block,0x4f9d48],wallTop:[GEOM.block,0x2f6a2c],lamp:[GEOM.block,0xa8975a]},o=new THREE.Object3D();
+  for(const k in IN){const [g,c]=D[k],L=IN[k],im=new THREE.InstancedMesh(g,plainMat(c),L.length);
+   L.forEach((e,j)=>{o.position.set(e[0],e[1],e[2]);o.scale.set(e[3],e[4],e[5]);o.rotation.set(0,e[6],0);o.updateMatrix();im.setMatrixAt(j,o.matrix);});
+   im.castShadow=im.receiveShadow=true;im.frustumCulled=false;im.raycast=noop;im.userData.noLod=true;scene.add(im);}}
  {sunM=new THREE.Group();sunM.add(new THREE.Mesh(new THREE.SphereGeometry(55,24,16),new THREE.MeshBasicMaterial({color:0xfff6cc,fog:false})));
   sunM.add(new THREE.Mesh(new THREE.SphereGeometry(95,24,16),new THREE.MeshBasicMaterial({color:0xfff2b8,transparent:true,opacity:.25,fog:false,depthWrite:false})));sunM.renderOrder=-9;sunM.traverse(o=>{o.raycast=noop;});scene.add(sunM);}
  plotBorder=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(96,40,200)),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.22}));plotBorder.position.set(0,16,0);plotBorder.raycast=noop;scene.add(plotBorder);

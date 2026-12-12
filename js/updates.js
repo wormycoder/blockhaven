@@ -11,6 +11,17 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.63", date: "2026-12-11", title: "Build a Boat's spawn island, rebuilt from real screenshots",
+    changes: [
+      "🏝️ The spawn island now floats in the sky like the real one: no sea, clouds below, a dark underside, and falling off the edge drops you into the void.",
+      "🌊 The river runs down the middle with 3 plots on each side touching it and the 7th at the river's end.",
+      "🧱 Each team's area has tall dark red walls with blocky green tops, and the island's edge is a ring of red-brown cliffs covered in pine trees.",
+      "🟦 Behind your plot a sandy path splits into 3 round spawn pads in your team's color, with blocky bushes and little lanterns around them. You spawn on the middle pad.",
+      "🌲 Hundreds of low-poly pine trees and purple bushes, drawn in a way that costs almost no extra lag.",
+      "🏟️ Sandbox and Raider Battle moved further away (each has its own sea), so they don't show on the horizon.",
+    ],
+  },
+  {
     v: "3.62", date: "2026-12-11", title: "Build a Boat has a blue sky again",
     changes: [
       "☀️ The sky was black for most people (it was further away than the view distance, so it got cut off). It's blue now on every graphics setting, with the sun and bright white clouds.",
