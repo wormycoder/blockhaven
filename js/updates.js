@@ -11,6 +11,15 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.64", date: "2026-12-11", title: "Bigger river stages, roofs, and no gold for flying over",
+    changes: [
+      "📏 Every river stage is twice as big: twice as wide, twice as long and with cliffs twice as tall. Obstacles, mines, geysers and decorations spread out to fill them.",
+      "🌲 Each stage has a floating forest roof high above it, like the real game. It's solid and casts no shadow, so the river stays bright.",
+      "🚫 Flying over a stage doesn't pay any more. A stage only counts if you go through most of it in the river channel, under the roof. Skipped stages say so, don't give gold, and don't count for the leaderboard.",
+      "🔒 The treasure chest only opens if you went through at least 15 of the 20 stages.",
+    ],
+  },
+  {
     v: "3.63", date: "2026-12-11", title: "Build a Boat's spawn island, rebuilt from real screenshots",
     changes: [
       "🏝️ The spawn island now floats in the sky like the real one: no sea, clouds below, a dark underside, and falling off the edge drops you into the void.",

@@ -406,7 +406,9 @@ const toLocalP=p=>p.clone().sub(PLOT_OFF).applyQuaternion(_pqi.copy(PLOT_Q).inve
 const PVP=new Set(['battle','pvp','river']);   // (modes where cannonballs hurt other players' boats)
 // ---- Firebase (multiplayer). Change databaseURL if your Realtime Database is not in the US region. ----
 const ROOM=PS?('ps_'+PS):'main';   // (a private server gets a room of its own)
-const RIVER_HALF=20, RIVER_START=60, STAGE_LEN=110, STAGES=20, DROP=4, FALLS=[];   // (one long straight river: no waterfalls)
+const RS=2;   // stage size: 2 = twice as wide, long and tall as the first version
+const RIVER_HALF=20*RS, RIVER_START=60, STAGE_LEN=110*RS, STAGES=20, DROP=4, FALLS=[];   // (one long straight river: no waterfalls)
+const CANYON=RIVER_HALF+28*RS, CLIFF_H=14*RS, ROOF_Y=70, ROOF_T=10;   // canyon outer edge · cliff height above the water · the roof over each stage: its bottom (above the water) and thickness
 const RIVER_END=RIVER_START+STAGE_LEN*STAGES;
 const STAGE_GOLD=25,CHEST_GOLD=500;
 const SANDBOX=new V3(1600,0,0), BATTLE=new V3(-1500,0,0), ARENA_R=125;   // (out of sight from the spawn island, each with its own sea)
@@ -725,7 +727,7 @@ function pointInStatic(s,p,res){
 function riverLevel(z){let n=0;for(const k of FALLS)if(z>=RIVER_START+k*STAGE_LEN)n++;return -DROP*n;}
 const LAST_LEVEL=riverLevel(RIVER_END-1);
 function waterInfo(x,z,o){
- if(Math.abs(x)<47&&z>RIVER_START-1){o.level=riverLevel(z);o.fx=0;o.fz=z<RIVER_END?3+clamp(Math.floor((z-RIVER_START)/STAGE_LEN)+1,1,STAGES)*.12:z<RIVER_END+30?1:0;
+ if(Math.abs(x)<CANYON-1&&z>RIVER_START-1){o.level=riverLevel(z);o.fx=0;o.fz=z<RIVER_END?3+clamp(Math.floor((z-RIVER_START)/STAGE_LEN)+1,1,STAGES)*.12:z<RIVER_END+30?1:0;
   for(const P of HZ.pools){const dx=x-P.x,dz=z-P.z;if(Math.abs(dz)>P.r||Math.abs(dx)>P.r)continue;const d=Math.hypot(dx,dz);if(d>P.r||d<.01)continue;const k=1-d/P.r,sp=3+9*k,pull=2+5*k;
    o.fx+=-dz/d*sp-dx/d*pull;o.fz+=dx/d*sp-dz/d*pull;}
   for(const k of FALLS){const zb=RIVER_START+k*STAGE_LEN;if(z<zb&&zb-z<14){o.fz=7;}}}
@@ -747,6 +749,7 @@ function signPlane(title,sub,col,w,h){const t=canvasTex(512,256,(g)=>{g.fillStyl
   g.fillStyle='#ffd23f';fit(title,92,440);g.fillText(title,256,100);g.fillStyle=col;fit(sub,54,440);g.fillText(sub,256,186);});
  return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.6,side:THREE.DoubleSide}));}
 // 🌳 scenery on top of the canyon walls, different for every stage. These are only meshes (not "statics"), so nothing collides with them.
+const ROOF_TREES=[];
 function decorate(T,s,z0,z1,y){const R=rng(500+s*31);
  const add=(geo,mat,sx,sy,sz,x,yy,z,rx=0,ry=0,rz=0)=>{const m=part(geo,mat,sx,sy,sz,x,yy,z,rx,ry,rz);scene.add(m);return m;};
  const M=(c,o)=>plainMat(c,o),wood=M(0x7a5230),leaf=[M(0x3f9e3a),M(0x4fb244),M(0x2f7d32)];
@@ -758,7 +761,7 @@ function decorate(T,s,z0,z1,y){const R=rng(500+s*31);
   for(let i=0;i<6;i++){const a=i/6*Math.PI*2;add(SG.box,leaf[i%3],.5,.12,3,px+Math.sin(a)*1.4,py+.2,z+Math.cos(a)*1.4,.35,a,0);}add(SG.sph,M(0x6b3f1d),.45,.45,.45,px+.3,py-.2,z+.2);};
  const crate=(x,z,k=1)=>add(SG.box,texMat(0xa0703f,'planks'),1.6*k,1.6*k,1.6*k,x,y+.8*k,z,0,R()*1.5,0);
  const barrel=(x,z)=>add(SG.cyl,texMat(0x8a5a2b,'planks'),1.1,1.5,1.1,x,y+.75,z);
- for(const sx of[-1,1])for(let i=0;i<9;i++){const x=sx*(RIVER_HALF+3+R()*22),z=z0+5+R()*(STAGE_LEN-9);
+ for(const sx of[-1,1])for(let i=0;i<9*RS;i++){const x=sx*(RIVER_HALF+3+R()*(CANYON-RIVER_HALF-6)),z=z0+5+R()*(STAGE_LEN-9);
   switch(T.deco){
    case'trees':if(R()<.75)tree(x,z);else rock(x,z,.6);break;
    case'rocks':if(R()<.6)rock(x,z);else tree(x,z);break;
@@ -776,8 +779,8 @@ function decorate(T,s,z0,z1,y){const R=rng(500+s*31);
    case'crystal':{const c=[0xa78bfa,0x67e8f9,0xf0abfc][R()*3|0],h=2+R()*5;add(DG.oct,M(c,{emissive:c,emissiveIntensity:.6,roughness:.15,transparent:true,opacity:.88}),h*.35,h,h*.35,x,y+h*.4,z,(R()-.5)*.6,R()*3,(R()-.5)*.6);break;}
   }}
  // a few more glowing crystals sticking out of the cave walls just above the water
- if(T.deco==='crystal')for(let i=0;i<10;i++){const sx=R()<.5?-1:1,c=[0xa78bfa,0x67e8f9,0xf0abfc][i%3],h=1.5+R()*2;add(DG.oct,M(c,{emissive:c,emissiveIntensity:.8,roughness:.15}),h*.4,h,h*.4,sx*(RIVER_HALF+.2),y-14.8+2+R()*8,z0+6+R()*(STAGE_LEN-12),0,0,sx*-.9);}
- if(T.lava)fx.embers(0,(z0+z1)/2,STAGE_LEN,y-14.8,180);
+ if(T.deco==='crystal')for(let i=0;i<10;i++){const sx=R()<.5?-1:1,c=[0xa78bfa,0x67e8f9,0xf0abfc][i%3],h=1.5+R()*2;add(DG.oct,M(c,{emissive:c,emissiveIntensity:.8,roughness:.15}),h*.4,h,h*.4,sx*(RIVER_HALF+.2),y-CLIFF_H-.8+2+R()*8*RS,z0+6+R()*(STAGE_LEN-12),0,0,sx*-.9);}
+ if(T.lava)fx.embers(0,(z0+z1)/2,STAGE_LEN,y-CLIFF_H-.8,180*RS);
 }
 // 🪨 the kinds of obstacles. hp = how many hits, gold = what it drops (more on later stages), h = height above the water.
 // geo = its shape (the collision is always its box), fire = burns blocks twice as fast, boom = TNT, explodes when it breaks.
@@ -798,22 +801,22 @@ const OBK={
 function buildHazards(s,T,z0,z1,lv,wallZ,Rr){
  const free=z=>Math.abs(z-wallZ)>8&&z>z0+10&&z<z1-6;
  // 💣 floating mines (stage 4+): touch one and it explodes
- if(s>=4)for(let i=0;i<1+Math.floor((s-4)/3);i++){const z=z0+12+Rr()*(STAGE_LEN-20);if(!free(z))continue;const x=-16+Rr()*32,g=new THREE.Group();
+ if(s>=4)for(let i=0;i<(1+Math.floor((s-4)/3))*RS;i++){const z=z0+12+Rr()*(STAGE_LEN-20);if(!free(z))continue;const x=(-16+Rr()*32)*RS,g=new THREE.Group();
   g.add(part(SG.sph,plainMat(0x2b2b2b,{roughness:.5,metalness:.4}),1.4,1.4,1.4,0,0,0));
   for(const[a,b]of[[0,0],[HPI,0],[-HPI,0],[0,HPI],[0,-HPI],[Math.PI,0]])g.add(part(DG.cone,plainMat(0xd8352f,{emissive:0xd8352f,emissiveIntensity:.4}),.3,.5,.3,Math.sin(b)*.8*Math.cos(a),Math.cos(b)*Math.cos(a)*.8,Math.sin(a)*.8,a,0,-b));
   g.position.set(x,lv+.2,z);scene.add(g);HZ.mines.push({g,p:new V3(x,lv+.2,z),live:true,back:0,ph:Rr()*6});}
  // 🌀 whirlpools (stage 8+): they pull you in and spin you, and the middle chews up blocks
- if(s>=8&&(s%2===0||s>=15)){const z=z0+STAGE_LEN*(s%2?.3:.75),r=6+Math.min(4,(s-8)*.4),x=-RIVER_HALF+r+2+Rr()*(RIVER_HALF*2-2*r-4);if(free(z)){
+ if(s>=8&&(s%2===0||s>=15)){const z=z0+STAGE_LEN*(s%2?.3:.75),r=(6+Math.min(4,(s-8)*.4))*1.5,x=-RIVER_HALF+r+2+Rr()*(RIVER_HALF*2-2*r-4);if(free(z)){
   const tex=canvasTex(256,256,g=>{g.translate(128,128);for(let i=0;i<5;i++){g.rotate(Math.PI*2/5);g.beginPath();for(let t=0;t<1;t+=.01){const a=t*Math.PI*3,rr=t*120;g.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=7;g.stroke();}
    const gr=g.createRadialGradient(0,0,4,0,0,128);gr.addColorStop(0,'rgba(5,20,40,.95)');gr.addColorStop(1,'rgba(5,20,40,0)');g.fillStyle=gr;g.fillRect(-128,-128,256,256);});
   const m=new THREE.Mesh(new THREE.CircleGeometry(r,48),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));m.rotation.x=-HPI;m.position.set(x,lv+.07,z);scene.add(m);
   HZ.pools.push({x,z,r,m,hit:0});}}
  // 🎯 cannons on the cliffs (stage 10+): they shoot at your boat
- if(s>=10)for(let zz=z0+20;zz<z1-10;zz+=Math.max(26,46-(s-10)*2)){const sx=Rr()<.5?-1:1,x=sx*(RIVER_HALF+2.5),y=lv+14.8,g=new THREE.Group();
+ if(s>=10)for(let zz=z0+20;zz<z1-10;zz+=Math.max(26,46-(s-10)*2)){const sx=Rr()<.5?-1:1,x=sx*(RIVER_HALF+2.5),y=lv+CLIFF_H+.8,g=new THREE.Group();
   g.add(part(SG.box,plainMat(0x44403c),2.2,1.2,2.2,0,.6,0));const bar=new THREE.Group();bar.position.y=1.6;bar.add(part(SG.cyl,plainMat(0x1c1917,{metalness:.5,roughness:.4}),.6,2.4,.6,0,0,1.1,HPI));g.add(bar);
   g.position.set(x,y,zz);scene.add(g);HZ.turrets.push({g,bar,p:new V3(x,y+1.6,zz),cd:1+Rr()*3,stage:s});}
  // 🌋 lava geysers (lava canyon): glow, then blast up
- if(T.lava)for(let i=0;i<4;i++){const z=z0+15+Rr()*(STAGE_LEN-25);if(!free(z))continue;const x=-15+Rr()*30;
+ if(T.lava)for(let i=0;i<4*RS;i++){const z=z0+15+Rr()*(STAGE_LEN-25);if(!free(z))continue;const x=(-15+Rr()*30)*RS;
   const disc=new THREE.Mesh(new THREE.CircleGeometry(2.2,24),new THREE.MeshBasicMaterial({color:0xff6a00,transparent:true,opacity:.3,depthWrite:false}));disc.rotation.x=-HPI;disc.position.set(x,lv+.08,z);scene.add(disc);
   const col=part(SG.cyl,new THREE.MeshBasicMaterial({color:0xffa31a,transparent:true,opacity:.85}),3,12,3,x,lv+6,z);col.visible=false;scene.add(col);
   HZ.geysers.push({p:new V3(x,lv,z),disc,col,t:Rr()*5,hitT:0});}
@@ -935,11 +938,17 @@ function buildWorld(){
  plotSign=textPlane('YOUR PLOT',6,3);plotSign.position.set(-42,4,0);plotSign.rotation.y=HPI;scene.add(plotSign);
  // river canyon: every stage has its own look (THEMES): walls, grass, river bed, water, rocks and scenery
  for(let k=0;k<STAGES;k++){const T=THEMES[k+1],z0=RIVER_START+k*STAGE_LEN,z1=z0+STAGE_LEN,lv=riverLevel(z0+1),bed=lv-7;
-  addBox(-48,bed-8,z0,-RIVER_HALF,lv+14,z1,T.wall,{tex:T.wt});addBox(RIVER_HALF,bed-8,z0,48,lv+14,z1,T.wall,{tex:T.wt});
-  addBox(-48,lv+14,z0,-RIVER_HALF,lv+14.8,z1,T.top,{noCollide:true,tex:T.tt});addBox(RIVER_HALF,lv+14,z0,48,lv+14.8,z1,T.top,{noCollide:true,tex:T.tt});
+  addBox(-CANYON,bed-8,z0,-RIVER_HALF,lv+CLIFF_H,z1,T.wall,{tex:T.wt});addBox(RIVER_HALF,bed-8,z0,CANYON,lv+CLIFF_H,z1,T.wall,{tex:T.wt});
+  addBox(-CANYON,lv+CLIFF_H,z0,-RIVER_HALF,lv+CLIFF_H+.8,z1,T.top,{noCollide:true,tex:T.tt});addBox(RIVER_HALF,lv+CLIFF_H,z0,CANYON,lv+CLIFF_H+.8,z1,T.top,{noCollide:true,tex:T.tt});
+  // ☁️ the roof: a floating forest high above the stage, like the real game's. It's solid (you bump into it) and casts no shadow, so the river stays bright
+  addBox(-CANYON-8,lv+ROOF_Y,z0+.5,CANYON+8,lv+ROOF_Y+ROOF_T*.6,z1-.5,0x5a3e2a,{shadow:false,tex:"cobble"});
+  addBox(-CANYON-8,lv+ROOF_Y+ROOF_T*.6,z0+.5,CANYON+8,lv+ROOF_Y+ROOF_T,z1-.5,0x2f5a2a,{shadow:false,tex:'grass'});
+  {const R2=rng(900+k*13);for(let x=-CANYON-4;x<=CANYON+4;x+=13)for(let z=z0+6;z<z1-4;z+=13){const s=9+R2()*7;ROOF_TREES.push([x+(R2()-.5)*6,lv+ROOF_Y+ROOF_T+s*.25,z+(R2()-.5)*6,s,s*.75,s,R2()*3,R2()<.5?0:1]);}}
   addBox(-RIVER_HALF,bed-8,z0,RIVER_HALF,bed,z1,T.bed,{tex:'sand'});
   addWater(-RIVER_HALF,z0,RIVER_HALF,z1,lv,T.wm);
-  decorate(T,k+1,z0,z1,lv+14.8);}
+  decorate(T,k+1,z0,z1,lv+CLIFF_H+.8);}
+ {const g=new THREE.DodecahedronGeometry(.5,0),o=new THREE.Object3D();for(const c of[0,1]){const L=ROOF_TREES.filter(e=>e[7]===c),im=new THREE.InstancedMesh(g,plainMat(c?0x3a6b30:0x2c5526,{roughness:.9}),L.length);
+  L.forEach((e,j)=>{o.position.set(e[0],e[1],e[2]);o.scale.set(e[3],e[4],e[5]);o.rotation.set(0,e[6],0);o.updateMatrix();im.setMatrixAt(j,o.matrix);});im.castShadow=false;im.receiveShadow=true;im.frustumCulled=false;im.raycast=noop;im.userData.noLod=true;scene.add(im);}}
  addWater(-RIVER_HALF,RIVER_START-2,RIVER_HALF,RIVER_START,0,THEMES[1].wm);addWater(-RIVER_HALF,RIVER_END,RIVER_HALF,RIVER_END+40,LAST_LEVEL,THEMES[STAGES].wm);
  for(const k of FALLS){const zb=RIVER_START+k*STAGE_LEN,hi=riverLevel(zb-1),lo=hi-DROP;const f=new THREE.Mesh(new THREE.PlaneGeometry(40,DROP),fallMat);f.position.set(0,lo+DROP/2,zb+.05);scene.add(f);
   const foam=new THREE.Mesh(new THREE.PlaneGeometry(40,6),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.45,depthWrite:false}));foam.rotation.x=-HPI;foam.position.set(0,lo+.06,zb+3);scene.add(foam);}
@@ -950,26 +959,26 @@ function buildWorld(){
   // 🪨 obstacles: this theme's kinds (T.ob), more and tougher the further you go. All of them break (ram them or use
   // cannons), drop gold, and come back after a while. From stage 3 a wall blocks the whole river: one part is weaker.
   const hpM=1+s*.12;let wallZ=-999;
-  if(s>=3&&T.owall){wallZ=z0+STAGE_LEN*.55;const K=OBK[T.owall],seg=5,w=RIVER_HALF*2/seg,weak=Rr()*seg|0;
+  if(s>=3&&T.owall){wallZ=z0+STAGE_LEN*.55;const K=OBK[T.owall],seg=5*RS,w=RIVER_HALF*2/seg,weak=Rr()*seg|0;
    for(let i=0;i<seg;i++){const x0=-RIVER_HALF+i*w;obstacle(K,x0,bed,wallZ,x0+w,lv+3+(T.tall?2:0),wallZ+2.2,Math.round(K.hp*1.6*hpM*(i===weak?.45:1)),s);}}
-  const n=4+Math.round(s*.9);
-  for(let i=0;i<n;i++){const K=OBK[T.ob[Rr()*T.ob.length|0]],sz=K.size*(.8+Rr()*.6)*(1+s*.015),d=(K.depth||K.size)*(.8+Rr()*.5),x=-17+Rr()*34,z=z0+14+Rr()*(STAGE_LEN-26);
+  const n=(4+Math.round(s*.9))*RS;
+  for(let i=0;i<n;i++){const K=OBK[T.ob[Rr()*T.ob.length|0]],sz=K.size*(.8+Rr()*.6)*(1+s*.015),d=(K.depth||K.size)*(.8+Rr()*.5),x=(-17+Rr()*34)*RS,z=z0+14+Rr()*(STAGE_LEN-26);
    if(Math.abs(z-wallZ)<6)continue;obstacle(K,x-sz/2,bed,z-d/2,x+sz/2,lv+K.h*(.7+Rr()*.6)+(T.tall&&Rr()<.35?3:0),z+d/2,Math.round(K.hp*hpM),s);}
-  if(s%2===0){const x=-14+Rr()*28,z=z0+20+Rr()*(STAGE_LEN-40);if(Math.abs(z-wallZ)>6)obstacle(OBK.goldore,x-1.6,bed,z-1.6,x+1.6,lv+2.4,z+1.6,Math.round(OBK.goldore.hp*hpM),s);}   // (a gold rock every other stage)
+  if(s%2===0){const x=(-14+Rr()*28)*RS,z=z0+20+Rr()*(STAGE_LEN-40);if(Math.abs(z-wallZ)>6)obstacle(OBK.goldore,x-1.6,bed,z-1.6,x+1.6,lv+2.4,z+1.6,Math.round(OBK.goldore.hp*hpM),s);}   // (a gold rock every other stage)
   buildHazards(s,T,z0,z1,lv,wallZ,Rr);
   // the arch: a glowing beam across the river in this stage's color, posts on both sides, and the stage sign
   const ac=ARCH[(s-1)%ARCH.length],am=plainMat(ac,{emissive:ac,emissiveIntensity:.35,roughness:.5});
-  addBox(-RIVER_HALF,lv+9,z0+1,RIVER_HALF,lv+10,z0+2,ac,{mat:am,noCollide:true});   // (boats and players pass through the arch)
-  for(const sx of[-1,1]){const xa=sx<0?-RIVER_HALF:RIVER_HALF-1;addBox(xa,lv-2,z0+1,xa+1,lv+9,z0+2,ac,{mat:am,noCollide:true});
-   const xb=sx*(RIVER_HALF+1.2);addBox(xb-.5,lv+14.8,z0+1,xb+.5,lv+19,z0+2,0x3b3b3b,{noCollide:true});
-   const cap=part(SG.sph,plainMat(ac,{emissive:ac,emissiveIntensity:.9}),1.4,1.4,1.4,xb,lv+19.6,z0+1.5);scene.add(cap);}
-  const sg=signPlane('STAGE '+s,T.n,'#'+ac.toString(16).padStart(6,'0'),9,4.5);sg.position.set(0,lv+12.4,z0+1.4);sg.rotation.y=Math.PI;scene.add(sg);}
+  addBox(-RIVER_HALF,lv+18,z0+1,RIVER_HALF,lv+19.5,z0+2,ac,{mat:am,noCollide:true});   // (boats and players pass through the arch)
+  for(const sx of[-1,1]){const xa=sx<0?-RIVER_HALF:RIVER_HALF-1;addBox(xa,lv-2,z0+1,xa+1,lv+18,z0+2,ac,{mat:am,noCollide:true});
+   const xb=sx*(RIVER_HALF+1.2);addBox(xb-.5,lv+CLIFF_H+.8,z0+1,xb+.5,lv+CLIFF_H+5,z0+2,0x3b3b3b,{noCollide:true});
+   const cap=part(SG.sph,plainMat(ac,{emissive:ac,emissiveIntensity:.9}),1.4,1.4,1.4,xb,lv+CLIFF_H+5.6,z0+1.5);scene.add(cap);}
+  const sg=signPlane('STAGE '+s,T.n,'#'+ac.toString(16).padStart(6,'0'),16,8);sg.position.set(0,lv+24,z0+1.4);sg.rotation.y=Math.PI;scene.add(sg);}
  // treasure beach
  const L=LAST_LEVEL;
  addRamp(-RIVER_HALF,L-7,RIVER_END,RIVER_HALF,L+3,RIVER_END+40,'z',1,0xe3cf8f);
  addBox(-RIVER_HALF,L-8,RIVER_END+40,RIVER_HALF,L+3,RIVER_END+105,0xe3cf8f);
- addBox(-48,L-8,RIVER_END,-RIVER_HALF,L+14,RIVER_END+115,0x8a7458);addBox(RIVER_HALF,L-8,RIVER_END,48,L+14,RIVER_END+115,0x8a7458);
- addBox(-RIVER_HALF,L-8,RIVER_END+105,RIVER_HALF,L+14,RIVER_END+115,0x8a7458);
+ addBox(-CANYON,L-8,RIVER_END,-RIVER_HALF,L+CLIFF_H,RIVER_END+115,0x8a7458);addBox(RIVER_HALF,L-8,RIVER_END,CANYON,L+CLIFF_H,RIVER_END+115,0x8a7458);
+ addBox(-RIVER_HALF,L-8,RIVER_END+105,RIVER_HALF,L+CLIFF_H,RIVER_END+115,0x8a7458);
  buildTreasure(L);
  // sandbox lake
  const S=SANDBOX;
@@ -1983,7 +1992,7 @@ function launch(m){
  else if(m==='sandbox'){gp=SANDBOX.clone().add(new V3((sl%4)*16-24,.15,-20+Math.floor(sl/4)*20));}
  else{const an=m==='pvp'?sl/SLOT_X.length*Math.PI*2+Math.random()*.3:(sl-3.5)*.12;gp=BATTLE.clone().add(new V3(Math.sin(an)*72,.15,Math.cos(an)*72));yaw=an+Math.PI;camYaw=an;}
  s.setGroupPose(gp,new Q().setFromAxisAngle(UP,yaw));makeJoints(s,data);s.dirty=true;processBreaks();
- mode=m;run.boat=s;netLaunch(s,data);run.stageMax=0;run.wave=0;run.kills=0;run.bots=[];run.claimed=false;run.waveT=m==='pvp'?1e9:2.5;run.targets=[];run.endT=0;
+ mode=m;run.boat=s;netLaunch(s,data);run.stageMax=0;run.thru={};run.legit=0;run.wave=0;run.kills=0;run.bots=[];run.claimed=false;run.waveT=m==='pvp'?1e9:2.5;run.targets=[];run.endT=0;
  plot.setHidden(true);setPlotWater(mySlot,true);sel.clear();drawSel();
  if(inPlace&&anch.length){const A=new Structure({dynamic:false,owner:'anchor'});for(const d of anch)A.addBlock(d);A.recompute();A.dirty=false;A.setGroupPose(PLOT_OFF.clone(),PLOT_Q.clone());run.anchor=A;}else run.anchor=null;
  const seat=s.blocks.find(b=>isSeat(b));player.hp=100;player.dead=false;updateHP();
@@ -2131,7 +2140,9 @@ function treasureStep(dt){if(!TR.lid)return;TR.t+=dt;const t=TR.t;
  if(c>.95&&c<4){const top=new V3(TR.base.x,chest.position.y+2.2,TR.base.z);const n=c<1.3?10:3;
   for(let i=0;i<n;i++){const ang=Math.random()*Math.PI*2,sp=3+Math.random()*7;particle(top.clone(),new V3(Math.cos(ang)*sp,10+Math.random()*12,Math.sin(ang)*sp),Math.random()<.8?0xffd23f:[0xff3b6b,0x3bd1ff,0x7dff6a,0xc86bff][(Math.random()*4)|0],.22+Math.random()*.2,2.2,1);}
   if(c<1.05)snd('coin',.5);}}
-function claimChest(){if(mode!=='river'||run.claimed)return;if(player.pos.distanceTo(chestPos)>8){toast('Get closer to the chest!');return;}run.claimed=true;const reward=CHEST_GOLD*goldMul();profile.inv.gold=(profile.inv.gold||0)+1;addGold(reward);giveBricks(25,'Treasure!');snd('win',.5);fx.burst(chestPos.x,chestPos.y+2,chestPos.z,0xffd23f,40,10);
+const wentThrough=s=>!!(run.thru&&run.thru[s]&&run.thru[s].size>=8);   // (8 of a stage's 10 tenths, in the river and under the roof)
+function claimChest(){if(mode!=='river'||run.claimed)return;if(player.pos.distanceTo(chestPos)>8){toast('Get closer to the chest!');return;}
+ {let n=0;for(let s=1;s<=STAGES;s++)if(wentThrough(s))n++;if(n<15){toast(`🔒 The chest only opens if you sail the river: you went through ${n} of ${STAGES} stages (you need 15)`,3500);return;}}run.claimed=true;const reward=CHEST_GOLD*goldMul();profile.inv.gold=(profile.inv.gold||0)+1;addGold(reward);giveBricks(25,'Treasure!');snd('win',.5);fx.burst(chestPos.x,chestPos.y+2,chestPos.z,0xffd23f,40,10);
  if((ACCD.best||0)<STAGES+1){ACCD.best=STAGES+1;saveJSON('best',STAGES+1);}submitScore(STAGES+1).catch(()=>{});
  toast(`🏆 TREASURE FOUND! +${reward} 🪙 and a Gold Block!`,4500,true);for(let i=0;i<40;i++)particle(chestPos.clone().add(new V3(0,2,0)),new V3((Math.random()-.5)*10,8+Math.random()*10,(Math.random()-.5)*10),0xffd23f,.3,2,1);run.endT=7;openTreasure();}
 // ⚠️ moves the hazards and decides when they hurt you (only your own boat, only in the river)
@@ -2155,7 +2166,7 @@ function hazardsStep(dt){const t=performance.now()/1000,boat=run.boat&&!run.boat
    const ring=new THREE.Mesh(new THREE.RingGeometry(2.2,2.8,32),new THREE.MeshBasicMaterial({color:0xff2d2d,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-HPI;ring.position.copy(p);scene.add(ring);
    const rock=part(DG.rock,texMat(0x6f6a64,'cobble'),2.6,2.4,2.6,p.x,p.y+40,p.z);scene.add(rock);HZ.drops.push({ring,rock,p,t:1.5,r:2.8+st*.04,d:2+st*.15});}}
   // 🎯 cliff cannons aim at you and fire in an arc
-  for(const C of HZ.turrets){if(Math.abs(C.p.z-boat.pos.z)>75)continue;C.bar.lookAt(_hz.copy(boat.pos).sub(C.g.position).add(C.g.position));C.bar.rotation.x-=.25;
+  for(const C of HZ.turrets){if(Math.abs(C.p.z-boat.pos.z)>75*RS)continue;C.bar.lookAt(_hz.copy(boat.pos).sub(C.g.position).add(C.g.position));C.bar.rotation.x-=.25;
    C.cd-=dt;if(C.cd<=0){C.cd=Math.max(2,5-(C.stage-10)*.2)*(0.8+Math.random()*.5);const to=boat.pos.clone().addScaledVector(boat.vel,1.2);to.y=riverLevel(to.z)+.5;
     const ball=part(SG.sph,plainMat(0x111111),.8,.8,.8,C.p.x,C.p.y,C.p.z);scene.add(ball);HZ.balls.push({ball,from:C.p.clone(),to,t:0,T:1.2,d:3+C.stage*.12});snd('shoot',.25);}}}
  for(let i=HZ.drops.length-1;i>=0;i--){const D=HZ.drops[i];D.t-=dt;D.ring.material.opacity=.5+.4*Math.abs(Math.sin(t*10));D.rock.position.y=D.p.y+Math.max(0,D.t/1.5)*40;D.rock.rotation.x+=dt*3;
@@ -2166,10 +2177,13 @@ function clearHazards(){for(const D of HZ.drops){scene.remove(D.ring);scene.remo
  for(const M of HZ.mines){M.live=true;M.g.visible=true;}}
 function gameLogic(h){
  if(mode==='river'){const st=clamp(Math.floor((player.pos.z-RIVER_START)/STAGE_LEN)+1,0,STAGES);
-  if(st>run.stageMax&&!player.dead){for(let s2=run.stageMax+1;s2<=st;s2++){if(s2>=2){const g=(STAGE_GOLD+s2*5)*goldMul();addGold(g);giveBricks(1,`Stage ${s2}`);snd('coin');toast(`Stage ${s2}: ${THEMES[s2].n}! +${g} 🪙`,2400,true);
+  // 🧭 which tenths of each stage did you pass through properly (in the river channel, below the roof)? Flying over doesn't count.
+  if(st>=1&&!player.dead&&Math.abs(player.pos.x)<RIVER_HALF+2&&player.pos.y<riverLevel(player.pos.z)+ROOF_Y-1){const b=clamp(Math.floor((player.pos.z-RIVER_START-(st-1)*STAGE_LEN)/STAGE_LEN*10),0,9);(run.thru[st]||(run.thru[st]=new Set())).add(b);}
+  if(st>run.stageMax&&!player.dead){for(let s2=run.stageMax+1;s2<=st;s2++){if(s2>=2&&!wentThrough(s2-1)){toast(`Stage ${s2-1} skipped: you went over it, so no gold for it`,2600);continue;}
+   if(s2>=2){run.legit=Math.max(run.legit||0,s2);const g=(STAGE_GOLD+s2*5)*goldMul();addGold(g);giveBricks(1,`Stage ${s2}`);snd('coin');toast(`Stage ${s2}: ${THEMES[s2].n}! +${g} 🪙`,2400,true);
    const W={2:'⚠️ Watch out: rocks fall from the cliffs (look for the red rings)!',4:'💣 Floating mines ahead: don\'t touch them!',8:'🌀 Whirlpools: stay away from the middle!',10:'🎯 Cannons on the cliffs are shooting at you!',13:'🌋 Lava geysers: watch for the glowing spots!'};
    if(W[s2]&&!HZ.seen[s2]){HZ.seen[s2]=1;setTimeout(()=>toast(W[s2],3500,true),2500);}}}run.stageMax=st;refreshModeUI();
-   if(st>(ACCD.best||0)){ACCD.best=st;saveJSON('best',st);submitScore(st).catch(()=>{});}}
+   const lg=run.legit||0;if(lg>(ACCD.best||0)){ACCD.best=lg;saveJSON('best',lg);submitScore(lg).catch(()=>{});}}   // (the leaderboard only counts stages you went through)
   if(!run.claimed&&player.pos.distanceTo(chestPos)<4.5)claimChest();
   if(run.endT>0){run.endT-=h;if(run.endT<=0)endRun('Welcome back! Your treasure is in the bank.');}}
  if(mode==='battle'&&!NET.riding){const alive=run.bots.filter(b=>b.alive).length;
@@ -2249,7 +2263,7 @@ addEventListener('mousemove',e=>{if(vdrag&&!locked){setNDC(e.clientX,e.clientY);
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(!started)return;setZoom(cam.fp?(e.deltaY>0?3:0):cam.dist*(e.deltaY>0?1.12:1/1.12));},{passive:false});
 const _tg=new V3(),_cd=new V3(),_fogC=new THREE.Color();
 // the fog (and the bottom of the sky) takes the color of the stage you're in: smoky orange in the lava canyon, purple in the caves...
-function stageFog(p){if(Math.abs(p.x)>60||p.z<RIVER_START)return FOG_COL;const T=THEMES[clamp(stageAt(p.z),1,STAGES)];return T.fog?_fogC.set(T.fog):FOG_COL;}
+function stageFog(p){if(Math.abs(p.x)>CANYON+12||p.z<RIVER_START)return FOG_COL;const T=THEMES[clamp(stageAt(p.z),1,STAGES)];return T.fog?_fogC.set(T.fog):FOG_COL;}
 function updateCamera(dt){
  const kl=(keys.has('ArrowLeft')?1:0)-(keys.has('ArrowRight')?1:0),ku=(keys.has('ArrowDown')?1:0)-(keys.has('ArrowUp')?1:0);
  cam.yaw+=kl*2.3*dt;cam.pitch=clamp(cam.pitch+ku*1.6*dt,-1.25,1.45);
@@ -2499,7 +2513,7 @@ function teamDrive(){const B=run.boat;if(!NET.on||!B||B.removed||mode==='build')
  if(drv){B.driver=TEAM_DRIVER;B.driverSeat=drv.st;B.throttle=clamp(+drv.r.inp[0]||0,-1,1);B.steer=clamp(+drv.r.inp[1]||0,-1,1);B.pitch=clamp(+drv.r.inp[3]||0,-1,1);}
  else if(B.driver===TEAM_DRIVER){B.driver=null;B.driverSeat=null;B.throttle=B.steer=0;}}
 function joinRun(m){const L=leaderRemote();const B=L&&L.boat;if(!B||B.removed||mode!=='build')return;
- closeAll();mode=m;NET.riding=true;NET.rideVer=L.boatV;run.boat=null;run.stageMax=0;run.wave=0;run.kills=0;run.bots=[];run.claimed=false;run.waveT=1e9;run.targets=[];run.endT=0;
+ closeAll();mode=m;NET.riding=true;NET.rideVer=L.boatV;run.boat=null;run.stageMax=0;run.thru={};run.legit=0;run.wave=0;run.kills=0;run.bots=[];run.claimed=false;run.waveT=1e9;run.targets=[];run.endT=0;
  plot.setHidden(true);setPlotWater(mySlot,true);player.hp=100;player.dead=false;updateHP();
  const seat=B.blocks.find(b=>isSeat(b)&&canSit(b));
  if(seat)sit(seat);else{player.pos.copy(B.localToWorld(new V3(0,B.lmax.y+.1,0),new V3()));player.vel.set(0,0,0);}

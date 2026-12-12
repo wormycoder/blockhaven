@@ -593,6 +593,13 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.64: bigger stages, roofs, no gold for flying over
+
+- `RS = 2` scales the river: `RIVER_HALF` 40, `STAGE_LEN` 220, `CANYON` (outer cliff edge) 96, `CLIFF_H` 28. Obstacle, mine, geyser, decoration and cannon numbers are multiplied by `RS`.
+- Roof per stage: a solid slab from `ROOF_Y` (70) to 80 above the water, `shadow:false`, with dodecahedron "tree canopies" in one `InstancedMesh` (`ROOF_TREES`).
+- Fly-over rule: `run.thru[stage]` = a Set of the stage's tenths you passed while within the river channel (|x| < RIVER_HALF + 2) and under the roof. `wentThrough(s)` needs 8 of 10. A stage's gold (paid on entering the next one) needs `wentThrough` of the stage you just finished; `run.legit` feeds the leaderboard; `claimChest` needs 15 of 20.
+- `database.rules.json` did not change.
+
 ## v3.63: the spawn island, from real screenshots
 
 - Rebuilt from screenshots Worm found (top-down, close-up of a team area, the river exit). Replaces 3.60/3.61's guesses.
