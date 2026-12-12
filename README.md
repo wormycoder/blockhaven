@@ -598,6 +598,13 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.79: Blockbench-style Vertex tool
+
+- A block can carry a mesh, `b.m = {v:[x,y,z...], f:[[i,j,k,...],...]}`, in its own units (-0.5..0.5 = its size). It's saved with the block (`blockData`, `serialize`, `addBlock` via `cleanMesh`, max 300 corners / 400 faces). `meshGeo()` draws it (flat shading, planar UVs). Collision is still the block's box.
+- `meshOf(b)` turns any block (box, wedge, corner, cylinder, old 8-corner moves in `b.v`) into a mesh the first time you change it.
+- Editor: `vS` = picked corners. Gizmo arrows and dragging a dot move them all (`vtxShift`). `vtxAct()` does pick all/none, split, copy, paste, merge, face, extrude, flip, delete corners, delete faces and reset; keyboard shortcuts while the Vertex tool is out.
+- `database.rules.json` did not change.
+
 ## v3.77: real-looking boat motors
 
 - Built from Worm's reference pictures: `motor` (Boat Motor) and `turbo` (Turbo Motor) models in `makeSpecialRaw`, using the shared low-poly shapes in `MOTOR_G` (since 3.78 the head is `body` + `chamf`: straight sides, flat bottom, rounded top). The head sits in the block (collision is still 1 block); the shaft and propeller hang about 1.7 blocks below it. The Turbo has `userData.props` (two propellers) and the spin animation turns each one.

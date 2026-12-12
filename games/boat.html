@@ -728,6 +728,27 @@ function applyLook(obj,b){const x=b.x;obj.traverse(o=>{
 // units, so stretching the block stretches the shape too. Every point of the shape is moved with the corner it belongs to.
 const cornerIdx=(x,y,z)=>((x>0)<<2)|((y>0)<<1)|(z>0?1:0);
 const cornerOf=i=>new V3(i&4?.5:-.5,i&2?.5:-.5,i&1?.5:-.5);
+// 🔺 meshes (Vertex tool, like Blockbench): b.m = {v:[x,y,z, ...], f:[[i,j,k(,l...)], ...]} in the block's own units
+// (-0.5..0.5 = its size), faces wound counter-clockwise seen from outside. Collision stays the block's box.
+const MESH_MAXV=300,MESH_MAXF=400;
+function cleanMesh(m){if(!m||typeof m!=='object'||!Array.isArray(m.v)||!Array.isArray(m.f))return null;const v=m.v.map(Number);if(v.length%3||v.length>MESH_MAXV*3||v.some(x=>!Number.isFinite(x)||Math.abs(x)>3))return null;
+ const n=v.length/3,f=[];for(const fc of m.f.slice(0,MESH_MAXF)){if(!Array.isArray(fc)||fc.length<3||fc.length>12)continue;const q=fc.map(x=>x|0);if(q.every(x=>x>=0&&x<n))f.push(q);}return f.length?{v,f}:null;}
+const newell=pts=>{let x=0,y=0,z=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];x+=(a[1]-b[1])*(a[2]+b[2]);y+=(a[2]-b[2])*(a[0]+b[0]);z+=(a[0]-b[0])*(a[1]+b[1]);}return[x,y,z];};
+function meshGeo(m,size){const pos=[],uv=[],V=m.v,P=i=>[V[i*3],V[i*3+1],V[i*3+2]],S=[size.x,size.y,size.z];
+ for(const f of m.f){const pts=f.map(P),n=newell(pts),ax=Math.abs(n[0])>=Math.abs(n[1])&&Math.abs(n[0])>=Math.abs(n[2])?0:Math.abs(n[1])>=Math.abs(n[2])?1:2,u=ax===0?2:0,w=ax===1?2:1;
+  for(let k=1;k<pts.length-1;k++)for(const q of[pts[0],pts[k],pts[k+1]]){pos.push(q[0],q[1],q[2]);uv.push(q[u]*S[u]/2+.5,q[w]*S[w]/2+.5);}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;}
+// turn a face so it points away from the middle of the shape
+function faceOut(m,f){const V=m.v,n=m.v.length/3;let cx=0,cy=0,cz=0;for(let i=0;i<n;i++){cx+=V[i*3];cy+=V[i*3+1];cz+=V[i*3+2];}cx/=n;cy/=n;cz/=n;
+ const pts=f.map(i=>[V[i*3],V[i*3+1],V[i*3+2]]),nn=newell(pts);let fx=0,fy=0,fz=0;for(const q of pts){fx+=q[0];fy+=q[1];fz+=q[2];}fx/=pts.length;fy/=pts.length;fz/=pts.length;
+ return nn[0]*(fx-cx)+nn[1]*(fy-cy)+nn[2]*(fz-cz)<0?f.slice().reverse():f;}
+const BOX_F=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]];
+// the block as a mesh: its own mesh, or its box/wedge/corner/cylinder (with any old corner moves) turned into one
+function meshOf(b){if(b.m)return b.m;const m={v:[],f:[]};
+ if(b.shape==='block'){for(let i=0;i<8;i++){const c=cornerOf(i);if(b.v){c.x+=b.v[i*3];c.y+=b.v[i*3+1];c.z+=b.v[i*3+2];}m.v.push(r4(c.x),r4(c.y),r4(c.z));}m.f=BOX_F.map(f=>faceOut(m,f));return m;}
+ let geo=GEOM[b.shape]||GEOM.block;if(b.v&&b.shape!=='cyl')geo=deformGeo(geo,b.v);const pa=geo.attributes.position,idx=geo.index,key=new Map(),map=[];
+ for(let i=0;i<pa.count;i++){const k=[pa.getX(i),pa.getY(i),pa.getZ(i)].map(x=>Math.round(x*1e4)).join(',');let j=key.get(k);if(j==null){j=m.v.length/3;key.set(k,j);m.v.push(r4(pa.getX(i)),r4(pa.getY(i)),r4(pa.getZ(i)));}map.push(j);}
+ const tri=idx?Array.from(idx.array):[...Array(pa.count).keys()];for(let t=0;t<tri.length;t+=3){const f=[map[tri[t]],map[tri[t+1]],map[tri[t+2]]];if(new Set(f).size===3)m.f.push(f);}return m;}
 function deformGeo(base,v){const g=base.clone(),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),c=cornerIdx(x,y,z)*3;p.setXYZ(i,x+v[c],y+v[c+1],z+v[c+2]);}g.computeVertexNormals();g.computeBoundingSphere();return g;}
 // 🖌️ Pixel art: b.px = { r: pixels per side, p: [colors], f: { side: "text" } }. Each letter of the text is one pixel:
 // "." = no paint (the block's own color shows), anything else = which color in p. Sides: 0 right, 1 left, 2 top, 3 bottom, 4 front, 5 back.
@@ -748,8 +769,9 @@ function pxDraw(b,f){const T=b._pxt[f],c=b._pxc,r=c.r,g=T.cv.getContext('2d'),im
 function createBlockObject(b){
  const d=BLOCKS[b.type];let obj;
  if(d.special){obj=makeSpecial(b.type,b.color);if(d.scal){const fs=d.fsize||1;obj.scale.set(b.size.x/fs,b.size.y/fs,b.size.z/fs);}}
- else{const pxOn=b.px&&b.shape==='block';let geo=pxOn?GEOM.block:b.shape==='block'?uvBox(b.size.x/2,b.size.y/2,b.size.z/2):GEOM[b.shape],eg=EDGES[b.shape];
-  if(b.v&&b.shape!=='cyl'){geo=deformGeo(geo,b.v);eg=new THREE.EdgesGeometry(geo,25);}
+ else{const pxOn=b.px&&b.shape==='block'&&!b.m;let geo=pxOn?GEOM.block:b.shape==='block'?uvBox(b.size.x/2,b.size.y/2,b.size.z/2):GEOM[b.shape],eg=EDGES[b.shape];
+  if(b.m){geo=meshGeo(b.m,b.size);eg=new THREE.EdgesGeometry(geo,25);}
+  else if(b.v&&b.shape!=='cyl'){geo=deformGeo(geo,b.v);eg=new THREE.EdgesGeometry(geo,25);}
   obj=new THREE.Mesh(geo,pxOn?pxMats(b):blockMat(b.type,b.color));obj.castShadow=obj.receiveShadow=true;const e=new THREE.LineSegments(eg,edgeMat);e.raycast=noop;obj.add(e);obj.scale.copy(b.size);}
  if(b.type==='balloon'&&obj.userData.balG)obj.userData.balG.visible=!!b.on;
  if(b.x)applyLook(obj,b);obj.position.copy(b.pos);obj.quaternion.copy(b.quat);obj.userData.block=b;
@@ -1172,12 +1194,12 @@ class Structure{
   this.throttle=0;this.steer=0;this.driver=null;this.driverSeat=null;this.dirty=false;this.removed=false;this.hidden=false;this.corr=new V3();this.corrN=0;this.subRatio=0;this.F=new V3();this.T=new V3();
   structures.push(this);}
  addBlock(d){const def=BLOCKS[d.t];if(!def)return null;
-  const b={bid:d.bid||newBid(),o:d.o||PID,type:d.t,shape:def.fixed?'block':(d.s||'block'),pos:new V3(...d.p),size:new V3(...(d.z||[1,1,1])),rot:(d.r||[0,0,0]).slice(),color:d.c??def.color,struct:this,dead:false,x:d.x&&typeof d.x==='object'?{...d.x}:null,v:Array.isArray(d.v)&&d.v.length===24?d.v.map(Number):null,px:d.px&&typeof d.px==='object'?JSON.parse(JSON.stringify(d.px)):null};
+  const b={bid:d.bid||newBid(),o:d.o||PID,type:d.t,shape:def.fixed?'block':(d.s||'block'),pos:new V3(...d.p),size:new V3(...(d.z||[1,1,1])),rot:(d.r||[0,0,0]).slice(),color:d.c??def.color,struct:this,dead:false,x:d.x&&typeof d.x==='object'?{...d.x}:null,v:Array.isArray(d.v)&&d.v.length===24?d.v.map(Number):null,m:cleanMesh(d.m),px:d.px&&typeof d.px==='object'?JSON.parse(JSON.stringify(d.px)):null};
   if(def.fixed&&!(def.scal&&d.z)){const fs=def.fsize||1;b.size.set(fs,fs,fs);}b.on=b.type==='balloon'&&!!d.on;if(b.type==='tnt')b.color=def.color;
   deriveBlock(b);b.maxHp=def.hp*Math.max(1,blockCost(b.type,b.size));b.hp=b.maxHp;b.obj=createBlockObject(b);this.group.add(b.obj);this.blocks.push(b);this.dirty=true;this.bT=this.bT||performance.now();return b;}
  removeBlock(b){const i=this.blocks.indexOf(b);if(i<0)return;b.gone=1;this.blocks.splice(i,1);unbatch(b);this.group.remove(b.obj);this.dirty=true;}
  refreshBlock(b){deriveBlock(b);b.maxHp=BLOCKS[b.type].hp*Math.max(1,costOf(b));b.hp=Math.min(b.hp,b.maxHp);if(this===plot)b.hp=b.maxHp;unbatch(b);this.group.remove(b.obj);b.obj=createBlockObject(b);this.group.add(b.obj);this.dirty=true;this.bT=performance.now();}
- serialize(){return this.blocks.map(b=>({bid:b.bid,o:b.o,t:b.type,s:b.shape,p:b.pos.toArray().map(r4),z:b.size.toArray().map(r4),r:b.rot.slice(),c:b.color,...(b.x?{x:b.x}:{}),...(b.v?{v:b.v}:{}),...(b.px?{px:b.px}:{}),...(b.on?{on:1}:{})}));}
+ serialize(){return this.blocks.map(b=>({bid:b.bid,o:b.o,t:b.type,s:b.shape,p:b.pos.toArray().map(r4),z:b.size.toArray().map(r4),r:b.rot.slice(),c:b.color,...(b.x?{x:b.x}:{}),...(b.v?{v:b.v}:{}),...(b.m?{m:b.m}:{}),...(b.px?{px:b.px}:{}),...(b.on?{on:1}:{})}));}
  setHidden(h){this.hidden=h;this.group.visible=!h;}
  updateMat(){this.gpos.copy(this.com).applyQuaternion(this.quat).negate().add(this.pos);this.mat.compose(this.gpos,this.quat,ONE);this.inv.copy(this.mat).invert();this.group.position.copy(this.gpos);this.group.quaternion.copy(this.quat);}
  setGroupPose(gp,q){this.quat.copy(q);this.pos.copy(this.com).applyQuaternion(q).add(gp);this.updateMat();}
@@ -1986,8 +2008,8 @@ for(const ax of['x','y','z']){const m=gzMat(AXC[ax]),v=new THREE.Mesh(new THREE.
  const p=gzPart('rot',ax,1,[v],h);p.r=1;p.k=1;p.ring=v;if(ax==='x'){v.rotation.y=HPI;h.rotation.y=HPI;}if(ax==='y'){v.rotation.x=HPI;h.rotation.x=HPI;}}
 const _gc=new V3(),_gw=new V3();
 function gzPick(){setRay();const L=gzParts.filter(p=>p.o.visible).map(p=>p.hit);const h=raycaster.intersectObjects(L,false);return h.length?h[0].object.userData.gzp:null;}
-function updateGizmo(){const vb=tool==='vertex'&&vSel>=0?vtxBlock():null;const show=mode==='build'&&!player.seat&&((sel.size>0&&(tool==='trowel'||tool==='scale'))||!!vb);gizmo.visible=show;if(!show)return;
- let c,h;if(vb){c=vtxWorld(vb,vSel,_gc);h=new V3();}else{const B=selBox([...sel]);c=toWorld(B.c,_gc);h=B.size.clone().multiplyScalar(.5);}gizmo.position.copy(c);gizmo.quaternion.copy(PLOT_Q);
+function updateGizmo(){const vb=tool==='vertex'&&vS.length?vtxBlock():null;const show=mode==='build'&&!player.seat&&((sel.size>0&&(tool==='trowel'||tool==='scale'))||!!vb);gizmo.visible=show;if(!show)return;
+ let c,h;if(vb){c=vtxCenter(vb,_gc);h=new V3();}else{const B=selBox([...sel]);c=toWorld(B.c,_gc);h=B.size.clone().multiplyScalar(.5);}gizmo.position.copy(c);gizmo.quaternion.copy(PLOT_Q);
  const k=clamp(camera.position.distanceTo(c)/22,.45,4),R=h.length()+.7*k;
  if(!gdrag&&!locked){const hp=gzPick();gzHot=hp;}
  for(const p of gzParts){const on=p.kind==='move'?(tool==='trowel'&&trowelMode==='move')||tool==='vertex':p.kind==='rot'?tool==='trowel'&&trowelMode==='rotate':tool==='scale';p.o.visible=on;if(!on)continue;
@@ -2001,7 +2023,7 @@ function axisT(g){setRay();const R0=raycaster.ray.origin,Rd=raycaster.ray.direct
 function ringAngle(g){setRay();const p=new V3();if(!raycaster.ray.intersectPlane(g.plane,p))return null;const v=p.sub(g.c).applyQuaternion(_pqi.copy(PLOT_Q).invert());
  return g.p.ax==='x'?Math.atan2(v.z,v.y):g.p.ax==='y'?Math.atan2(v.x,v.z):Math.atan2(v.y,v.x);}
 function gzStart(p){
- if(tool==='vertex'){const b=vtxBlock();if(!b||vSel<0)return false;const c=vtxWorld(b,vSel,new V3());gdrag={p,vtx:true,b,i:vSel,c,dirW:AXV[p.ax].clone().applyQuaternion(PLOT_Q),last:null,moved:false};gdrag.t0=axisT(gdrag);if(gdrag.t0==null){gdrag=null;return false;}return true;}const L=[...sel].filter(b=>p.kind!=='scale'||!BLOCKS[b.type].fixed||BLOCKS[b.type].scal);if(!L.length){if(p.kind==='scale')toast('Seats, motors and other special blocks keep their size.',1600);return false;}
+ if(tool==='vertex'){const b=vtxBlock();if(!b||!vS.length)return false;const c=vtxCenter(b,new V3());gdrag={p,vtx:true,b,idx:vS.slice(),m0:vClone(meshOf(b)),c,dirW:AXV[p.ax].clone().applyQuaternion(PLOT_Q),last:null,moved:false};gdrag.t0=axisT(gdrag);if(gdrag.t0==null){gdrag=null;return false;}return true;}const L=[...sel].filter(b=>p.kind!=='scale'||!BLOCKS[b.type].fixed||BLOCKS[b.type].scal);if(!L.length){if(p.kind==='scale')toast('Seats, motors and other special blocks keep their size.',1600);return false;}
  const B=selBox(L),c=toWorld(B.c);
  gdrag={p,L,c,cl:B.c.clone(),dirW:AXV[p.ax].clone().applyQuaternion(PLOT_Q),snap:new Map(L.map(b=>[b,{pos:b.pos.clone(),size:b.size.clone(),quat:b.quat.clone(),rot:b.rot.slice()}])),last:null,moved:false};
  if(p.kind==='rot'){gdrag.plane=new THREE.Plane().setFromNormalAndCoplanarPoint(gdrag.dirW,c);gdrag.a0=gdrag.al=ringAngle(gdrag);gdrag.acc=0;if(gdrag.a0==null){gdrag=null;return false;}}
@@ -2009,7 +2031,7 @@ function gzStart(p){
  return true;}
 // apply the drag: everything is worked out from where the blocks were when you grabbed the handle, so nothing drifts
 function gzMove(){const g=gdrag;if(!g)return;
- if(g.vtx){const t=axisT(g);if(t==null)return;const st=freeMove?.01:(vStep||.25),s=Math.round((t-g.t0)/st)*st;if(s===g.last)return;g.last=s;if(vtxSetWorld(g.b,g.i,g.c.clone().addScaledVector(g.dirW,s)))g.moved=true;return;}const st=moveStep||1,snapV=v=>freeMove?Math.round(v*100)/100:Math.round(v/st)*st;let key,plan=new Map();
+ if(g.vtx){const t=axisT(g);if(t==null)return;const st=freeMove?.01:(vStep||.25),s=Math.round((t-g.t0)/st)*st;if(s===g.last)return;g.last=s;const d=vtxLocal(g.b,g.c.clone().addScaledVector(g.dirW,s)).sub(vtxLocal(g.b,g.c.clone()));if(vtxShift(g,d))g.moved=true;return;}const st=moveStep||1,snapV=v=>freeMove?Math.round(v*100)/100:Math.round(v/st)*st;let key,plan=new Map();
  if(g.p.kind==='rot'){const a=ringAngle(g);if(a==null)return;let d=a-g.al;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;g.al=a;g.acc+=d;
   const step=(freeMove?1:rotStep||15)*Math.PI/180,ang=Math.round(g.acc/step)*step;key=ang;if(key===g.last)return;
   const R=new Q().setFromAxisAngle(AXV[g.p.ax],ang);
@@ -2048,22 +2070,57 @@ function pxChange(fn){const b=pxLast;if(!b||!plot.blocks.includes(b)){toast('Pai
 // quality: change how many pixels per side, scaling the picture to fit (nearest pixel)
 function pxSetRes(n){pxRes=n;if(pxLast&&plot.blocks.includes(pxLast)&&pxLast.px)pxChange((b,c)=>{const r=c.r;if(r===n)return;c.faces=c.faces.map(a=>{const o=new Int32Array(n*n);for(let y=0;y<n;y++)for(let x=0;x<n;x++)o[y*n+x]=a[Math.floor(y*r/n)*r+Math.floor(x*r/n)];return o;});c.r=n;});renderToolPanel();}
 // ================= 🔺 VERTEX =================
-const vtxG=new THREE.Group();vtxG.visible=false;scene.add(vtxG);const vtxParts=[];let vdrag=null,vStep=.25,vHot=-1,vSel=-1,vSelB=null;   // (vSel: the picked corner)
-for(let i=0;i<8;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(.17,12,8),gzMat(0xffffff));m.renderOrder=21;const h=new THREE.Mesh(new THREE.SphereGeometry(.5,8,6),gzHitMat);h.userData.vtx=i;m.add(h);vtxG.add(m);vtxParts.push({m,h});}
-const vtxBlock=()=>{if(sel.size!==1)return null;const b=[...sel][0];return BLOCKS[b.type].special||b.shape==='cyl'?null:b;};
-function vtxWorld(b,i,out){const c=cornerOf(i);if(b.v){c.x+=b.v[i*3];c.y+=b.v[i*3+1];c.z+=b.v[i*3+2];}c.multiply(b.size).applyQuaternion(b.quat).add(b.pos);return toWorld(c,out);}
-function vtxPick(){setRay();const h=raycaster.intersectObjects(vtxParts.map(p=>p.h),false);return h.length?h[0].object.userData.vtx:-1;}
-function updateVtx(){const b=mode==='build'&&tool==='vertex'&&!player.seat?vtxBlock():null;vtxG.visible=!!b;if(b!==vSelB){vSelB=b;if(vSel>=0){vSel=-1;renderToolPanel();}}if(!b)return;if(!vdrag&&!locked)vHot=vtxPick();
- for(let i=0;i<8;i++){const P=vtxParts[i];vtxWorld(b,i,P.m.position);P.m.scale.setScalar(clamp(camera.position.distanceTo(P.m.position)/22,.4,3));P.m.material.color.setHex(i===vSel?HOT:i===vHot?0xbfe8ff:0xffffff);}}
-// moves a corner to a spot in the world: turn the spot into the block's own directions and size units
-function vtxSetWorld(b,i,wp){const l=toLocalP(wp).sub(b.pos).applyQuaternion(b.quat.clone().invert()),c=cornerOf(i),v=b.v?b.v.slice():new Array(24).fill(0);
- [['x',0],['y',1],['z',2]].forEach(([ax,k])=>{v[i*3+k]=r4(clamp(l[ax]/b.size[ax],-1.5,1.5)-c[ax]);});const nv=v.some(x=>Math.abs(x)>1e-6)?v:null;if(JSON.stringify(nv)===JSON.stringify(b.v))return false;b.v=nv;plot.refreshBlock(b);return true;}
-// dragging a corner: it slides on a flat sheet facing the camera, through where the corner was
-function vtxStart(i){const b=vtxBlock();if(!b)return false;const wp=vtxWorld(b,i,new V3());vdrag={b,i,plane:new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new V3()),wp),moved:false};return true;}
-function vtxMove(){const g=vdrag;if(!g)return;setRay();const p=new V3();if(!raycaster.ray.intersectPlane(g.plane,p))return;const b=g.b,l=toLocalP(p).sub(b.pos).applyQuaternion(b.quat.clone().invert()),st=freeMove?.01:(vStep||.25),c=cornerOf(g.i);
- const v=b.v?b.v.slice():new Array(24).fill(0);[['x',0],['y',1],['z',2]].forEach(([ax,k])=>{const w=Math.round(l[ax]/st)*st,u=clamp(w/b.size[ax],-1.5,1.5);v[g.i*3+k]=r4(u-c[ax]);});
- const nv=v.some(x=>Math.abs(x)>1e-6)?v:null;if(JSON.stringify(nv)===JSON.stringify(b.v))return;b.v=nv;plot.refreshBlock(b);g.moved=true;}
+const vtxG=new THREE.Group();vtxG.visible=false;scene.add(vtxG);const vtxParts=[];let vdrag=null,vStep=.25,vHot=-1,vSel=-1,vSelB=null,vS=[],vClip=null;   // (vS: the picked vertices, in the order you picked them)
+function vtxPart(i){while(vtxParts.length<=i){const k=vtxParts.length,m=new THREE.Mesh(new THREE.SphereGeometry(.13,10,7),gzMat(0xffffff));m.renderOrder=21;const h=new THREE.Mesh(new THREE.SphereGeometry(.42,8,6),gzHitMat);h.userData.vtx=k;m.add(h);vtxG.add(m);vtxParts.push({m,h});}return vtxParts[i];}
+const vtxBlock=()=>{if(sel.size!==1)return null;const b=[...sel][0];return BLOCKS[b.type].special?null:b;};
+const _vq=new Q();
+function vtxWorld(b,i,out){const V=meshOf(b).v;out=out||new V3();out.set(V[i*3],V[i*3+1],V[i*3+2]).multiply(b.size).applyQuaternion(b.quat).add(b.pos);return toWorld(out,out);}
+// a world point -> the block's own units
+function vtxLocal(b,wp){return toLocalP(wp).sub(b.pos).applyQuaternion(_vq.copy(b.quat).invert()).divide(b.size);}
+function vtxCenter(b,out){out=out||new V3();out.set(0,0,0);const t=new V3();for(const i of vS)out.add(vtxWorld(b,i,t));return out.multiplyScalar(1/Math.max(1,vS.length));}
+function vtxPick(){setRay();const h=raycaster.intersectObjects(vtxParts.filter(p=>p.m.visible).map(p=>p.h),false);return h.length?h[0].object.userData.vtx:-1;}
+function updateVtx(){const b=mode==='build'&&tool==='vertex'&&!player.seat?vtxBlock():null;vtxG.visible=!!b;if(b!==vSelB){vSelB=b;if(vS.length){vS=[];vSel=-1;renderToolPanel();}}if(!b)return;if(!vdrag&&!locked)vHot=vtxPick();
+ const n=meshOf(b).v.length/3;for(let i=0;i<Math.max(n,vtxParts.length);i++){const P=vtxPart(i);P.m.visible=i<n;if(i>=n)continue;vtxWorld(b,i,P.m.position);P.m.scale.setScalar(clamp(camera.position.distanceTo(P.m.position)/22,.4,3));P.m.material.color.setHex(vS.includes(i)?HOT:i===vHot?0xbfe8ff:0xffffff);}}
+// save a changed mesh on the block (and forget the old corner moves)
+function vtxCommit(b,m,moved){const cm=cleanMesh(m);if(!cm){toast('That would leave the block with no faces.',1600);return false;}b.m=cm;b.v=null;plot.refreshBlock(b);if(!moved){netBatch({[b.bid]:blockData(b)});afterEdit();renderToolPanel();}return true;}
+const vClone=m=>({v:m.v.slice(),f:m.f.map(f=>f.slice())});
+// moving the picked vertices by d (in the block's own units)
+function vtxShift(g,d){const m=vClone(g.m0);for(const i of g.idx){for(let k=0;k<3;k++)m.v[i*3+k]=r4(clamp(g.m0.v[i*3+k]+d.getComponent(k),-1.5,1.5));}const key=m.v.join(',');if(key===g.key)return false;g.key=key;return vtxCommit(g.b,m,true);}
+// dragging a picked dot: everything picked slides on a sheet facing the camera
+function vtxStart(i){const b=vtxBlock();if(!b)return false;if(!vS.includes(i))vS=[i];const wp=vtxWorld(b,i,new V3());vdrag={b,idx:vS.slice(),m0:vClone(meshOf(b)),l0:vtxLocal(b,wp.clone()),plane:new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new V3()),wp),moved:false};return true;}
+function vtxMove(){const g=vdrag;if(!g)return;setRay();const p=new V3();if(!raycaster.ray.intersectPlane(g.plane,p))return;const st=freeMove?.01:(vStep||.25),d=vtxLocal(g.b,p).sub(g.l0);
+ for(const ax of['x','y','z'])d[ax]=Math.round(d[ax]*g.b.size[ax]/st)*st/g.b.size[ax];if(vtxShift(g,d))g.moved=true;}
 function vtxEnd(){const g=vdrag;vdrag=null;if(!g||!g.moved)return;netBatch({[g.b.bid]:blockData(g.b)});afterEdit();snd('click',.25);}
+// ---- the Blockbench-style actions ----
+function vtxAct(a){const b=vtxBlock();if(!b)return;const m=vClone(meshOf(b)),S=new Set(vS),n=m.v.length/3;const need=(k,t)=>{if(vS.length<k){toast(t,1800);return true;}return false;};
+ if(a==='all'){vS=[...Array(n).keys()];renderToolPanel();return;}
+ if(a==='none'){vS=[];vSel=-1;renderToolPanel();return;}
+ if(a==='split'){if(need(2,'Pick 2 or more corners that share an edge.'))return;const mid=new Map();let made=0;
+  m.f=m.f.map(f=>{const o=[];for(let k=0;k<f.length;k++){const a1=f[k],b1=f[(k+1)%f.length];o.push(a1);if(S.has(a1)&&S.has(b1)){const key=Math.min(a1,b1)+'_'+Math.max(a1,b1);let j=mid.get(key);
+   if(j==null){j=m.v.length/3;mid.set(key,j);for(let c=0;c<3;c++)m.v.push(r4((m.v[a1*3+c]+m.v[b1*3+c])/2));made++;}o.push(j);}}return o;});
+  if(!made){toast('Those corners aren\'t joined by an edge.',1800);return;}if(vtxCommit(b,m)){vS=[...mid.values()];toast(`✂ Split ${made} edge${made===1?'':'s'}`,1200);renderToolPanel();}return;}
+ if(a==='copy'){if(need(1,'Pick the corners to copy first.'))return;const map=new Map(vS.map((i,k)=>[i,k]));vClip={v:vS.flatMap(i=>[m.v[i*3],m.v[i*3+1],m.v[i*3+2]]),f:m.f.filter(f=>f.every(i=>map.has(i))).map(f=>f.map(i=>map.get(i)))};toast(`📋 Copied ${vS.length} corner${vS.length===1?'':'s'}${vClip.f.length?` and ${vClip.f.length} face${vClip.f.length===1?'':'s'}`:''}`,1400);return;}
+ if(a==='paste'){if(!vClip){toast('Copy some corners first.',1400);return;}const base=n,off=freeMove?.1:(vStep||.25);for(let k=0;k<vClip.v.length;k+=3)m.v.push(r4(clamp(vClip.v[k]+off/b.size.x,-1.5,1.5)),vClip.v[k+1],vClip.v[k+2]);
+  for(const f of vClip.f)m.f.push(f.map(i=>i+base));if(m.v.length/3>MESH_MAXV){toast('That block has too many corners.',1600);return;}if(vtxCommit(b,m)){vS=[...Array(vClip.v.length/3).keys()].map(k=>k+base);renderToolPanel();}return;}
+ if(a==='face'){if(vS.length<3||vS.length>8){toast('Pick 3 to 8 corners, in order around the new face.',1800);return;}m.f.push(faceOut(m,vS.slice()));if(vtxCommit(b,m))toast('◼ Face made',1000);return;}
+ if(a==='flip'){let k=0;m.f=m.f.map(f=>f.every(i=>S.has(i))?(k++,f.slice().reverse()):f);if(!k){toast('Pick every corner of the faces to flip.',1600);return;}vtxCommit(b,m);return;}
+ if(a==='delf'){const before=m.f.length;m.f=m.f.filter(f=>!f.every(i=>S.has(i)));if(m.f.length===before){toast('Pick every corner of a face to delete it.',1600);return;}vtxCommit(b,m);return;}
+ if(a==='delv'){if(need(1,'Pick the corners to delete.'))return;const keep=[],re=new Map();for(let i=0;i<n;i++)if(!S.has(i)){re.set(i,keep.length);keep.push(i);}
+  const nm={v:keep.flatMap(i=>[m.v[i*3],m.v[i*3+1],m.v[i*3+2]]),f:m.f.filter(f=>f.every(i=>re.has(i))).map(f=>f.map(i=>re.get(i)))};if(vtxCommit(b,nm)){vS=[];vSel=-1;renderToolPanel();}return;}
+ if(a==='merge'){if(need(2,'Pick 2 or more corners to merge into one.'))return;const c=[0,0,0];for(const i of vS)for(let k=0;k<3;k++)c[k]+=m.v[i*3+k]/vS.length;const t=vS[0];for(let k=0;k<3;k++)m.v[t*3+k]=r4(c[k]);
+  m.f=m.f.map(f=>{const o=[];for(const i of f){const j=S.has(i)?t:i;if(o[o.length-1]!==j)o.push(j);}if(o.length>1&&o[0]===o[o.length-1])o.pop();return o;}).filter(f=>new Set(f).size>=3);
+  const used=new Set(m.f.flat());used.add(t);const keep=[],re=new Map();for(let i=0;i<n;i++)if(used.has(i)&&!(S.has(i)&&i!==t)){re.set(i,keep.length);keep.push(i);}
+  const nm={v:keep.flatMap(i=>[m.v[i*3],m.v[i*3+1],m.v[i*3+2]]),f:m.f.map(f=>f.map(i=>re.get(i)))};if(vtxCommit(b,nm)){vS=[re.get(t)];renderToolPanel();}return;}
+ if(a==='extrude'){const F=m.f.filter(f=>f.every(i=>S.has(i)));if(!F.length){toast('Pick every corner of the face(s) to pull out.',1800);return;}
+  const nrm=[0,0,0];for(const f of F){const q=newell(f.map(i=>[m.v[i*3],m.v[i*3+1],m.v[i*3+2]]));for(let k=0;k<3;k++)nrm[k]+=q[k];}const L=Math.hypot(...nrm)||1,dist=freeMove?.25:(vStep||.25);
+  const dup=new Map();for(const i of new Set(F.flat())){dup.set(i,m.v.length/3);m.v.push(r4(clamp(m.v[i*3]+nrm[0]/L*dist/b.size.x,-1.5,1.5)),r4(clamp(m.v[i*3+1]+nrm[1]/L*dist/b.size.y,-1.5,1.5)),r4(clamp(m.v[i*3+2]+nrm[2]/L*dist/b.size.z,-1.5,1.5)));}
+  const ec=new Map();for(const f of F)for(let k=0;k<f.length;k++){const a1=f[k],b1=f[(k+1)%f.length],key=Math.min(a1,b1)+'_'+Math.max(a1,b1);ec.set(key,(ec.get(key)||0)+1);}
+  const sides=[];for(const f of F)for(let k=0;k<f.length;k++){const a1=f[k],b1=f[(k+1)%f.length];if(ec.get(Math.min(a1,b1)+'_'+Math.max(a1,b1))===1)sides.push([a1,b1,dup.get(b1),dup.get(a1)]);}
+  m.f=m.f.map(f=>F.includes(f)?f.map(i=>dup.get(i)):f);m.f.push(...sides);if(m.v.length/3>MESH_MAXV){toast('That block has too many corners.',1600);return;}if(vtxCommit(b,m)){vS=[...dup.values()];toast('⇪ Pulled out: drag the arrows to move it',1500);renderToolPanel();}return;}
+ if(a==='reset'){if(b.m||b.v){b.m=null;b.v=null;plot.refreshBlock(b);netBatch({[b.bid]:blockData(b)});afterEdit();vS=[];vSel=-1;renderToolPanel();}return;}}
+addEventListener('keydown',e=>{if(tool!=='vertex'||mode!=='build'||isTyping(e)||!vtxBlock())return;const c=e.ctrlKey||e.metaKey;let a=null;
+ if(c&&e.code==='KeyC')a='copy';else if(c&&e.code==='KeyV')a='paste';else if(c&&e.code==='KeyA')a='all';else if(e.code==='Delete'||e.code==='Backspace')a='delv';else if(!c&&e.code==='KeyE')a='extrude';else if(!c&&e.code==='KeyF'&&!player.seat)a='face';else if(!c&&e.code==='KeyM')a='merge';else if(!c&&e.code==='KeyX')a='split';
+ if(!a)return;e.preventDefault();e.stopImmediatePropagation();vtxAct(a);},true);
 // 🔗 binds: x.key = a key (works while you sit on that boat), x.src = the id of a Button/Switch (x.id) that drives it
 let bindWait=false,mouseHeld=false,btnUntil=0,btnId=0,btnBlock=null,scanT=0;const INS=new Map(),PL={portals:[],bound:[],shields:[],lamps:[]};
 const keyName=c=>String(c||'').replace(/^Key|^Digit/,'').replace(/^Arrow/,'↑ ').replace('Space','Space');
@@ -2138,10 +2195,17 @@ function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode
   <div class="tpRow"><button class="btn small" data-a="ry">⟳ Turn</button><button class="btn small" data-a="rx">⤾ Tilt</button><button class="btn small" data-a="rz">↻ Roll</button></div>
   <div class="tpRow"><button class="btn small primary" data-a="dup">⧉ Copy</button><button class="btn small danger" data-a="del">🗑 Remove</button></div>
 `;
- if(tool==='vertex'){const b=vtxBlock();h+=`<div class="tpNote" style="margin:0 0 6px">${sel.size>1?'Select just one block to reshape it.':b?(vSel>=0?'Drag the arrows to move the yellow corner. Click another dot to pick a different corner.':'Click a white dot (a corner) to pick it, then drag its arrows to reshape the block, like in Blockbench.'):sel.size?'Seats, motors, cylinders and other special blocks can\'t be reshaped.':''}</div>
-  <div class="tpRow"><label>Corner step<input type="number" step="any" min="0.01" id="vStepIn" value="${vStep}"></label></div>
+ if(tool==='vertex'){const b=vtxBlock(),nv=b?meshOf(b).v.length/3:0,nf=b?meshOf(b).f.length:0;
+  h+=`<div class="tpNote" style="margin:0 0 6px">${sel.size>1?'Select just one block to reshape it.':b?(vS.length?`<b>${vS.length}</b> corner${vS.length===1?'':'s'} picked · drag the arrows (or a dot) to move them. Shift+Click adds more.`:'Click a white dot (a corner) to pick it. Shift+Click picks more. Then drag the arrows, like in Blockbench.'):sel.size?'Seats, motors and other special blocks can\'t be reshaped.':''}${b?` <span style="opacity:.7">(${nv} corners, ${nf} faces)</span>`:''}</div>`;
+  if(b)h+=`<div class="tpGrid" style="grid-template-columns:repeat(3,1fr)">
+   <button class="btn small" data-v="all" title="Ctrl+A">Pick all</button><button class="btn small" data-v="none">Pick none</button><button class="btn small" data-v="split" title="X: put a new corner in the middle of each picked edge">✂ Split</button>
+   <button class="btn small" data-v="copy" title="Ctrl+C">📋 Copy</button><button class="btn small" data-v="paste" title="Ctrl+V">📥 Paste</button><button class="btn small" data-v="merge" title="M: squash the picked corners into one">⊙ Merge</button>
+   <button class="btn small" data-v="face" title="F: make a face through the picked corners, in the order you picked them">◼ Face</button><button class="btn small" data-v="extrude" title="E: pull the picked face(s) out">⇪ Extrude</button><button class="btn small" data-v="flip" title="Turn the picked faces inside out">⇄ Flip</button>
+   <button class="btn small danger" data-v="delv" title="Delete: remove the picked corners and their faces">✕ Corners</button><button class="btn small danger" data-v="delf" title="Remove faces whose corners are all picked">✕ Faces</button><button class="btn small" data-v="reset">↺ Reset</button></div>
+  <div class="tpNote">Keys: Ctrl+C / Ctrl+V copy and paste · X split · E extrude · F face · M merge · Delete removes corners.</div>`;
+  h+=`<div class="tpRow"><label>Corner step<input type="number" step="any" min="0.01" id="vStepIn" value="${vStep}"></label></div>
   <label class="tpLine"><input type="checkbox" id="trSnap" ${freeMove?'':'checked'}> Snap <span>(off = corners go anywhere)</span></label>
-  <div class="tpRow"><button class="btn small" data-a="vReset">↺ Reset shape</button></div>`;}
+  `;}
  if(tool==='pixel'){const M=[['pen','✏️ Pen'],['erase','🧽 Eraser'],['fill','🪣 Fill'],['pick','💧 Pick']];
   h+=`<div class="tpNote" style="margin:0 0 6px">Click and drag on any side of your blocks to paint pixels on it.</div>
   <div class="tpRow"><input type="color" id="pxCol" value="${hex(paintColor)}" style="width:44px;height:32px;padding:0;border:0;background:none">${pxRecent.map(c=>`<button class="btn small" data-a="pc${c}" style="width:26px;height:26px;padding:0;background:${hex(c)}" title="${hex(c)}"></button>`).join('')}</div>
@@ -2160,6 +2224,7 @@ function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode
  if(SEL_TOOLS.has(tool)||tool==='paint')h+=`<div class="tpRow">${SEL_TOOLS.has(tool)?'<button class="btn small" data-a="all">Select all</button><button class="btn small" data-a="none">Clear</button>':''}${document.body.classList.contains('touch')?`<button class="btn small${boxMode?' primary':''}" data-a="boxm">▭ Box</button>`:''}</div>`;
  el.innerHTML=h;
  const num=id=>{const v=parseFloat($(id).value);return Number.isFinite(v)?v:NaN;};
+ el.querySelectorAll('[data-v]').forEach(bt=>bt.onclick=()=>vtxAct(bt.dataset.v));
  el.querySelectorAll('[data-b]').forEach(bt=>bt.onclick=()=>{const a=bt.dataset.b,L2=[...sel],B=L2.filter(isBindable),I=L2.filter(b=>BLOCKS[b.type].input);
   if(a==='key'){bindWait=true;renderToolPanel();}
   else if(a==='unkey'){editBlocks(B,b=>xset(b,'key',null));toast('Key cleared',1000);renderToolPanel();}
@@ -2170,7 +2235,7 @@ function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode
   else if(a[0]==='m'&&a.length===3)moveSel(a[1]==='x'?(a[2]==='+'?st:-st):0,a[1]==='y'?(a[2]==='+'?st:-st):0,a[1]==='z'?(a[2]==='+'?st:-st):0);
   else if(a==='ry'||a==='rx'||a==='rz')rotSel(a[1]);else if(a==='dup')dupSel();else if(a==='del'){const L=need();if(L)deleteBlocks(L);}
   else if(a==='all'){sel.clear();for(const b of plot.blocks)if(mine(b))sel.add(b);drawSel();}else if(a==='none'){sel.clear();drawSel();}
-  else if(a==='vReset'){const b=vtxBlock();if(b&&b.v){b.v=null;plot.refreshBlock(b);netBatch({[b.bid]:blockData(b)});afterEdit();}}
+  else if(a==='vReset')vtxAct('reset');
   else if(a.startsWith('pm')){pxMode=a.slice(2);renderToolPanel();}else if(a.startsWith('ps')){pxSize=+a.slice(2);renderToolPanel();}else if(a.startsWith('pr')){pxSetRes(+a.slice(2));}
   else if(a.startsWith('pc')){paintColor=+a.slice(2);syncColorUI();renderToolPanel();}
   else if(a==='pxAll')pxChange((b,c)=>{const src=c.faces[pxLastF];for(let f=0;f<6;f++)if(f!==pxLastF)c.faces[f]=src.slice();});
@@ -2461,7 +2526,7 @@ addEventListener('blur',()=>{keys.clear();rmb=false;lcam=null;});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('mousedown',e=>{if(!started)return;canvas.focus();
  if(e.button===0){if(cam.fp&&!locked){reqLock();return;}
- if(vtxG.visible&&!locked){setNDC(e.clientX,e.clientY);const gp=gizmo.visible?gzPick():null;if(gp&&gzStart(gp))return;const vi=vtxPick();if(vi>=0){vSel=vi;renderToolPanel();snd('click',.2);return;}}
+ if(vtxG.visible&&!locked){setNDC(e.clientX,e.clientY);const gp=gizmo.visible?gzPick():null;if(gp&&gzStart(gp))return;const vi=vtxPick();if(vi>=0){if(e.shiftKey){vS=vS.includes(vi)?vS.filter(x=>x!==vi):[...vS,vi];}else if(!vS.includes(vi))vS=[vi];vSel=vS.length?vS[vS.length-1]:-1;renderToolPanel();snd('click',.2);if(!e.shiftKey)vtxStart(vi);return;}}
  if(tool==='pixel'&&mode==='build'&&!player.seat&&!locked){setNDC(e.clientX,e.clientY);pxDown();return;}if(gizmo.visible&&!locked){setNDC(e.clientX,e.clientY);const gp=gzPick();if(gp&&gzStart(gp))return;}
  if(mode==='build'&&BOX_TOOLS.has(tool)&&!player.seat&&!locked){dragStart(e.clientX,e.clientY,e.shiftKey,e.altKey);return;}
  if(tool==='hand'&&!cam.fp&&!locked){lcam={x:e.clientX,y:e.clientY,shift:e.shiftKey,moved:false};canvas.style.cursor='grabbing';return;}
@@ -2685,7 +2750,7 @@ function netFrame(dt){
 function netLaunch(s,data){if(!NET.on)return;NET.boatVer=1+Math.floor(Math.random()*1e9);NET.boatN=data.length;NET.goneLen=-1;
  NET.F.set(NET.R('boats/'+NET.uid),{v:NET.boatVer,d:data}).catch(()=>{});}
 function netEndBoat(){NET.boatVer=0;if(NET.on)NET.F.remove(NET.R('boats/'+NET.uid)).catch(()=>{});}
-const blockData=b=>({t:b.type,s:b.shape,p:b.pos.toArray().map(r4),z:b.size.toArray().map(r4),r:b.rot.slice(),c:b.color,o:b.o||PID,...(b.x?{x:b.x}:{}),...(b.v?{v:b.v}:{}),...(b.px?{px:b.px}:{}),...(b.on?{on:1}:{})});
+const blockData=b=>({t:b.type,s:b.shape,p:b.pos.toArray().map(r4),z:b.size.toArray().map(r4),r:b.rot.slice(),c:b.color,o:b.o||PID,...(b.x?{x:b.x}:{}),...(b.m?{m:b.m}:{}),...(b.v?{v:b.v}:{}),...(b.px?{px:b.px}:{}),...(b.on?{on:1}:{})});
 const plotPath=()=>'plots/'+(NET.leader||NET.uid)+'/b';
 function netWriteBlock(b){if(NET.on&&b)NET.F.set(NET.R(plotPath()+'/'+b.bid),blockData(b)).catch(()=>{});}
 function netRemoveBlock(b){if(NET.on&&b)NET.F.remove(NET.R(plotPath()+'/'+b.bid)).catch(()=>{});}
@@ -2697,9 +2762,9 @@ function subscribePlot(){unsubPlot();const F=NET.F,base=NET.R(plotPath());
 function plotLocalChanged(){plot.recompute();plot.dirty=false;renderBlocksPanel();persist();if(sel.size)drawSel();}
 function plotNetSet(bid,d){if(!d||!BLOCKS[d.t]||!Array.isArray(d.p))return;const b=plot.blocks.find(x=>x.bid===bid);
  if(!b){plot.addBlock({...d,bid});plotLocalChanged();return;}
- const cur=JSON.stringify(blockData(b)),nw=JSON.stringify({t:d.t,s:d.s||'block',p:d.p,z:d.z||[1,1,1],r:d.r||[0,0,0],c:d.c,o:d.o||PID,...(d.x?{x:d.x}:{}),...(Array.isArray(d.v)?{v:d.v}:{}),...(d.px?{px:d.px}:{}),...(d.on?{on:1}:{})});if(cur===nw)return;
+ const cur=JSON.stringify(blockData(b)),nw=JSON.stringify({t:d.t,s:d.s||'block',p:d.p,z:d.z||[1,1,1],r:d.r||[0,0,0],c:d.c,o:d.o||PID,...(d.x?{x:d.x}:{}),...(Array.isArray(d.v)?{v:d.v}:{}),...(d.m?{m:d.m}:{}),...(d.px?{px:d.px}:{}),...(d.on?{on:1}:{})});if(cur===nw)return;
  b.on=b.type==='balloon'&&!!d.on;
- b.x=d.x&&typeof d.x==='object'?{...d.x}:null;b.v=Array.isArray(d.v)&&d.v.length===24?d.v.map(Number):null;b.px=d.px&&typeof d.px==='object'?JSON.parse(JSON.stringify(d.px)):null;b._pxc=null;b.pos.set(...d.p);b.size.set(...(d.z||[1,1,1]));b.rot=(d.r||[0,0,0]).slice();b.color=d.c;if(!BLOCKS[b.type].fixed)b.shape=d.s||'block';plot.refreshBlock(b);plotLocalChanged();}
+ b.x=d.x&&typeof d.x==='object'?{...d.x}:null;b.v=Array.isArray(d.v)&&d.v.length===24?d.v.map(Number):null;b.m=cleanMesh(d.m);b.px=d.px&&typeof d.px==='object'?JSON.parse(JSON.stringify(d.px)):null;b._pxc=null;b.pos.set(...d.p);b.size.set(...(d.z||[1,1,1]));b.rot=(d.r||[0,0,0]).slice();b.color=d.c;if(!BLOCKS[b.type].fixed)b.shape=d.s||'block';plot.refreshBlock(b);plotLocalChanged();}
 function plotNetRemove(bid){const b=plot.blocks.find(x=>x.bid===bid);if(!b)return;plot.removeBlock(b);if(b.o===PID){{const cst=costOf(b);profile.inv[b.type]+=cst;lend(b.type,-cst);}}plotLocalChanged();}
 function silentClearPlot(){for(const b of plot.blocks.slice())plot.removeBlock(b);plot.dirty=false;}
 // ---- teams ----
@@ -2926,7 +2991,7 @@ if(matchMedia('(pointer:coarse)').matches||'ontouchstart' in window){document.bo
  canvas.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});   // (stops the browser also sending a mouse click)
  const tp=new Map();let pinch=0;
  canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;
-  if(vtxG.visible&&!tp.size){setNDC(e.clientX,e.clientY);const gp=gizmo.visible?gzPick():null;if(gp&&gzStart(gp)){gdrag.pid=e.pointerId;return;}const vi=vtxPick();if(vi>=0){vSel=vi;renderToolPanel();return;}}
+  if(vtxG.visible&&!tp.size){setNDC(e.clientX,e.clientY);const gp=gizmo.visible?gzPick():null;if(gp&&gzStart(gp)){gdrag.pid=e.pointerId;return;}const vi=vtxPick();if(vi>=0){vS=vS.includes(vi)?vS.filter(x=>x!==vi):[...vS,vi];vSel=vS.length?vS[vS.length-1]:-1;renderToolPanel();return;}}   // (on touch, tapping adds / removes a corner)
   if(tool==='pixel'&&mode==='build'&&!tp.size&&!player.seat){setNDC(e.clientX,e.clientY);pxDown();pxStroke.pid=e.pointerId;return;}
   if(gizmo.visible&&!tp.size){setNDC(e.clientX,e.clientY);const gp=gzPick();if(gp&&gzStart(gp)){gdrag.pid=e.pointerId;return;}}if(boxMode&&mode==='build'&&BOX_TOOLS.has(tool)&&!tp.size){setNDC(e.clientX,e.clientY);drag={x:e.clientX,y:e.clientY,shift:true,box:false,pid:e.pointerId};return;}try{canvas.setPointerCapture(e.pointerId);}catch(_){}tp.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now()});setNDC(e.clientX,e.clientY);
   if(tp.size===2){const[a,b]=[...tp.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y);}});
@@ -2938,7 +3003,7 @@ if(matchMedia('(pointer:coarse)').matches||'ontouchstart' in window){document.bo
   if(!p.moved&&performance.now()-p.t<400&&!tp.size){setNDC(p.sx,p.sy);updateHover();useTool(SEL_TOOLS.has(tool));}};
  canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',e=>tp.delete(e.pointerId));
 }
-if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))window.__bb={clickBlock,PL,INS,get bindWait(){return bindWait},TR,openTreasure,reportHit,flashing,renderer,rebuildBatch,get vSel(){return vSel},slots,pxDecode,vtxStart,vtxMove,vtxEnd,setTool,get tool(){return tool},HZ,vtxG,hazardsStep,sel,drawSel,ROCKS,hitRock,useTool,setPlotSlot,camera,canvas,gizmo,get gdrag(){return gdrag},get profile(){return profile;},plot,player,run,launch,endRun,THEMES,BLOCKS,structures,cam,NET,get mode(){return mode;},ACCD,flushAcc,placeDesign,clearPlot,joints,get suspPend(){return suspPend},setCur:k=>{curType=k;},get hover(){return hover},get started(){return started},pickBuild,updateHover,renderToolPanel,deleteBlocks};
+if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))window.__bb={vtxAct,meshOf,get vS(){return vS},set vS(x){vS=x},vtxShift:(b,idx,d)=>vtxShift({b,idx,m0:vClone(meshOf(b)),key:''},new V3(...d)),clickBlock,PL,INS,get bindWait(){return bindWait},TR,openTreasure,reportHit,flashing,renderer,rebuildBatch,get vSel(){return vSel},slots,pxDecode,vtxStart,vtxMove,vtxEnd,setTool,get tool(){return tool},HZ,vtxG,hazardsStep,sel,drawSel,ROCKS,hitRock,useTool,setPlotSlot,camera,canvas,gizmo,get gdrag(){return gdrag},get profile(){return profile;},plot,player,run,launch,endRun,THEMES,BLOCKS,structures,cam,NET,get mode(){return mode;},ACCD,flushAcc,placeDesign,clearPlot,joints,get suspPend(){return suspPend},setCur:k=>{curType=k;},get hover(){return hover},get started(){return started},pickBuild,updateHover,renderToolPanel,deleteBlocks};
 </script>
 <noscript>This game needs JavaScript.</noscript>
 </body>

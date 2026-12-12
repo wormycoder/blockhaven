@@ -11,6 +11,15 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.79", date: "2026-12-12", title: "Blockbench-style Vertex tool",
+    changes: [
+      "🔺 The Vertex tool is a real shape editor now. Click a corner to pick it, Shift+Click to pick more, then drag the arrows (or a dot) to move them all.",
+      "✂ Split puts a new corner in the middle of each picked edge. Merge squashes picked corners into one. Copy and Paste duplicate corners and their faces.",
+      "◼ Make a face through 3 to 8 picked corners, Extrude pulls faces out, Flip turns them inside out, and you can delete corners or faces.",
+      "⌨ Keys: Ctrl+C / Ctrl+V, X split, E extrude, F face, M merge, Delete removes corners. Works on blocks, wedges, corners and cylinders.",
+    ],
+  },
+  {
     v: "3.78", date: "2026-12-12", title: "Motor heads fixed",
     changes: [
       "🚤 The Boat Motor and Turbo Motor heads have straight sides and a flat bottom now, with just the top rounded off, like the real ones.",
