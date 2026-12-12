@@ -11,6 +11,13 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.60", date: "2026-12-11", title: "A spawn island that isn't flat",
+    changes: [
+      "⛰️ The spawn island has real hills now: two big grassy hills with ramps up and trees on top, rocky ridges at the edges, little dunes you can run over between the plots, boulders and palm trees everywhere.",
+      "🟨 The isolation wall is yellow.",
+    ],
+  },
+  {
     v: "3.59", date: "2026-12-11", title: "Build a Boat: huge plots, jetpack, shift lock and way less lag",
     changes: [
       "📐 Every plot is twice as big each way: 96 wide and 200 long. The island grew to fit, with palm trees, beach umbrellas and a tent in each team's color.",

@@ -593,6 +593,12 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.60: a spawn island that isn't flat
+
+- `hill()` in `games/boat.html` (next to the palm code) builds a stepped hill: terraces that shrink as they rise, a ramp up each one, trees and boulders on top. Hills sit in the free ground south of the plots; the dunes (`addBox` + two `addRamp`) sit in the gaps between plot rows. Keep new terrain away from the plots, the lagoon and the spawn spots at the outer end of each plot.
+- The isolation wall color is `0xfacc15` in `isoWallFor`.
+- `database.rules.json` did not change.
+
 ## v3.59: Build a Boat, bigger and smoother
 
 - **Plots are 96 x 200** (`ZONE_MIN/ZONE_MAX`, `SLOTS`, `IX`, `IZ0`, `LAGOON_Z0` in `games/boat.html`). The island, paths, rims, tents and the isolation walls all follow these numbers. `database.rules.json` does not limit block positions, so it did not change.
