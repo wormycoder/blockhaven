@@ -429,7 +429,7 @@ const BLOCKS={
  neon:{name:'Neon',color:0x39ff9a,dens:0.5,hp:5,price:10,neon:1,desc:'It glows! Pretty tough, too.'},
  gold:{name:'Gold',color:0xffc93c,dens:0.9,hp:9,price:60,metal:1,desc:'The strongest material. Very heavy.'},
  seat:{seat:1,name:'Seat',color:0x2f6fe0,dens:0.5,hp:3,price:40,fixed:1,special:1,icon:'💺',desc:'Sit to drive with WASD.'},
- motor:{name:'Motor',color:0xff9f1c,dens:0.7,hp:3,price:45,fixed:1,special:1,motor:1,pow:1,icon:'⚙️',desc:'Pushes the way it faces while driving.'},
+ motor:{name:'Boat Motor',color:0xa11d22,dens:0.7,hp:3,price:45,fixed:1,special:1,motor:1,pow:1,icon:'⚙️',desc:'Pushes the way it faces while driving.'},
  cannon:{name:'Cannon',color:0x2b2b2b,dens:0.8,hp:3,price:70,fixed:1,special:1,icon:'💣',desc:'Fires cannonballs.'},
  balloon:{name:'Balloon',color:0xffffff,dens:0.3,hp:1,price:20,fixed:1,fsize:1/3,scal:1,special:1,icon:'🎈',desc:'Click it to let a balloon out (F in a seat = all of them). Each one out lifts 3 weight. Make it bigger with the Scale tool to lift more.'},
  tnt:{name:'TNT',color:0xd8352f,dens:0.6,hp:1,price:15,fixed:1,special:1,icon:'🧨',desc:'Explodes when broken.'},
@@ -439,7 +439,7 @@ const BLOCKS={
  pontoon:{name:'Pontoon',color:0xfde047,dens:0.08,hp:3,price:18,desc:'Floats like crazy. Holds up heavy boats.'},
  spike:{name:'Spike',color:0x9ca3af,dens:0.8,hp:8,price:55,fixed:1,special:1,ram:4,icon:'🔱',desc:'Points forward. Rams rocks and boats 4× harder.'},
  obsidian:{name:'Obsidian',color:0x2a1d3d,dens:0.95,hp:8,price:45,desc:'Tough, dense armor. Very heavy.'},
- turbo:{name:'Turbo',color:0xf97316,dens:0.75,hp:4,price:120,fixed:1,special:1,motor:1,pow:2.2,icon:'🚀',desc:'A motor with 2.2× the push.'},
+ turbo:{name:'Turbo Motor',color:0xe5e7eb,dens:0.75,hp:4,price:120,fixed:1,special:1,motor:1,pow:2.2,icon:'🚀',desc:'A motor with 2.2× the push.'},
  diamond:{name:'Titanium',color:0xc9ced6,dens:0.7,hp:7,price:40,metal:1,desc:'Strong and lighter than gold. Great armor.'},   // (was "Diamond": the real game has Titanium)
  brick:{name:'Brick',color:0xa34a3a,dens:0.8,hp:5,price:7,desc:'Classic walls. Tough.'},
  concrete:{name:'Concrete',color:0x9a9a95,dens:0.85,hp:5,price:7,desc:'Roads and platforms. Tough and heavy.'},
@@ -602,6 +602,7 @@ const plainCache=new Map();
 function plainMat(color,o){const k=color+(o?JSON.stringify(o):'');let m=plainCache.get(k);if(!m){m=new THREE.MeshStandardMaterial(Object.assign({color,roughness:.85},o||{}));plainCache.set(k,m);}return m;}
 const tntMat=new THREE.MeshStandardMaterial({map:tntTex,roughness:.7});
 function part(geo,mat,sx,sy,sz,x,y,z,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.scale.set(sx,sy,sz);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=m.receiveShadow=true;return m;}
+const MOTOR_G={cow:new THREE.CylinderGeometry(.5,.56,1,8),shaft:new THREE.CylinderGeometry(.5,.3,1,4),hub:new THREE.IcosahedronGeometry(.5,0),blade:new THREE.OctahedronGeometry(.5,0),fin:new THREE.ConeGeometry(.5,1,4)};
 const _spCache=new Map();
 function mergeSpecial(g,type,color){
  if(Object.keys(g.userData).length)return g;   // (parts that move or glow, like wheels and engines, stay separate)
@@ -669,8 +670,13 @@ function makeSpecialRaw(type,color){
    part(DG.cone,new THREE.MeshBasicMaterial({color:0xfff7cc,transparent:true,opacity:.9,depthWrite:false}),.18,sup?.8:.55,.18,0,0,sup?.4:.28,HPI));
   fl.visible=false;g.add(fl);g.userData.flame=fl;return g;}
  if(type==='seat'){g.add(part(SG.box,plainMat(0x6b4a2b),1,.4,1,0,-.3,0),part(SG.box,blockMat('plastic',color),.92,.12,.92,0,-.04,0),part(SG.box,blockMat('plastic',color),1,.85,.18,0,.32,.41));}
- else if(type==='motor'){g.add(part(SG.box,plainMat(0x3b3f45,{roughness:.5,metalness:.4}),.8,.8,.8,0,0,-.05),part(SG.cyl,plainMat(0x222222),.36,.2,.36,0,0,.42,HPI));
-  const p=new THREE.Group();p.position.set(0,0,.52);p.add(part(SG.box,blockMat('plastic',color),.13,.98,.05,0,0,0),part(SG.box,blockMat('plastic',color),.98,.13,.05,0,0,0));g.add(p);g.userData.prop=p;}
+ else if(type==='motor'){   // 🚤 the real Boat Motor: its red head fills the block, and the navy shaft and grey 4-blade propeller hang below (about 1.3x a player's height in all)
+  const F={flatShading:true,roughness:.55},cow=plainMat(color,F),navy=plainMat(0x1b2436,F),grey=plainMat(0x9ca3af,{flatShading:true,roughness:.4,metalness:.3});
+  g.add(part(MOTOR_G.cow,cow,1.04,.62,.9,0,0,0),part(MOTOR_G.cow,cow,.86,.16,.74,0,.36,0));
+  g.add(part(MOTOR_G.shaft,navy,.62,.9,.5,0,-.74,.04,-.08,Math.PI/4,0),part(MOTOR_G.shaft,navy,.3,.45,.26,0,-1.38,.14,-.15,Math.PI/4,0));
+  const pr=new THREE.Group();pr.position.set(0,-1.62,.3);pr.add(part(MOTOR_G.hub,grey,.34,.34,.4,0,0,0));
+  for(let i=0;i<4;i++){const bl=new THREE.Group();bl.rotation.z=i*Math.PI/2+.3;bl.add(part(MOTOR_G.blade,grey,.42,.58,.08,0,.38,0,0,.45,0));pr.add(bl);}
+  g.add(pr);g.userData.prop=pr;}
  else if(type==='cannon'){g.add(part(SG.box,plainMat(0x5b3a1e),1,.34,1,0,-.33,0),part(SG.box,plainMat(0x4a2f18),.16,.46,.62,-.32,-.05,.05),part(SG.box,plainMat(0x4a2f18),.16,.46,.62,.32,-.05,.05),
   part(SG.cyl,blockMat('metal',color),.42,1.12,.42,0,.1,-.14,HPI),part(SG.cyl,blockMat('metal',color),.52,.14,.52,0,.1,-.66,HPI),part(SG.sph,blockMat('metal',color),.44,.44,.44,0,.1,.38));}
  else if(type==='balloon'){const s=1/3;g.add(part(SG.box,plainMat(color,{roughness:.6}),s,s,s,0,0,0));
@@ -679,9 +685,15 @@ function makeSpecialRaw(type,color){
    part(DG.cone,plainMat(color),.16,.18,.16,0,s/2+1.75,0,Math.PI));bal.visible=false;g.add(bal);g.userData.balG=bal;}
  else if(type==='spike'){g.add(part(SG.box,blockMat('metal',0x6b7280),1,1,.3,0,0,.35),part(DG.cone,blockMat('metal',color),.78,.95,.78,0,0,-.12,-HPI));
   for(const[x,y]of[[-.3,-.3],[.3,-.3],[-.3,.3],[.3,.3]])g.add(part(DG.cone,blockMat('metal',color),.22,.4,.22,x,y,.05,-HPI));}
- else if(type==='turbo'){g.add(part(SG.box,plainMat(0x7c2d12,{roughness:.45,metalness:.4}),.86,.86,.86,0,0,-.05),part(SG.box,blockMat('plastic',color),.9,.18,.9,0,.3,-.05),
-  part(SG.cyl,plainMat(0x1c1917),.5,.26,.5,0,0,.44,HPI),part(SG.cyl,new THREE.MeshBasicMaterial({color:0xffb347}),.32,.05,.32,0,0,.58,HPI));
-  const p=new THREE.Group();p.position.set(0,0,.6);for(let i=0;i<3;i++)p.add(part(SG.box,blockMat('plastic',0xfde047),.14,1.05,.05,0,0,0,0,0,i*Math.PI/3));g.add(p);g.userData.prop=p;}
+ else if(type==='turbo'){   // 🚤 the real Turbo motor: a white head with a red stripe and red fins fills the block; a red and navy shaft and two spiky propellers hang below
+  const F={flatShading:true,roughness:.5},cow=plainMat(color,F),red=plainMat(0xa11d22,F),navy=plainMat(0x1b2436,F),grey=plainMat(0xb4bac3,{flatShading:true,roughness:.4,metalness:.3});
+  g.add(part(MOTOR_G.cow,cow,1.06,.64,.92,0,0,0),part(MOTOR_G.cow,red,1.09,.13,.95,0,.02,0),part(MOTOR_G.cow,cow,.88,.14,.76,0,.38,0));
+  for(const sx of[-1,1])g.add(part(MOTOR_G.fin,red,.14,.6,.14,sx*.55,.06,.18,HPI*.85,0,-sx*.55));
+  g.add(part(MOTOR_G.fin,red,.14,.5,.14,0,.44,.3,HPI*.7,0,0));
+  g.add(part(SG.box,red,.42,1.05,.36,-.06,-.78,0),part(SG.box,navy,.22,.75,.3,.16,-.92,.1));
+  const props=[];for(const sx of[-1,1]){const pr=new THREE.Group();pr.position.set(sx*.24,-1.5,.24);pr.add(part(MOTOR_G.hub,grey,.2,.2,.26,0,0,0));
+   for(let i=0;i<5;i++){const bl=new THREE.Group();bl.rotation.z=i*Math.PI*2/5;bl.add(part(MOTOR_G.fin,grey,.12,.36,.05,0,.22,0,0,.4,0));pr.add(bl);}g.add(pr);props.push(pr);}
+  g.userData.props=props;g.userData.prop=props[0];}
  else if(type==='tnt'){const m=part(SG.box,tntMat,1,1,1,0,0,0);g.add(m);const e=new THREE.LineSegments(EDGES.block,edgeMat);e.raycast=noop;m.add(e);}
  return g;
 }
@@ -2862,7 +2874,7 @@ function frame(t){requestAnimationFrame(frame);let dt=Math.min(.1,(t-last)/1000)
  drawSprings();for(const j of joints){const u=j.jb.obj&&j.jb.obj.userData;if(u&&u.turn)u.turn.rotation.y=j.jb.sAng||0;}
  for(const s of structures){if(!s.dynamic||!s.nWheel)continue;for(const b of s.blocks){const u=b.obj&&b.obj.userData;if(!u||!u.spinG)continue;u.spinG.rotation.x-=(b.wV||0)/(.5*(BLOCKS[b.type].fsize||1))*dt;u.steerG.rotation.y=b.wSt||0;}}
  for(const s of structures){const FS=s.fam||s,on=s.dynamic&&!!FS.driver&&FS.throttle>0,ba=s.dynamic&&!!s._bAct;if(!on&&!ba&&!s.flamesOn)continue;s.flamesOn=on||ba;for(const b of s.blocks){const f=b.obj&&b.obj.userData.flame;if(f){const v=s.dynamic&&(b.x&&(b.x.key||b.x.src)?!!b.act:on);f.visible=v;if(v)f.scale.set(1,1,.75+Math.random()*.5);}}}
- for(const s of structures){if(!s.dynamic||!s.driver||!s.throttle)continue;for(const b of s.blocks)if(BLOCKS[b.type].motor&&b.obj.userData.prop)b.obj.userData.prop.rotation.z+=dt*30*s.throttle*BLOCKS[b.type].pow;}
+ for(const s of structures){if(!s.dynamic||!s.driver||!s.throttle)continue;for(const b of s.blocks)if(BLOCKS[b.type].motor&&b.obj.userData.prop){const u=b.obj.userData,da=dt*30*s.throttle*BLOCKS[b.type].pow;if(u.props)for(const q of u.props)q.rotation.z+=da;else u.prop.rotation.z+=da;}}
  netFrame(dt);
  waterTex.offset.x+=dt*.004;waterTex.offset.y+=dt*.006;riverTex.offset.y+=dt*.22;waterNrm.offset.x-=dt*.012;waterNrm.offset.y+=dt*.009;riverNrm.offset.y+=dt*.22;fx.step(dt);updateGizmo();updateVtx();isoCheck(dt);treasureStep(dt);flashStep(dt);batchStep();bindStep(dt);hazardsStep(Math.min(dt,.1));
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){scene.remove(p.m);parts.splice(i,1);continue;}p.v.y-=G*p.g*dt;p.m.position.addScaledVector(p.v,dt);p.m.scale.setScalar(p.s*Math.min(1,p.life/p.max*1.5));p.m.rotation.x+=dt*5;}

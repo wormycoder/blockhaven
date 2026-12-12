@@ -11,6 +11,13 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.77", date: "2026-12-12", title: "Real-looking boat motors",
+    changes: [
+      "🚤 The Boat Motor looks like Build a Boat's: a red head that fills the block, with a dark navy shaft and a grey 4-blade propeller hanging below it (about 1.3 times your height in all).",
+      "🚤 The Turbo Motor too: a white head with a red stripe and red fins, a red and navy shaft, and two spiky propellers. Both propellers spin when you drive.",
+    ],
+  },
+  {
     v: "3.76", date: "2026-12-11", title: "Bigger portals",
     changes: [
       "🌀 Portals are 4 blocks across now, about twice as tall as you, like the real ones.",
