@@ -749,7 +749,50 @@ function signPlane(title,sub,col,w,h){const t=canvasTex(512,256,(g)=>{g.fillStyl
   g.fillStyle='#ffd23f';fit(title,92,440);g.fillText(title,256,100);g.fillStyle=col;fit(sub,54,440);g.fillText(sub,256,186);});
  return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,roughness:.6,side:THREE.DoubleSide}));}
 // 🌳 scenery on top of the canyon walls, different for every stage. These are only meshes (not "statics"), so nothing collides with them.
-const ROOF_TREES=[];
+// 🏛️ the roofs over the stages: each theme has its own look, and its own supports from the cliff tops up to the roof.
+// Everything goes through sup() into one InstancedMesh per shape + color (buildSup), so hundreds of pieces cost a few draw calls.
+const ROOF_LOOK={
+ trees:{under:0x4a3424,canopy:[0x2c5526,0x3a6b30],geo:'rock'}, rocks:{under:0x5c5248,canopy:[0x4d7c0f,0x6f6a64],geo:'rock'},
+ pines:{under:0x3d2f22,canopy:[0x24502a,0x2f6a33],geo:'cone'}, snow:{under:0x9fb3c8,canopy:[0xf8fafc,0xdbeafe],geo:'cone'},
+ scrap:{under:0x3f3b37,canopy:[0x57534e,0x8a5a3c],geo:'box'}, palms:{under:0xc9a46a,canopy:[0xfb7185,0x22c55e],geo:'rock'},
+ lava:{under:0x1c1917,canopy:[0x292524,0x44403c],geo:'rock'}, pirate:{under:0x8a6a44,canopy:[0x2f9e44,0x45b95a],geo:'rock'},
+ boulders:{under:0x4a4540,canopy:[0x57534e,0x78716c],geo:'rock'}, crystal:{under:0x1e1b4b,canopy:[0xa78bfa,0x67e8f9],geo:'oct',glow:1},
+};
+const SUP=new Map(),SUPG={box:()=>GEOM.block,cyl:()=>new THREE.CylinderGeometry(.5,.5,1,8),hex:()=>new THREE.CylinderGeometry(.5,.5,1,6),cone:()=>new THREE.ConeGeometry(.5,1,7),rock:()=>new THREE.DodecahedronGeometry(.5,0),oct:()=>new THREE.OctahedronGeometry(.5,0),ico:()=>new THREE.IcosahedronGeometry(.5,0)};
+function sup(g,c,o,x,y,z,sx,sy,sz,rx=0,ry=0,rz=0){const k=g+'|'+c+'|'+(o?JSON.stringify(o):'');let e=SUP.get(k);if(!e)SUP.set(k,e={g,c,o,L:[]});e.L.push([x,y,z,sx,sy,sz,rx,ry,rz]);}
+// a beam from point a to point b (y up), w thick
+function supBeam(g,c,o,ax,ay,az,bx,by,bz,w){const dx=bx-ax,dy=by-ay,dz=bz-az,len=Math.hypot(dx,dy,dz),o3=new THREE.Object3D();o3.position.set((ax+bx)/2,(ay+by)/2,(az+bz)/2);
+ o3.quaternion.setFromUnitVectors(new V3(0,1,0),new V3(dx/len,dy/len,dz/len));const e=new THREE.Euler().setFromQuaternion(o3.quaternion);sup(g,c,o,o3.position.x,o3.position.y,o3.position.z,w,len,w,e.x,e.y,e.z);}
+function buildSup(){const o=new THREE.Object3D(),geos={};for(const e of SUP.values()){const geo=geos[e.g]||(geos[e.g]=SUPG[e.g]()),mat=plainMat(e.c,Object.assign({roughness:.8},e.o||{})),im=new THREE.InstancedMesh(geo,mat,e.L.length);
+  e.L.forEach((v,j)=>{o.position.set(v[0],v[1],v[2]);o.scale.set(v[3],v[4],v[5]);o.rotation.set(v[6],v[7],v[8]);o.updateMatrix();im.setMatrixAt(j,o.matrix);});
+  im.castShadow=false;im.receiveShadow=true;im.frustumCulled=false;im.raycast=noop;im.userData.noLod=true;scene.add(im);}SUP.clear();}
+function roofSupports(T,s,z0,z1,lv){const R=rng(700+s*19),y0=lv+CLIFF_H+.8,y1=lv+ROOF_Y,H=y1-y0,d=T.deco;
+ for(let i=0;i<5;i++)for(const sx of[-1,1]){const z=z0+22+i*44,px=sx*(RIVER_HALF+7),inner=sx*(RIVER_HALF-3);
+  if(d==='trees'||d==='pines'){const bark=d==='pines'?0x5b3a21:0x6b4423,r=d==='pines'?2.4:3.2;
+   sup('cyl',bark,null,px,y0+H/2,z,r*2,H,r*2);
+   for(let k=0;k<3;k++){const a=k/3*Math.PI*2+R();supBeam('cyl',bark,null,px+Math.cos(a)*r*.6,y0+3,z+Math.sin(a)*r*.6,px+Math.cos(a)*r*2.2,y0,z+Math.sin(a)*r*2.2,1.4);}   // (roots)
+   if(d==='trees'){for(const t of[.55,.75]){const bx=px-sx*(4+R()*3),by=y0+H*t+5;supBeam('cyl',bark,null,px,y0+H*t,z,bx,by,z+(R()-.5)*6,1.2);sup('ico',0x3a7d30,null,bx,by+1,z,7,5,7,0,R()*3,0);}
+    for(let k=0;k<4;k++)sup('box',0x3f8a35,null,inner+sx*(R()*6),y1-6-R()*6,z+(R()-.5)*30,.35,10+R()*12,.35);}   // (vines hanging from the roof)
+   else for(let k=0;k<5;k++){const t=k/5,w=10-6*t;sup('cone',k%2?0x24502a:0x2f6a33,null,px,y0+H*(.25+t*.68),z,w,9,w,0,R()*3,0);}}
+  else if(d==='rocks'||d==='boulders'){let y=y0;while(y<y1-2){const sz=6+R()*4+(d==='boulders'?2:0);sup('rock',R()<.5?T.rock:T.wall,null,px+(R()-.5)*2,y+sz*.4,z+(R()-.5)*2,sz,sz*.85,sz,R()*3,R()*3,R()*3);y+=sz*.7;}
+   sup('rock',T.rock,null,px-sx*5,y0+2,z+4,5,4,5,R()*3,R()*3,0);}
+  else if(d==='snow'){sup('cyl',0xbfe9ff,{transparent:true,opacity:.85,roughness:.1},px,y0+H/2,z,5,H,5);sup('cone',0xe0f4ff,{roughness:.15},px,y0+2.5,z,8,5,8);sup('cone',0xe0f4ff,{roughness:.15},px,y1-2.5,z,8,5,8,Math.PI,0,0);
+   for(let k=0;k<6;k++){const ix=sx*(R()*(RIVER_HALF+4)),h=4+R()*8;sup('cone',0xdff4ff,{transparent:true,opacity:.9,roughness:.1},ix,y1-h/2,z+(R()-.5)*40,1.4,h,1.4,Math.PI,0,0);}}   // (icicles)
+  else if(d==='scrap'){for(const dz of[-2.6,2.6])sup('box',0x6b7280,{metalness:.5,roughness:.45},px,y0+H/2,z+dz,1.2,H,1.2);
+   for(let y=y0;y<y1-4;y+=8){supBeam('box',0x8a5a3c,{metalness:.4,roughness:.6},px,y,z-2.6,px,y+8,z+2.6,.7);supBeam('box',0x8a5a3c,{metalness:.4,roughness:.6},px,y,z+2.6,px,y+8,z-2.6,.7);sup('box',0x6b7280,{metalness:.5,roughness:.45},px,y,z,1,1,6);}}
+  else if(d==='palms'){let x=px,y=y0;for(let k=0;k<6;k++){const h=H/6;sup('cyl',k%2?0xfb7185:0xf97316,null,x,y+h/2,z,4.4-k*.3,h+.6,4.4-k*.3);y+=h;}
+   for(let k=0;k<4;k++){const t=.2+k*.18,a=R()*6.28;supBeam('cyl',0xfb7185,null,px,y0+H*t,z,px+Math.cos(a)*6,y0+H*t+5,z+Math.sin(a)*6,1.1);sup('ico',0xfde047,null,px+Math.cos(a)*6,y0+H*t+5.5,z+Math.sin(a)*6,1.6,1.6,1.6);}}
+  else if(d==='lava'){sup('hex',0x1c1917,{roughness:.6},px,y0+H/2,z,6,H,6);for(let y=y0+4;y<y1-2;y+=7)sup('hex',0xff6a00,{emissive:0xff4d00,emissiveIntensity:1.2},px,y,z,6.3,.5,6.3);
+   for(let k=0;k<3;k++){const h=3+R()*5;sup('cone',0xff6a00,{emissive:0xff4d00,emissiveIntensity:1},sx*(R()*RIVER_HALF),y1-h/2,z+(R()-.5)*40,1.6,h,1.6,Math.PI,0,0);}}   // (magma drips)
+  else if(d==='pirate'){sup('cyl',0x7c4a1e,null,px,y0+H/2,z,2.4,H,2.4);sup('box',0x7c4a1e,null,px,y0+H*.68,z,1,1,14);sup('box',0xf5f0e1,{side:THREE.DoubleSide},px,y0+H*.68-6,z,.2,11,12);
+   supBeam('box',0x3b2a1a,null,px+sx*7,y0,z-5,px,y0+H*.68,z,.25);supBeam('box',0x3b2a1a,null,px+sx*7,y0,z+5,px,y0+H*.68,z,.25);   // (rope ladders)
+   sup('box',0x111111,null,px,y1-3,z,.2,4,6);}
+  else if(d==='crystal'){const c=R()<.5?0xa78bfa:0x67e8f9;sup('oct',c,{emissive:c,emissiveIntensity:.7,roughness:.15},px,y0+H/2,z,7,H+6,7,0,R(),0);
+   for(let k=0;k<4;k++){const a=R()*6.28,h=6+R()*8,cc=k%2?0xf0abfc:0xa78bfa;sup('oct',cc,{emissive:cc,emissiveIntensity:.7,roughness:.15},px+Math.cos(a)*5,y0+h*.35,z+Math.sin(a)*5,h*.35,h,h*.35,(R()-.5)*.6,0,(R()-.5)*.6);}}
+  // a brace from the support out to the roof's edge over the river, in the support's material
+  const bc={trees:0x6b4423,pines:0x5b3a21,rocks:T.wall,boulders:T.wall,snow:0xbfe9ff,scrap:0x6b7280,palms:0xfb7185,lava:0x1c1917,pirate:0x7c4a1e,crystal:0xa78bfa}[d]||0x6b4423;
+  supBeam(d==='scrap'?'box':'cyl',bc,d==='crystal'?{emissive:bc,emissiveIntensity:.5}:null,px,y1-16,z,inner,y1+.5,z,d==='scrap'?1.2:2);}
+}
 function decorate(T,s,z0,z1,y){const R=rng(500+s*31);
  const add=(geo,mat,sx,sy,sz,x,yy,z,rx=0,ry=0,rz=0)=>{const m=part(geo,mat,sx,sy,sz,x,yy,z,rx,ry,rz);scene.add(m);return m;};
  const M=(c,o)=>plainMat(c,o),wood=M(0x7a5230),leaf=[M(0x3f9e3a),M(0x4fb244),M(0x2f7d32)];
@@ -941,14 +984,16 @@ function buildWorld(){
   addBox(-CANYON,bed-8,z0,-RIVER_HALF,lv+CLIFF_H,z1,T.wall,{tex:T.wt});addBox(RIVER_HALF,bed-8,z0,CANYON,lv+CLIFF_H,z1,T.wall,{tex:T.wt});
   addBox(-CANYON,lv+CLIFF_H,z0,-RIVER_HALF,lv+CLIFF_H+.8,z1,T.top,{noCollide:true,tex:T.tt});addBox(RIVER_HALF,lv+CLIFF_H,z0,CANYON,lv+CLIFF_H+.8,z1,T.top,{noCollide:true,tex:T.tt});
   // ☁️ the roof: a floating forest high above the stage, like the real game's. It's solid (you bump into it) and casts no shadow, so the river stays bright
-  addBox(-CANYON-8,lv+ROOF_Y,z0+.5,CANYON+8,lv+ROOF_Y+ROOF_T*.6,z1-.5,0x5a3e2a,{shadow:false,tex:"cobble"});
-  addBox(-CANYON-8,lv+ROOF_Y+ROOF_T*.6,z0+.5,CANYON+8,lv+ROOF_Y+ROOF_T,z1-.5,0x2f5a2a,{shadow:false,tex:'grass'});
-  {const R2=rng(900+k*13);for(let x=-CANYON-4;x<=CANYON+4;x+=13)for(let z=z0+6;z<z1-4;z+=13){const s=9+R2()*7;ROOF_TREES.push([x+(R2()-.5)*6,lv+ROOF_Y+ROOF_T+s*.25,z+(R2()-.5)*6,s,s*.75,s,R2()*3,R2()<.5?0:1]);}}
+  // (no collision: boats and players pass through it. It's there to look like the real game and to mark "over the stage")
+  const RL=ROOF_LOOK[T.deco]||ROOF_LOOK.trees;
+  addBox(-CANYON-8,lv+ROOF_Y,z0+.5,CANYON+8,lv+ROOF_Y+ROOF_T*.6,z1-.5,RL.under,{shadow:false,tex:T.wt,noCollide:true});
+  addBox(-CANYON-8,lv+ROOF_Y+ROOF_T*.6,z0+.5,CANYON+8,lv+ROOF_Y+ROOF_T,z1-.5,T.top,{shadow:false,tex:T.tt,noCollide:true});
+  {const R2=rng(900+k*13);for(let x=-CANYON-4;x<=CANYON+4;x+=13)for(let z=z0+6;z<z1-4;z+=13){const s=9+R2()*7,c=RL.canopy[R2()<.5?0:1];sup(RL.geo,c,RL.glow?{emissive:c,emissiveIntensity:.5}:null,x+(R2()-.5)*6,lv+ROOF_Y+ROOF_T+s*.25,z+(R2()-.5)*6,s,s*(RL.geo==='cone'?1.3:.75),s,0,R2()*3,0);}}
+  roofSupports(T,k+1,z0,z1,lv);
   addBox(-RIVER_HALF,bed-8,z0,RIVER_HALF,bed,z1,T.bed,{tex:'sand'});
   addWater(-RIVER_HALF,z0,RIVER_HALF,z1,lv,T.wm);
   decorate(T,k+1,z0,z1,lv+CLIFF_H+.8);}
- {const g=new THREE.DodecahedronGeometry(.5,0),o=new THREE.Object3D();for(const c of[0,1]){const L=ROOF_TREES.filter(e=>e[7]===c),im=new THREE.InstancedMesh(g,plainMat(c?0x3a6b30:0x2c5526,{roughness:.9}),L.length);
-  L.forEach((e,j)=>{o.position.set(e[0],e[1],e[2]);o.scale.set(e[3],e[4],e[5]);o.rotation.set(0,e[6],0);o.updateMatrix();im.setMatrixAt(j,o.matrix);});im.castShadow=false;im.receiveShadow=true;im.frustumCulled=false;im.raycast=noop;im.userData.noLod=true;scene.add(im);}}
+ buildSup();
  addWater(-RIVER_HALF,RIVER_START-2,RIVER_HALF,RIVER_START,0,THEMES[1].wm);addWater(-RIVER_HALF,RIVER_END,RIVER_HALF,RIVER_END+40,LAST_LEVEL,THEMES[STAGES].wm);
  for(const k of FALLS){const zb=RIVER_START+k*STAGE_LEN,hi=riverLevel(zb-1),lo=hi-DROP;const f=new THREE.Mesh(new THREE.PlaneGeometry(40,DROP),fallMat);f.position.set(0,lo+DROP/2,zb+.05);scene.add(f);
   const foam=new THREE.Mesh(new THREE.PlaneGeometry(40,6),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.45,depthWrite:false}));foam.rotation.x=-HPI;foam.position.set(0,lo+.06,zb+3);scene.add(foam);}

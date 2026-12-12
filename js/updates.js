@@ -11,6 +11,14 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.65", date: "2026-12-11", title: "Themed roof supports, and roofs you can pass through",
+    changes: [
+      "🏛️ Every stage's roof is held up by supports that fit its theme: giant trees with hanging vines, huge pines, stacked boulders, ice pillars with icicles, steel girders, coral, glowing lava columns with magma drips, ship masts with sails, and giant crystals. Each one has a brace reaching out over the river.",
+      "🎨 The roof's colors and the forest on top match the stage too (snowy, ashy, crystal...).",
+      "👻 Roofs have no collision now: you can fly through them. Flying above them still means you skipped the stage.",
+    ],
+  },
+  {
     v: "3.64", date: "2026-12-11", title: "Bigger river stages, roofs, and no gold for flying over",
     changes: [
       "📏 Every river stage is twice as big: twice as wide, twice as long and with cliffs twice as tall. Obstacles, mines, geysers and decorations spread out to fill them.",
