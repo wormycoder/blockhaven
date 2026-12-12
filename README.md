@@ -598,6 +598,10 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.84: Your own blocks don't hurt you
+
+- Crash damage in `resolveContact` now also skips hits where both structures are yours (`OWNS`: owner `player` or `debris`, not remote). Loose, unconnected blocks of your build become separate `debris` structures at launch, so ramming one used to count as a boat-vs-boat hit.
+
 ## v3.83: The White plot stays land
 
 - The lagoon's water surface used to run from the island's far edge, under the far plot. That was hidden while the water was below the grass; once the water was raised to grass level (3.80) it showed over the far plot and its spawn area. It now starts at `LAGOON_Z0`, and the far plot's own water (`WATERS[6]`) only shows when that plot launches.

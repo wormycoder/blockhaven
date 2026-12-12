@@ -1401,6 +1401,7 @@ function drawSprings(){let n=0;const fams=new Map();
   let mesh=springPool[n];if(!mesh){mesh=new THREE.Mesh(springGeo,springMat);mesh.castShadow=true;mesh.raycast=noop;scene.add(mesh);springPool[n]=mesh;}n++;
   mesh.visible=true;mesh.position.copy(e.a);mesh.quaternion.setFromUnitVectors(UP,d.divideScalar(L));mesh.scale.set(1,L,1);}
  for(let i=n;i<springPool.length;i++)springPool[i].visible=false;}
+const OWNS=s=>!s.remote&&(s.owner==='player'||s.owner==='debris');   // (your boat, its loose parts and bits that broke off it)
 function resolveContact(A,B,p,n,depth,ba,bb){
  _ra.subVectors(p,A.pos);_va.crossVectors(A.angVel,_ra).add(A.vel);
  if(B&&B.dynamic){_rb.subVectors(p,B.pos);_vb.crossVectors(B.angVel,_rb).add(B.vel);}else _vb.set(0,0,0);
@@ -1408,7 +1409,7 @@ function resolveContact(A,B,p,n,depth,ba,bb){
  if(vn<0){const bounce=(ba&&(BLOCKS[ba.type].soft||BLOCKS[ba.type].bouncy))||(bb&&(BLOCKS[bb.type].soft||BLOCKS[bb.type].bouncy))?1.75:1.1;const k=effMass(A,_ra,n)+(B&&B.dynamic?effMass(B,_rb,n):0);const j=-(bounce*vn)/k;_J.copy(n).multiplyScalar(j);A.applyImpulse(p,_J);if(B&&B.dynamic){_J.negate();B.applyImpulse(p,_J);}
   _tn.copy(_va).addScaledVector(n,-vn);const vt=_tn.length();
   if(vt>1e-3){_tn.divideScalar(vt);const kt=effMass(A,_ra,_tn)+(B&&B.dynamic?effMass(B,_rb,_tn):0);const da=ba&&BLOCKS[ba.type],db=bb&&BLOCKS[bb.type],mu=(da&&da.wheel)||(db&&db.wheel)?.03:(da&&da.slip)||(db&&db.slip)?.05:(da&&da.grip)||(db&&db.grip)?.9:.45;const jt=Math.min(vt/kt,mu*j);_J.copy(_tn).multiplyScalar(-jt);A.applyImpulse(p,_J);if(B&&B.dynamic){_J.negate();B.applyImpulse(p,_J);}}
-  const imp=-vn;if(imp>11&&B&&(B.dynamic||B.remote)){   // (only boat-vs-boat hits do damage: walls and ground don't)
+  const imp=-vn;if(imp>11&&B&&(B.dynamic||B.remote)&&!(OWNS(A)&&OWNS(B))){   // (only hits on someone else's boat do damage: walls, ground and your own blocks don't)
   const dmg=1+Math.floor((imp-11)/7);if(ba)damageBlock(ba,dmg*(bb?BLOCKS[bb.type].ram||1:1));if(bb)damageBlock(bb,dmg*(ba?BLOCKS[ba.type].ram||1:1));}}
  if(depth>.01){const share=B&&B.dynamic?.5:1;A.corr.addScaledVector(n,depth*share);A.corrN++;if(B&&B.dynamic){B.corr.addScaledVector(n,-depth*share);B.corrN++;}}
 }

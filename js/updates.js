@@ -11,6 +11,12 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.84", date: "2026-12-12", title: "Your own blocks don't hurt you",
+    changes: [
+      "🛞 Driving or sailing into other blocks of your own build (a loose piece, or bits that broke off) no longer damages anything. Only hitting someone else's boat (players, raiders, targets) does.",
+    ],
+  },
+  {
     v: "3.83", date: "2026-12-12", title: "The White plot stays land",
     changes: [
       "🏝️ The plot at the far end of the river (White team, like the real game) no longer looks flooded when nobody has launched from it. It's grass until someone on that team launches.",
