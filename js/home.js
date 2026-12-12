@@ -20,6 +20,7 @@ import { spectateUrl } from "./owner-tools.js";
 import { openPromote, minBid } from "./promote.js";   // 📣 pay Bricks to put your game in the big spot at the top
 import { initAI, openAISettings } from "./aifriends.js";
 import { initUpdates, openChangelog, VERSION, UPDATES } from "./updates.js";
+import { openClaim } from "./kofi-claim.js";   // 🧾 "I bought something" → alerts staff
 import { openSuggest } from "./suggest.js";   // 💡 the suggestion box (only the owner reads it)
 
 const $ = s => document.querySelector(s);
@@ -313,7 +314,8 @@ function renderHome(main) {
     <section class="shelf-wrap suggest-box">
       <div class="section-head"><h2>💙 Support Blockhaven</h2></div>
       <div class="suggest-card"><p>Blockhaven is free and made by one person. If you're having fun, a small tip on Ko-fi helps keep the updates coming. Thank you!</p>
-        <a class="btn btn-primary" href="https://ko-fi.com/blockhavendonations" target="_blank" rel="noopener noreferrer">Support on Ko-fi</a></div>
+        <a class="btn btn-primary" href="https://ko-fi.com/blockhavendonations" target="_blank" rel="noopener noreferrer">Support on Ko-fi</a>
+        <button class="btn" data-act="claim">I bought something</button></div>
     </section>`;
 }
 // What's new: one line per update (the full notes open with "Full update log")
@@ -757,6 +759,7 @@ document.addEventListener("click", async e => {
     case "ai": $("#me-menu").classList.remove("open"); return openAISettings();
     case "promote": return openPromote({ state, showModal, closeModal, openAuth, gameById, myGames: () => allGames().filter(g => g.ugc && g.creatorUid === state.user?.uid) });
     case "news": e?.preventDefault?.(); $("#me-menu")?.classList.remove("open"); return openChangelog(UPDATES, "Update log");
+    case "claim": return openClaim(state, showModal, closeModal);
     case "suggest": return openSuggest(state, showModal, closeModal);
     case "avatar": $("#me-menu").classList.remove("open"); closeModal(); location.hash = "avatar"; return;
     case "menu": return $("#me-menu").classList.toggle("open");

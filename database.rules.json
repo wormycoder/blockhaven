@@ -1018,10 +1018,10 @@
     "orders": {
       ".read": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && root.child('admins/' + auth.uid).exists())",
       "$id": {
-        ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'",
+        ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && !data.exists() && newData.child('bu').val() === auth.uid && newData.child('s').val() === 'new' && newData.parent().parent().child('orderLast/' + auth.uid).val() === newData.child('t').val() && (!root.child('orderLast/' + auth.uid).exists() || root.child('orderLast/' + auth.uid).val() < now - 55000))",
         "s": {
           ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && root.child('admins/' + auth.uid).exists())",
-          ".validate": "newData.isString() && newData.val() === 'done'"
+          ".validate": "newData.isString() && (newData.val() === 'done' || newData.val() === 'new')"
         },
         "u": {
           ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && root.child('admins/' + auth.uid).exists())",
@@ -1034,6 +1034,22 @@
         "by": {
           ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && root.child('admins/' + auth.uid).exists())",
           ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        ".validate": "!newData.exists() || newData.hasChildren(['n', 't', 's'])",
+        "n": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "m": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "t": {
+          ".validate": "newData.isNumber()"
+        },
+        "bu": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "hint": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
         }
       }
     },
@@ -1044,6 +1060,13 @@
         "$pass": {
           ".validate": "newData.isNumber() && $pass.matches(/^[a-z0-9_]{1,20}$/)"
         }
+      }
+    },
+    "orderLast": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isNumber() && newData.val() <= now + 60000 && newData.val() >= now - 60000"
       }
     }
   }

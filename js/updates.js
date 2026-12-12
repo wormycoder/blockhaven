@@ -11,6 +11,12 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.56", date: "2026-12-11", title: "Ko-fi purchases",
+    changes: [
+      "🧾 Bought something from the Ko-fi shop? Press \"I bought something\" on the home page and tell us your username. An admin or mod checks it and gives it to you",
+    ],
+  },
+  {
     v: "3.55", date: "2026-12-11", title: "Support Blockhaven",
     changes: [
       "💙 New Support Blockhaven card on the home page, with a link to the Ko-fi page. Totally optional, and thank you if you do!",
