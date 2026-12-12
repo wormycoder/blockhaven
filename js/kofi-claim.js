@@ -11,7 +11,11 @@ import { db, ref, push, update, get } from "./firebase.js";
 import { esc, toast } from "./ui.js";
 
 /** The shop. id (stored as order.pr) → what it is and what Give pass does. Add a new game pass here. */
-export const PRODUCTS = { bricks20k: { label: "20,000 Bricks", price: "$1", bricks: 20000 } };
+export const PRODUCTS = {
+  bricks20k: { label: "20,000 Bricks", price: "$1", bricks: 20000 },
+  bricks50k: { label: "50,000 Bricks", price: "$2", bricks: 50000 },
+  bricks100k: { label: "100,000 Bricks", price: "$3", bricks: 100000 },
+};
 const WAIT = 60 * 1000;   // (one claim a minute: the rules check the same)
 const NAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 

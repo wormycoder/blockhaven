@@ -14,7 +14,7 @@
         },
         "bricks": {
           ".validate": "newData.isNumber() && newData.val() >= 0",
-          ".write": "auth != null && ((auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (root.child('admins/' + auth.uid + '/p/bricks').val() === true && (!root.child('admins/' + auth.uid + '/lim/bricks').exists() || (!data.exists() && newData.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val()) || (data.exists() && newData.val() - data.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val() && data.val() - newData.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val())))) || (auth != null && root.child('admins/' + auth.uid).exists() && ((data.exists() && newData.val() === data.val() + 20000) || (!data.exists() && newData.val() === 20000)) && newData.parent().parent().parent().child('brickGrant/' + $uid).isString() && root.child('orders/' + newData.parent().parent().parent().child('brickGrant/' + $uid).val() + '/s').val() === 'new' && newData.parent().parent().parent().child('orders/' + newData.parent().parent().parent().child('brickGrant/' + $uid).val() + '/s').val() === 'done' && root.child('orders/' + newData.parent().parent().parent().child('brickGrant/' + $uid).val() + '/pr').val() === 'bricks20k')"
+          ".write": "auth != null && ((auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (root.child('admins/' + auth.uid + '/p/bricks').val() === true && (!root.child('admins/' + auth.uid + '/lim/bricks').exists() || (!data.exists() && newData.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val()) || (data.exists() && newData.val() - data.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val() && data.val() - newData.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val())))) || (auth != null && root.child('admins/' + auth.uid).exists() && newData.parent().parent().parent().child('brickGrant/' + $uid).isString() && root.child('orders/' + newData.parent().parent().parent().child('brickGrant/' + $uid).val() + '/s').val() === 'new' && newData.parent().parent().parent().child('orders/' + newData.parent().parent().parent().child('brickGrant/' + $uid).val() + '/s').val() === 'done' && ((root.child('orders/' + newData.parent().parent().parent().child('brickGrant/' + $uid).val() + '/pr').val() === 'bricks20k' && ((data.exists() && newData.val() === data.val() + 20000) || (!data.exists() && newData.val() === 20000))) || (root.child('orders/' + newData.parent().parent().parent().child('brickGrant/' + $uid).val() + '/pr').val() === 'bricks50k' && ((data.exists() && newData.val() === data.val() + 50000) || (!data.exists() && newData.val() === 50000))) || (root.child('orders/' + newData.parent().parent().parent().child('brickGrant/' + $uid).val() + '/pr').val() === 'bricks100k' && ((data.exists() && newData.val() === data.val() + 100000) || (!data.exists() && newData.val() === 100000)))))"
         },
         "crypto": {
           "$coin": {
@@ -1052,7 +1052,7 @@
           ".validate": "newData.isString() && newData.val().length <= 20"
         },
         "pr": {
-          ".validate": "newData.isString() && newData.val() === 'bricks20k'"
+          ".validate": "newData.isString() && (newData.val() === 'bricks20k' || newData.val() === 'bricks50k' || newData.val() === 'bricks100k')"
         }
       }
     },
