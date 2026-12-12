@@ -11,6 +11,13 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.74", date: "2026-12-11", title: "Round portals",
+    changes: [
+      "🌀 Portals are round rings now, about 1.5 times as tall as you, with a swirling middle on a little stand.",
+      "🎨 Use the Paint tool to choose which portal goes where: a portal sends you to another portal of the same color.",
+    ],
+  },
+  {
     v: "3.73", date: "2026-12-11", title: "Build a Boat: real blocks, portals and the Bind tool",
     changes: [
       "🧱 Every material now has the real game's strength: Gold 9, Obsidian 8, Titanium 7, Marble 6, Brick, Coal, Concrete and Neon 5, Metal 4, Bouncy, Ice and Rusted Metal 3, Sand and Stone 2, and Wood, Plastic, Glass, Grass and Fabric 1.",

@@ -463,7 +463,7 @@ const BLOCKS={
  servo:{name:'Servo',color:0x6b7280,dens:0.7,hp:5,price:80,fixed:1,special:1,joint:1,pin:1,servo:1,icon:'⚙️',desc:'Blocks on its black plate turn with A / D from any seat, up to its max turn. Put wheels on it to steer!'},
  susp:{name:'Suspension',color:0x374151,dens:0.6,hp:4,price:50,fixed:1,fsize:.5,special:1,joint:1,susp:1,icon:'🌀',desc:'A spring. Place the bottom end, then click again to place the top end. The spring pushes the two sides apart.'},
  suspTop:{name:'Suspension top',color:0x374151,dens:0.6,hp:4,price:0,fixed:1,fsize:.5,special:1,joint:1,susp:1,hide:1,icon:'🌀',desc:'The top end of a suspension.'},
- portal:{name:'Portal',color:0x7c3aed,dens:0.6,hp:10,price:150,fixed:1,fsize:2,special:1,ghost:1,icon:'🌀',desc:'Walk or sail into it and you come out of the other portal of the SAME color. Paint portals to pair them up. Anchor them (Screwdriver) so they stay put in the river.'},
+ portal:{name:'Portal',color:0x7c3aed,dens:0.6,hp:10,price:150,fixed:1,fsize:3,special:1,ghost:1,icon:'🌀',desc:'Walk or sail through the ring and you come out of the other portal of the SAME color. Use the Paint tool to choose which portal goes to which. Anchor them (Screwdriver) so they stay put in the river.'},
  button:{name:'Button',color:0xdc2626,dens:0.5,hp:3,price:75,fixed:1,special:1,input:1,btn:1,icon:'🔴',desc:'Click it (Hand tool, or from a seat) to fire the blocks linked to it with the 🔗 Bind tool, for as long as you hold it.'},
  switch:{name:'Switch',color:0x374151,dens:0.5,hp:3,price:75,fixed:1,special:1,input:1,sw:1,icon:'🎚️',desc:'Click it to turn the blocks linked to it on, and again to turn them off (🔗 Bind tool).'},
  lamp:{name:'Lamp',color:0xfde68a,dens:0.4,hp:2,price:30,fixed:1,special:1,lamp:1,icon:'💡',desc:'A glowing lamp. Click to turn it on or off, or bind it to a key, Button or Switch.'},
@@ -620,10 +620,13 @@ function makeSpecial(type,color){return mergeSpecial(makeSpecialRaw(type,color),
 let _portalTex=null;
 function makeSpecialRaw(type,color){
  const g=new THREE.Group();
- if(type==='portal'){const fm=blockMat('metal',color);for(const[sx,sy,x,y]of[[2,.26,0,.87],[2,.26,0,-.87],[.26,2,.87,0],[.26,2,-.87,0]])g.add(part(SG.box,fm,sx,sy,.45,x,y,0));
+ if(type==='portal'){   // a round ring 3 blocks across (1.5x a player's height), a swirling disc inside, standing on a little base
+  const fm=blockMat('metal',color),ring=new THREE.Mesh(new THREE.TorusGeometry(1.32,.17,12,48),fm);ring.castShadow=true;g.add(ring);
+  g.add(part(SG.box,plainMat(0x374151),1.1,.22,.7,0,-1.39,0),part(SG.box,fm,.3,.2,.3,0,-1.22,0));
   if(!_portalTex)_portalTex=canvasTex(256,256,c=>{c.translate(128,128);for(let i=0;i<6;i++){c.rotate(Math.PI/3);c.beginPath();for(let t=0;t<1;t+=.01){const a=t*Math.PI*2.4,rr=t*124;c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=10;c.stroke();}});
-  const col=new THREE.Color(color).lerp(new THREE.Color(0xffffff),.25),disc=new THREE.Mesh(new THREE.CircleGeometry(.78,40),new THREE.MeshBasicMaterial({map:_portalTex,color:col,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false}));
-  disc.raycast=noop;g.add(disc,part(SG.box,plainMat(color,{emissive:color,emissiveIntensity:.6}),1.5,1.5,.05,0,0,0));g.userData.spin=disc;return g;}
+  const col=new THREE.Color(color).lerp(new THREE.Color(0xffffff),.25),disc=new THREE.Mesh(new THREE.CircleGeometry(1.2,48),new THREE.MeshBasicMaterial({map:_portalTex,color:col,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false}));
+  const glow=new THREE.Mesh(new THREE.CircleGeometry(1.2,48),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false}));glow.position.z=-.02;
+  disc.raycast=noop;g.add(glow,disc);g.userData.spin=disc;return g;}
  if(type==='button'){g.add(part(SG.box,plainMat(0x4b5563),1,.3,1,0,-.35,0));const cap=part(SG.cyl,plainMat(color,{emissive:color,emissiveIntensity:.25}),.62,.3,.62,0,-.05,0);g.add(cap);g.userData.cap=cap;return g;}
  if(type==='switch'){g.add(part(SG.box,plainMat(color),1,.3,1,0,-.35,0));const lt=part(SG.box,plainMat(0xdc2626,{emissive:0xdc2626,emissiveIntensity:.6}),.6,.06,.6,0,-.18,0);lt.material=lt.material.clone();g.add(lt);
   const lv=new THREE.Group();lv.position.y=-.2;lv.add(part(SG.box,plainMat(0xd1d5db),.12,.6,.12,0,.3,0),part(SG.sph,plainMat(0x111111),.24,.24,.24,0,.6,0));lv.rotation.x=-.5;g.add(lv);g.userData.lever=lv;g.userData.light=lt;return g;}
@@ -2080,10 +2083,10 @@ function portalAt(b,pos,fw){b.struct.localToWorld(b.pos,pos);fw.copy(b.fwd).appl
 function partnerOf(p){const L=PL.portals,i=L.indexOf(p);for(let k=1;k<L.length;k++){const q=L[(i+k)%L.length];if(q!==p&&q.color===p.color&&!q.dead&&!q.struct.removed)return q;}return null;}
 function portalStep(dt){for(const p of PL.portals){const u=p.obj&&p.obj.userData;if(u&&u.spin)u.spin.rotation.z+=dt*2.5;}if(PL.portals.length<2)return;const now=performance.now();
  for(const p of PL.portals){if(p.dead||p.struct.removed)continue;portalAt(p,_pw,_pf);
-  if(!player.seat&&!player.dead&&now>(player.ptT||0)&&_c.copy(player.pos).setY(player.pos.y+1).distanceTo(_pw)<1.3){const q=partnerOf(p);
-   if(q){portalAt(q,_qp,_qf);const sp=Math.max(4,Math.hypot(player.vel.x,player.vel.z));player.pos.copy(_qp).addScaledVector(_qf,1.9);player.pos.y=_qp.y-1;player.vel.set(_qf.x*sp,Math.max(0,player.vel.y),_qf.z*sp);player.ptT=now+900;snd('pop',.45);}}
+  if(!player.seat&&!player.dead&&now>(player.ptT||0)&&_c.copy(player.pos).setY(player.pos.y+1).distanceTo(_pw)<1.5){const q=partnerOf(p);
+   if(q){portalAt(q,_qp,_qf);const sp=Math.max(4,Math.hypot(player.vel.x,player.vel.z));player.pos.copy(_qp).addScaledVector(_qf,1.9);player.pos.y=_qp.y-1.35;player.vel.set(_qf.x*sp,Math.max(0,player.vel.y),_qf.z*sp);player.ptT=now+900;snd('pop',.45);}}
   for(const s of structures){if(!s.dynamic||s.remote||s.removed||s.hidden||(s.fam&&s.fam!==s)||s===p.struct||(p.struct.fam&&p.struct.fam===s)||now<(s.ptT||0))continue;if(s.pos.distanceTo(_pw)>s.radius+1.6)continue;
-   s.worldToLocal(_pw,_lp);let hit=false;for(const b of blocksNear(s,_lp,1.6))if(Math.abs(_lp.x-b.pos.x)<b.half.x+.6&&Math.abs(_lp.y-b.pos.y)<b.half.y+.8&&Math.abs(_lp.z-b.pos.z)<b.half.z+.6){hit=true;break;}if(!hit)continue;
+   s.worldToLocal(_pw,_lp);let hit=false;for(const b of blocksNear(s,_lp,1.6))if(Math.abs(_lp.x-b.pos.x)<b.half.x+1.1&&Math.abs(_lp.y-b.pos.y)<b.half.y+1.2&&Math.abs(_lp.z-b.pos.z)<b.half.z+1.1){hit=true;break;}if(!hit)continue;
    const q=partnerOf(p);if(!q)continue;portalAt(q,_qp,_qf);const fam=[s];if(s.subs)for(const k of s.subs)if(!k.removed)fam.push(k);
    const sp=Math.max(2,s.vel.length());_pd.copy(_qp).sub(_pw).addScaledVector(_qf,s.radius*.6+2);
    for(const m of fam){m.pos.add(_pd);m.updateMat();m.vel.copy(_qf).multiplyScalar(sp);}

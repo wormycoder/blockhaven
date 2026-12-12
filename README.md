@@ -593,6 +593,11 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.74: round portals
+
+- The portal is a 3-block ring (`fsize: 3`, a TorusGeometry frame plus a spinning disc), still `ghost`. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
+- `database.rules.json` did not change.
+
 ## v3.73: real blocks, portals and the Bind tool
 
 - Researched the real game (fandom wiki, bloxodes, buildaboatfortreasure.online). Material `hp` values now match its hitpoints; keys are unchanged so old saves load (`diamond` is shown as Titanium, `rubber` as Bouncy).
