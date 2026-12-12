@@ -11,6 +11,12 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.76", date: "2026-12-11", title: "Bigger portals",
+    changes: [
+      "🌀 Portals are 4 blocks across now, about twice as tall as you, like the real ones.",
+    ],
+  },
+  {
     v: "3.75", date: "2026-12-11", title: "Portals look like the real ones",
     changes: [
       "🌀 Portals are now a thick white octagon frame with dark corner brackets and little yellow lights, and a see-through middle with a glowing dot, like Build a Boat's. Paint the frame to choose which portal goes where.",
