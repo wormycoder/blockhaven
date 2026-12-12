@@ -11,6 +11,12 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.55", date: "2026-12-11", title: "Support Blockhaven",
+    changes: [
+      "💙 New Support Blockhaven card on the home page, with a link to the Ko-fi page. Totally optional, and thank you if you do!",
+    ],
+  },
+  {
     v: "3.54", date: "2026-12-11", title: "Vehicle blocks + a suggestion box",
     changes: [
       "🌊 Build a Boat, Screwdriver: \"Stands on water\" lets blocks sit on top of the water like it's solid ground, and Floatiness (0% to 500%) changes how much a block floats",

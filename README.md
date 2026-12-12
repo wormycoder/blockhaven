@@ -593,6 +593,11 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.55: Support Blockhaven card
+
+- `js/home.js`: a second card under the Suggestion box, linking to https://ko-fi.com/blockhavendonations (opens in a new tab, `rel="noopener noreferrer"`). It reuses the `.suggest-card` styles.
+- No database rules change.
+
 ## v3.54: vehicle blocks, joints and a suggestion box
 
 **Re-paste `database.rules.json` in Firebase** (new `suggestions` and `suggestLast`).
