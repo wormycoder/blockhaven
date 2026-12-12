@@ -11,6 +11,21 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.80", date: "2026-12-12", title: "Pilot seats, engines that stay on, and a physics check-up",
+    changes: [
+      "🕹️ Pilot Seat: W tips your whole build forward, S tips it back, A/D turn it left and right. While you steer, the build flies straight where the seat faces, whatever the engines are doing.",
+      "🔥 Jets and thrusters stay on once you turn them on: press F in a seat (or their own key), click them, or flip a linked Switch. Press again to turn them off. A Button flips them.",
+      "🔗 Bind tool: link engines to a Seat (only that seat's key works) as well as Buttons and Switches, and pick the key right after you link them.",
+      "🚀 Launching never puts you in a seat or moves you: you stay on the same spot of your build (or in the same seat if you were sitting).",
+      "📐 Stretching or moving a block onto yourself puts you on top of it (if it's 1 block high or less) or pushes you out of its nearest side.",
+      "🖱️ Ctrl+Click picks more blocks, just like Shift+Click (handy with Shift lock).",
+      "🛞 Wheels and Monster Wheels come as Front (turns the way you steer) and Back (turns the other way). Monster Wheels are twice as big and 1.5x thicker.",
+      "🌊 The island's water is level with the grass now. Crashing into walls and the ground no longer damages your boat (other boats still do).",
+      "🌀 Portals: you come out clear of the exit portal instead of bouncing back and forth, and a portal on your boat no longer sends you to your plot.",
+      "⚙️ Physics check-up: motors only push when their propeller is in the water, paddling is slower, less bobbing, big boats collide properly, Bouncy bounces, Ice slides, and fast boats can't skip through walls.",
+    ],
+  },
+  {
     v: "3.79", date: "2026-12-12", title: "Blockbench-style Vertex tool",
     changes: [
       "🔺 The Vertex tool is a real shape editor now. Click a corner to pick it, Shift+Click to pick more, then drag the arrows (or a dot) to move them all.",

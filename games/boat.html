@@ -254,7 +254,7 @@ body.touch .ig-chat{bottom:236px}   /* (on phones the site's chat sits above the
   <div class="row"><button class="btn small" id="bRot">⟳ Turn <kbd>R</kbd></button><button class="btn small" id="bTilt">⤾ Tilt <kbd>T</kbd></button><button class="btn small" id="bRoll">↻ Roll <kbd>Y</kbd></button><button class="btn small" id="bRotReset">Reset</button></div>
   <h4>Paint color</h4>
   <div class="cols" id="colorDots"></div>
-  <div class="row" style="margin-top:6px"><input type="color" id="colorPick" value="#e84a5f"><span style="font-size:12px;color:var(--mut)">Custom color · Shift+Click a block with Paint to pick its color</span></div>
+  <div class="row" style="margin-top:6px"><input type="color" id="colorPick" value="#e84a5f"><span style="font-size:12px;color:var(--mut)">Custom color · Shift/Ctrl+Click a block with Paint to pick its color</span></div>
   <h4>Plot</h4>
   <div id="weightTxt" style="font-size:12px;color:var(--mut);margin-bottom:6px"></div>
   <div class="row"><button class="btn small danger" id="bClear">Clear whole plot</button></div>
@@ -347,7 +347,7 @@ body.touch .ig-chat{bottom:236px}   /* (on phones the site's chat sits above the
 <div class="panel" id="toolPanel"></div>
 <div id="marquee"></div>
 <div id="loading">⛵ Filling the river…</div>
-<div id="tpad"><div id="tstick"><i></i></div><div id="tbtns"><button data-k="KeyF" title="Balloons / flip">🎈</button><button data-k="KeyR" title="Turn block">⟳</button><button data-k="Space" class="big" title="Jump / hop out">⤒ Jump</button></div></div>
+<div id="tpad"><div id="tstick"><i></i></div><div id="tbtns"><button data-k="KeyF" title="Engines on/off · balloons · flip">🎈</button><button data-k="KeyR" title="Turn block">⟳</button><button data-k="Space" class="big" title="Jump / hop out">⤒ Jump</button></div></div>
 </div><!-- #bb -->
 
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"}}</script>
@@ -429,7 +429,7 @@ const BLOCKS={
  neon:{name:'Neon',color:0x39ff9a,dens:0.5,hp:5,price:10,neon:1,desc:'It glows! Pretty tough, too.'},
  gold:{name:'Gold',color:0xffc93c,dens:0.9,hp:9,price:60,metal:1,desc:'The strongest material. Very heavy.'},
  seat:{seat:1,name:'Seat',color:0x2f6fe0,dens:0.5,hp:3,price:40,fixed:1,special:1,icon:'💺',desc:'Sit to drive with WASD.'},
- motor:{name:'Boat Motor',color:0xa11d22,dens:0.7,hp:3,price:45,fixed:1,special:1,motor:1,pow:1,icon:'⚙️',desc:'Pushes the way it faces while driving.'},
+ motor:{name:'Boat Motor',prop:[0,-1.62,.3],color:0xa11d22,dens:0.7,hp:3,price:45,fixed:1,special:1,motor:1,pow:1,icon:'⚙️',desc:'Pushes the way it faces while driving.'},
  cannon:{name:'Cannon',color:0x2b2b2b,dens:0.8,hp:3,price:70,fixed:1,special:1,icon:'💣',desc:'Fires cannonballs.'},
  balloon:{name:'Balloon',color:0xffffff,dens:0.3,hp:1,price:20,fixed:1,fsize:1/3,scal:1,special:1,icon:'🎈',desc:'Click it to let a balloon out (F in a seat = all of them). Each one out lifts 3 weight. Make it bigger with the Scale tool to lift more.'},
  tnt:{name:'TNT',color:0xd8352f,dens:0.6,hp:1,price:15,fixed:1,special:1,icon:'🧨',desc:'Explodes when broken.'},
@@ -439,7 +439,7 @@ const BLOCKS={
  pontoon:{name:'Pontoon',color:0xfde047,dens:0.08,hp:3,price:18,desc:'Floats like crazy. Holds up heavy boats.'},
  spike:{name:'Spike',color:0x9ca3af,dens:0.8,hp:8,price:55,fixed:1,special:1,ram:4,icon:'🔱',desc:'Points forward. Rams rocks and boats 4× harder.'},
  obsidian:{name:'Obsidian',color:0x2a1d3d,dens:0.95,hp:8,price:45,desc:'Tough, dense armor. Very heavy.'},
- turbo:{name:'Turbo Motor',color:0xe5e7eb,dens:0.75,hp:4,price:120,fixed:1,special:1,motor:1,pow:2.2,icon:'🚀',desc:'A motor with 2.2× the push.'},
+ turbo:{name:'Turbo Motor',prop:[0,-1.5,.24],color:0xe5e7eb,dens:0.75,hp:4,price:120,fixed:1,special:1,motor:1,pow:2.2,icon:'🚀',desc:'A motor with 2.2× the push.'},
  diamond:{name:'Titanium',color:0xc9ced6,dens:0.7,hp:7,price:40,metal:1,desc:'Strong and lighter than gold. Great armor.'},   // (was "Diamond": the real game has Titanium)
  brick:{name:'Brick',color:0xa34a3a,dens:0.8,hp:5,price:7,desc:'Classic walls. Tough.'},
  concrete:{name:'Concrete',color:0x9a9a95,dens:0.85,hp:5,price:7,desc:'Roads and platforms. Tough and heavy.'},
@@ -448,17 +448,17 @@ const BLOCKS={
  sand:{name:'Sand',color:0xd9c48f,dens:1.15,hp:2,price:3,desc:'Very heavy for its strength: a good counterweight.'},
  grass:{name:'Grass',color:0x4f8a3e,dens:0.5,hp:1,price:3,desc:'Decoration. Weak.'},
  fabric:{name:'Fabric',color:0xc0392b,dens:0.3,hp:1,price:3,desc:'Soft cloth: good for seats and sails. Weak.'},
- rusted:{name:'Rusted Metal',color:0x8a4b2a,dens:0.85,hp:3,price:5,metal:1,desc:'Old metal with lots of grip.'},
+ rusted:{name:'Rusted Metal',color:0x8a4b2a,dens:0.85,hp:3,price:5,metal:1,grip:1,desc:'Old metal with lots of grip.'},
  toy:{name:'Toy Block',color:0xe53935,dens:0.25,hp:1,price:3,toy:1,desc:'A bright plastic toy brick.'},
  // ---- the Roblox Build a Boat vehicle blocks ----
- jet:{name:'Jet Engine',color:0x9ca3af,dens:0.8,hp:5,price:200,fixed:1,special:1,eng:1,pow:4,icon:'✈️',desc:'Pushes harder than any motor while you hold W. Only a Pilot Seat can steer it in the air.'},
+ jet:{name:'Jet Engine',color:0x9ca3af,dens:0.8,hp:5,price:200,fixed:1,special:1,eng:1,pow:4,icon:'✈️',desc:'Pushes harder than any motor. Press F in a seat (or its own key), click it, or flip a linked Switch to turn it on — it stays on until you turn it off.'},
  superjet:{name:'Super Jet Engine',color:0x1f2937,dens:0.85,hp:6,price:500,fixed:1,special:1,eng:1,pow:7,icon:'🛩️',desc:'A jet engine with almost twice the push.'},
- thruster:{name:'Thruster',color:0xef4444,dens:0.7,hp:4,price:300,fixed:1,special:1,eng:1,pow:9,wob:.32,icon:'🔥',desc:'The fastest thing there is, but it wobbles all over the place. Steer in the air with a Pilot Seat.'},
+ thruster:{name:'Thruster',color:0xef4444,dens:0.7,hp:4,price:300,fixed:1,special:1,eng:1,pow:9,wob:.32,icon:'🔥',desc:'The fastest thing there is, but it wobbles all over the place. Turn it on with F (stays on). A Pilot Seat overrides the wobble while you steer.'},
  superthruster:{name:'Super Thruster',color:0x7c3aed,dens:0.75,hp:5,price:800,fixed:1,special:1,eng:1,pow:15,wob:.42,icon:'☄️',desc:'An even faster, even wilder thruster.'},
  carseat:{name:'Car Seat',color:0x2563eb,dens:0.5,hp:3,price:40,fixed:1,special:1,seat:1,car:1,icon:'🚗',desc:'A seat with a steering wheel: W/S drive the wheels, A/D steer Wheels, Monster Wheels and Servos.'},
  wheelc:{name:'Classic Wheel',color:0xfacc15,dens:0.6,hp:4,price:30,fixed:1,special:1,wheel:1,icon:'⚪',desc:'Rolls the way it points when it touches the ground (W/S). It never steers.'},
- wheel:{name:'Wheel',color:0x9ca3af,dens:0.6,hp:5,price:60,fixed:1,special:1,wheel:1,steer:1,icon:'🛞',desc:'Rolls the way it points (W/S), and steers with A/D from a Car Seat.'},
- monster:{name:'Monster Wheel',color:0xef4444,dens:0.7,hp:10,price:150,fixed:1,fsize:2,special:1,wheel:1,steer:1,monster:1,icon:'🚙',desc:'A huge wheel (2×2) with chunky treads. Steers from a Car Seat.'},
+ wheel:{name:'Wheel',color:0x9ca3af,dens:0.6,hp:5,price:60,fixed:1,special:1,wheel:1,steer:1,icon:'🛞',desc:'Rolls the way it points (W/S). Front Wheels turn the way you steer (A/D from a Car Seat), Back Wheels turn the other way.'},
+ monster:{name:'Monster Wheel',color:0xef4444,dens:0.7,hp:10,price:150,fixed:1,fsize:4,fdim:[3,4,4],special:1,wheel:1,steer:1,monster:1,icon:'🚙',desc:'A giant wheel (4 tall, 3 thick) with chunky treads. Comes as a Front (turns the way you steer) and a Back (turns the other way).'},
  hinge:{name:'Hinge',color:0x9ca3af,dens:0.6,hp:4,price:40,fixed:1,fsize:1/3,special:1,joint:1,pin:1,icon:'🔩',desc:'Blocks stuck to its round pin spin freely around it. Turn it so the pin points where you want.'},
  servo:{name:'Servo',color:0x6b7280,dens:0.7,hp:5,price:80,fixed:1,special:1,joint:1,pin:1,servo:1,icon:'⚙️',desc:'Blocks on its black plate turn with A / D from any seat, up to its max turn. Put wheels on it to steer!'},
  susp:{name:'Suspension',color:0x374151,dens:0.6,hp:4,price:50,fixed:1,fsize:.5,special:1,joint:1,susp:1,icon:'🌀',desc:'A spring. Place the bottom end, then click again to place the top end. The spring pushes the two sides apart.'},
@@ -470,7 +470,7 @@ const BLOCKS={
  shield:{name:'Shield Generator',color:0x38bdf8,dens:0.7,hp:5,price:150,fixed:1,special:1,shield:1,icon:'🛡️',desc:'Click it (or bind it) to make a big bubble that smashes obstacles it touches. It wears out after a few, then recharges.'},
  flag:{name:'Flag',color:0xdc2626,dens:0.4,hp:2,price:25,fixed:1,special:1,deco:1,icon:'🚩',desc:'A tall flag on a pole. Paint it any color.'},
  chair:{name:'Chair',color:0x8b5a2b,dens:0.4,hp:2,price:20,fixed:1,special:1,deco:1,icon:'🪑',desc:'A wooden chair, for decoration.'},
- pilotseat:{name:'Pilot Seat',color:0x0f766e,dens:0.5,hp:3,price:80,fixed:1,special:1,seat:1,pilot:1,icon:'🕹️',desc:'Steers anywhere, even in the air: A/D turn, E nose up, Q nose down. Made for engines and thrusters.'},
+ pilotseat:{name:'Pilot Seat',color:0x0f766e,dens:0.5,hp:3,price:80,fixed:1,special:1,seat:1,pilot:1,icon:'🕹️',desc:'W/S tip the whole build forward/back, A/D turn it left/right. While you steer, your build flies straight where the seat faces, whatever the engines are doing.'},
 };
 const _e2=new V3(),_e3=new V3();
 const isSeat=b=>!!(b&&BLOCKS[b.type]&&BLOCKS[b.type].seat);   // (seat, car seat, pilot seat)
@@ -647,11 +647,11 @@ function makeSpecialRaw(type,color){
   const t=new THREE.Group();t.add(part(SG.cyl,plainMat(0x111111,{roughness:.5}),.92,.26,.92,0,.37,0),part(SG.box,plainMat(0xf8fafc),.1,.03,.34,0,.5,-.24));g.add(t);g.userData.turn=t;return g;}
  if(type==='susp'||type==='suspTop'){const h=.5;g.add(part(SG.box,blockMat('metal',color),h,h*.35,h,0,(type==='susp'?-1:1)*h*.325,0),part(SG.sph,plainMat(0x9ca3af,{metalness:.7,roughness:.3}),h*.62,h*.62,h*.62,0,0,0));return g;}
  if(BLOCKS[type]&&BLOCKS[type].wheel){
-  const R=.5*(BLOCKS[type].fsize||1),W=type==='monster'?1.3:type==='wheelc'?.5:.6,st=new THREE.Group(),sp=new THREE.Group();st.add(sp);g.add(st);
+  const R=.5*(BLOCKS[type].fsize||1),W=type==='monster'?1.95:type==='wheelc'?.5:.6,st=new THREE.Group(),sp=new THREE.Group();st.add(sp);g.add(st);
   const tire=plainMat(type==='wheelc'?0x1f2937:0x111111,{roughness:.9}),hub=blockMat('metal',color);
   sp.add(part(SG.cyl,tire,R*2,W,R*2,0,0,0,0,0,HPI),part(SG.cyl,hub,R*1.05,W+.04,R*1.05,0,0,0,0,0,HPI),part(SG.cyl,plainMat(0x111827),R*.3,W+.08,R*.3,0,0,0,0,0,HPI));
   const spokes=type==='wheelc'?2:5;for(let i=0;i<spokes;i++)sp.add(part(SG.box,hub,W+.06,R*1.7,.09,0,0,0,i*Math.PI/spokes,0,0));
-  if(type==='monster')for(let i=0;i<14;i++){const a=i/14*Math.PI*2;sp.add(part(SG.box,tire,W*1.02,.14,.28,0,Math.sin(a)*R,Math.cos(a)*R,-a,0,0));}
+  if(type==='monster')for(let i=0;i<22;i++){const a=i/22*Math.PI*2;sp.add(part(SG.box,tire,W*1.02,.24,.42,0,Math.sin(a)*R,Math.cos(a)*R,-a,0,0));}
   g.userData.steerG=st;g.userData.spinG=sp;return g;}
  if(type==='carseat'||type==='pilotseat'){   // a seat, plus a steering wheel (car) or a joystick (pilot) in front
   g.add(part(SG.box,plainMat(0x333842),1,.4,1,0,-.3,0),part(SG.box,blockMat('plastic',color),.92,.12,.92,0,-.04,0),part(SG.box,blockMat('plastic',color),1,.85,.18,0,.32,.41));
@@ -813,7 +813,8 @@ function pointInStatic(s,p,res){
  res.n.set(bx,by,bz);res.d=best;return true;}
 
 // water
-function riverLevel(z){let n=0;for(const k of FALLS)if(z>=RIVER_START+k*STAGE_LEN)n++;return -DROP*n;}
+const WL=1;   // 🌊 the island's water is level with its grass (the grass top is at 1)
+function riverLevel(z){let n=0;for(const k of FALLS)if(z>=RIVER_START+k*STAGE_LEN)n++;return WL-DROP*n;}
 const LAST_LEVEL=riverLevel(RIVER_END-1);
 function waterInfo(x,z,o){
  if(Math.abs(x)<CANYON-1&&z>RIVER_START-1){o.level=riverLevel(z);o.fx=0;o.fz=z<RIVER_END?3+clamp(Math.floor((z-RIVER_START)/STAGE_LEN)+1,1,STAGES)*.12:z<RIVER_END+30?1:0;
@@ -822,8 +823,8 @@ function waterInfo(x,z,o){
   for(const k of FALLS){const zb=RIVER_START+k*STAGE_LEN;if(z<zb&&zb-z<14){o.fz=7;}}}
  else{o.level=-1e4;o.fx=0;o.fz=0;   // (no sea under the floating island: off the edge there's only sky)
   if(Math.abs(x)<IX+40&&z>IZ0&&z<RIVER_START-1){const ax=Math.abs(x);
-   if(ax<LAG_HALF||(ax<49&&z<LAGOON_Z0)){o.level=0;o.fz=4.5;o.fx=-x*.08;}   // the lagoon (and the far plot once it's water): downstream, a little toward the middle
-   else if(ax<LAG_HALF+202)for(const S of SLOTS)if(S.a!==0&&Math.sign(S.x)===Math.sign(x)&&Math.abs(z-S.z)<50){o.level=0;o.fx=-Math.sign(x)*5;o.fz=(S.z-z)*.12;break;}}
+   if(ax<LAG_HALF||(ax<49&&z<LAGOON_Z0)){o.level=WL;o.fz=4.5;o.fx=-x*.08;}   // the lagoon (and the far plot once it's water): downstream, a little toward the middle
+   else if(ax<LAG_HALF+202)for(const S of SLOTS)if(S.a!==0&&Math.sign(S.x)===Math.sign(x)&&Math.abs(z-S.z)<50){o.level=WL;o.fx=-Math.sign(x)*5;o.fz=(S.z-z)*.12;break;}}
   else if(Math.abs(x-SANDBOX.x)<270&&Math.abs(z-SANDBOX.z)<270||Math.abs(x-BATTLE.x)<ARENA_R+45&&Math.abs(z-BATTLE.z)<ARENA_R+45)o.level=0;}
  return o;}
 function addWater(x0,z0,x1,z1,y,mat){const w=x1-x0,d=z1-z0;const g=new THREE.PlaneGeometry(w,d);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/14,uv.getY(i)*d/14);
@@ -1003,7 +1004,7 @@ function buildWorld(){
   for(let i=0;i<xs.length-1;i++){const a=xs[i],b=xs[i+1],m=(a+b)/2,zs=holes.filter(h=>h[0]<m&&h[2]>m).map(h=>[h[1],h[3]]).sort((p,q)=>p[0]-q[0]);let z=z0;
    for(const[h0,h1]of zs){if(h0>z)addBox(a,-14,z,b,1,Math.min(h0,z1),GROUND,{tex:'grass'});z=Math.max(z,h1);}if(z<z1)addBox(a,-14,z,b,1,z1,GROUND,{tex:'grass'});}};
  fillGround(-IX,IX,IZ0,61);
- addWater(-LAG_HALF,IZ0+20,LAG_HALF,62,.03,THEMES[1].wm);   // (the lagoon flows, like the river)
+ addWater(-LAG_HALF,IZ0+20,LAG_HALF,62,WL+.03,THEMES[1].wm);   // (the lagoon flows, like the river)
  // scenery that repeats a lot is drawn with instancing (one draw call per kind), so hundreds of trees cost almost nothing
  const IN={},put=(k,x,y,z,sx,sy,sz,ry=0)=>(IN[k]||(IN[k]=[])).push([x,y,z,sx,sy,sz,ry]);
  // a straight strip on the ground from a to b (world points), h high and w wide; axis-aligned ones are solid
@@ -1039,7 +1040,7 @@ function buildWorld(){
   for(let k=0;k<16;k++){const lx=(R()-.5)*44,lz=-102-R()*44;if(Math.abs(lx)<2.5||PADS.some(([px,pz])=>Math.hypot(lx-px,lz-pz)<6))continue;const c=L(lx,0,lz);put('lamp',c.x,1.35,c.z,.7,.7,.7,S.a);}
   // flowing water for when you launch (hidden until then): it flows toward the lagoon, like the river
   const ww=96,wg=new THREE.PlaneGeometry(ww,200),wuv=wg.attributes.uv;for(let k=0;k<wuv.count;k++)wuv.setXY(k,wuv.getX(k)*ww/14,wuv.getY(k)*200/14);
-  const wm=new THREE.Mesh(wg,THEMES[1].wm);wm.rotation.set(-HPI,S.a,0,'YXZ');wm.position.copy(P).setY(.04);wm.visible=false;scene.add(wm);WATERS.push(wm);}
+  const wm=new THREE.Mesh(wg,THEMES[1].wm);wm.rotation.set(-HPI,S.a,0,'YXZ');wm.position.copy(P).setY(WL+.04);wm.visible=false;scene.add(wm);WATERS.push(wm);}
  const inHole=(x,z,m)=>holes.some(h=>x>h[0]-m&&x<h[2]+m&&z>h[1]-m&&z<h[3]+m);
  // keep the spawn pads clear: is (x,z) in some team's spawn area? (turned into that plot's own directions)
  const inSpawn=(x,z)=>SLOTS.some(S=>{const dx=x-S.x,dz=z-S.z,c=Math.cos(S.a),s=Math.sin(S.a),lx=dx*c-dz*s,lz=dx*s+dz*c;return Math.abs(lx)<27&&lz<-97&&lz>-150;});
@@ -1116,7 +1117,7 @@ function buildWorld(){
   addWater(-RIVER_HALF,z0,RIVER_HALF,z1,lv,T.wm);
   decorate(T,k+1,z0,z1,lv+CLIFF_H+.8);}
 
- addWater(-RIVER_HALF,RIVER_START-2,RIVER_HALF,RIVER_START,0,THEMES[1].wm);addWater(-RIVER_HALF,RIVER_END,RIVER_HALF,RIVER_END+40,LAST_LEVEL,THEMES[STAGES].wm);
+ addWater(-RIVER_HALF,RIVER_START-2,RIVER_HALF,RIVER_START,WL,THEMES[1].wm);addWater(-RIVER_HALF,RIVER_END,RIVER_HALF,RIVER_END+40,LAST_LEVEL,THEMES[STAGES].wm);
  for(const k of FALLS){const zb=RIVER_START+k*STAGE_LEN,hi=riverLevel(zb-1),lo=hi-DROP;const f=new THREE.Mesh(new THREE.PlaneGeometry(40,DROP),fallMat);f.position.set(0,lo+DROP/2,zb+.05);scene.add(f);
   const foam=new THREE.Mesh(new THREE.PlaneGeometry(40,6),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.45,depthWrite:false}));foam.rotation.x=-HPI;foam.position.set(0,lo+.06,zb+3);scene.add(foam);}
  // obstacles & stage arches
@@ -1195,7 +1196,7 @@ class Structure{
   structures.push(this);}
  addBlock(d){const def=BLOCKS[d.t];if(!def)return null;
   const b={bid:d.bid||newBid(),o:d.o||PID,type:d.t,shape:def.fixed?'block':(d.s||'block'),pos:new V3(...d.p),size:new V3(...(d.z||[1,1,1])),rot:(d.r||[0,0,0]).slice(),color:d.c??def.color,struct:this,dead:false,x:d.x&&typeof d.x==='object'?{...d.x}:null,v:Array.isArray(d.v)&&d.v.length===24?d.v.map(Number):null,m:cleanMesh(d.m),px:d.px&&typeof d.px==='object'?JSON.parse(JSON.stringify(d.px)):null};
-  if(def.fixed&&!(def.scal&&d.z)){const fs=def.fsize||1;b.size.set(fs,fs,fs);}b.on=b.type==='balloon'&&!!d.on;if(b.type==='tnt')b.color=def.color;
+  if(def.fixed&&!(def.scal&&d.z)){const fs=def.fsize||1;if(def.fdim)b.size.set(...def.fdim);else b.size.set(fs,fs,fs);}b.on=b.type==='balloon'&&!!d.on;if(b.type==='tnt')b.color=def.color;
   deriveBlock(b);b.maxHp=def.hp*Math.max(1,blockCost(b.type,b.size));b.hp=b.maxHp;b.obj=createBlockObject(b);this.group.add(b.obj);this.blocks.push(b);this.dirty=true;this.bT=this.bT||performance.now();return b;}
  removeBlock(b){const i=this.blocks.indexOf(b);if(i<0)return;b.gone=1;this.blocks.splice(i,1);unbatch(b);this.group.remove(b.obj);this.dirty=true;}
  refreshBlock(b){deriveBlock(b);b.maxHp=BLOCKS[b.type].hp*Math.max(1,costOf(b));b.hp=Math.min(b.hp,b.maxHp);if(this===plot)b.hp=b.maxHp;unbatch(b);this.group.remove(b.obj);b.obj=createBlockObject(b);this.group.add(b.obj);this.dirty=true;this.bT=performance.now();}
@@ -1219,7 +1220,8 @@ class Structure{
  forces(h){
   const F=this.F.set(0,-G*this.mass,0),T=this.T.set(0,0,0),q=this.quat;const e=_m4.makeRotationFromQuaternion(q).elements;
   const a10=Math.abs(e[1]),a11=Math.abs(e[5]),a12=Math.abs(e[9]);
-  const FD=this.fam||this,drive=!!FD.driver,thr=drive?FD.throttle:0;let sub=0,motors=0,engines=0,wg=0;const tNow=performance.now()/1000;
+  const FD=this.fam||this,drive=!!FD.driver,thr=drive?FD.throttle:0;let sub=0,motors=0,wetM=0,engines=0,wg=0,engF=0;
+  const DSb=drive?FD.driverSeat:null,pil=!!(DSb&&BLOCKS[DSb.type]&&BLOCKS[DSb.type].pilot&&DSb.struct&&!DSb.struct.removed),DSs=pil?DSb.struct:null,pOv=pil&&((DSs.steer||0)!==0||(DSs.pitch||0)!==0);   // (pOv: steering a Pilot Seat right now)const tNow=performance.now()/1000;
   const nb=this.nOn||0,balOn=nb>0;let balF=0;   // (nb = balloons that are out)
   if(balOn){waterInfo(this.pos.x,this.pos.z,_w);const alt=this.pos.y-_w.level,pw=this.lift||nb,cap=pw*BALLOON_CAP,ratio=cap/this.mass;
    if(ratio>=1){const tvz=alt>MAX_ALT?-1:alt>MAX_ALT-4?0:3.5*Math.min(1,.35+(ratio-1)*1.5);balF=clamp(this.mass*(G+2.5*(tvz-this.vel.y)),0,cap*G*1.6)/pw;/* (per unit of balloon power) */}
@@ -1230,25 +1232,28 @@ class Structure{
    if(bx&&bx.sk){const d=_w.level-(_p.y-hy);if(d>-.02){const n=Math.max(1,this.fam?this.fam._fs:this.nSk),vy=this.vel.y+this.angVel.z*_r.x-this.angVel.x*_r.z;
     const FM=this.fam?this.fam._fm:this.mass;_f.y+=FM*G*4/n*Math.min(d+.02,2)-FM*3/n*vy;_f.x-=FM*.25/n*(this.vel.x-_w.fx);_f.z-=FM*.25/n*(this.vel.z-_w.fz);sub+=b.vol*.5;}}
    if(f>0){_f.y+=b.vol*f*G*(bx&&bx.bu!=null?(bx.bu<.001?0:bx.bu):1);_v.crossVectors(this.angVel,_r).add(this.vel);_v.x-=_w.fx;_v.z-=_w.fz;const A=b.area*f,sp=Math.hypot(_v.x,_v.z);
-    _f.x-=A*(.35*_v.x+.035*_v.x*sp);_f.z-=A*(.35*_v.z+.035*_v.z*sp);_f.y-=A*(2.2*_v.y+.12*_v.y*Math.abs(_v.y));sub+=f*b.vol;}
+    _f.x-=A*(.35*_v.x+.035*_v.x*sp);_f.z-=A*(.35*_v.z+.035*_v.z*sp);_f.y-=A*(2.2*Math.sqrt(Math.max(1,bx&&bx.bu||1))*_v.y+.12*_v.y*Math.abs(_v.y));sub+=f*b.vol;}
    if(balF&&b.type==='balloon'&&b.on)_f.y+=balF*balPow(b);/* (a bigger balloon pulls harder) */
-   const md=BLOCKS[b.type],bt=bx&&(bx.key||bx.src)?(b.act?1:0):thr;if(bt>0&&md.eng){let wx=0,wy=0;if(md.wob){const sd=((b.nid||0)%97)*1.37;wx=(Math.sin(tNow*2.3+sd)+.6*Math.sin(tNow*5.7+sd*2.1))*md.wob;wy=(Math.sin(tNow*1.9+sd*3.3)+.6*Math.sin(tNow*4.9+sd*.7))*md.wob;}
-    _d.set(wx,wy,-1).normalize().applyQuaternion(b.quat).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*bt);F.add(_d);_t.crossVectors(_r,_d);T.addScaledVector(_t,.35);engines++;}   /* (an engine off-centre only turns the boat a little, so it stays drivable) */
+   const md=BLOCKS[b.type],bnd=!!(bx&&(bx.key||bx.src||bx.st)),bt=md.eng?(b.eon||(this.owner==='bot'&&thr>0)?1:0):md.motor?(bnd||pil?(b.eon?1:0):(thr!==0?thr:b.eon?1:0)):bx&&(bx.key||bx.src)?(b.act?1:0):thr;if(bt>0&&md.eng){let wx=0,wy=0;if(md.wob){const sd=((b.nid||0)%97)*1.37;wx=(Math.sin(tNow*2.3+sd)+.6*Math.sin(tNow*5.7+sd*2.1))*md.wob;wy=(Math.sin(tNow*1.9+sd*3.3)+.6*Math.sin(tNow*4.9+sd*.7))*md.wob;}
+    if(pOv)engF+=MOTOR_F*md.pow*bt;else{_d.set(wx,wy,-1).normalize().applyQuaternion(b.quat).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*bt);F.add(_d);_t.crossVectors(_r,_d);T.addScaledVector(_t,.35);}engines++;}   /* (an engine off-centre only turns the boat a little, so it stays drivable) */
    if(md.wheel){wheelForce(this,b,md,_r,q,_f);if(b.wGr)wg++;}
-   if(bt!==0&&md.motor){_d.copy(b.fwd).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*bt);_f.add(_d);motors++;}
+   if(md.motor){motors++;if(bt!==0){const pr=md.prop||[0,0,0];_e3.set(pr[0],pr[1],pr[2]).applyQuaternion(b.quat).applyQuaternion(q).add(_r).add(this.pos);waterInfo(_e3.x,_e3.z,_w2);   // (where the propeller is)
+    if(_e3.y<_w2.level+.25){_d.copy(b.fwd).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*bt);_f.add(_d);wetM++;}}}
    if(_f.x||_f.y||_f.z){F.add(_f);_t.crossVectors(_r,_f);T.add(_t);}
   }
   if(drive&&this.driverSeat){const inW=sub>.001;_d.copy(this.driverSeat.fwd).applyQuaternion(q);
-   if(motors===0&&engines===0&&inW&&thr!==0){_d.y=0;if(_d.lengthSq()>1e-4){_d.normalize().multiplyScalar(this.mass*5*thr);F.add(_d);}}
+   if(motors===0&&engines===0&&inW&&thr!==0){_d.y=0;if(_d.lengthSq()>1e-4){_d.normalize().multiplyScalar(this.mass*1.2*thr);F.add(_d);}}   // (a slow paddle: add motors to really move)
    const pilot=!!BLOCKS[this.driverSeat.type].pilot;
-   if(inW||motors>0||balOn||pilot){_up.set(0,1,0).applyQuaternion(q);const yr=this.angVel.dot(_up),target=-this.steer*(pilot?1.8:1.4),Iy=this.Iloc.y;T.addScaledVector(_up,clamp(Iy*(target-yr)*3,-Iy*8,Iy*8));}
+   if(inW||wetM>0||balOn||pilot){_up.set(0,1,0);if(pilot)_up.applyQuaternion(this.driverSeat.quat);_up.applyQuaternion(q);const yr=this.angVel.dot(_up),target=-this.steer*(pilot?1.5:1.4),Iy=pilot?Math.max(this.Iloc.x,this.Iloc.y,this.Iloc.z):this.Iloc.y;T.addScaledVector(_up,clamp(Iy*(target-yr)*(pilot?6:3),-Iy*(pilot?26:8),Iy*(pilot?26:8)));}
    if(pilot){   // 🕹️ nose up / down around the seat's sideways axis, and keep the wings level
     _e2.set(1,0,0).applyQuaternion(this.driverSeat.quat).applyQuaternion(q);const pr=this.angVel.dot(_e2),Ip=(this.Iloc.x+this.Iloc.z)/2;
-    T.addScaledVector(_e2,clamp(Ip*((this.pitch||0)*1.4-pr)*6,-Ip*26,Ip*26));
-    _up.set(0,1,0).applyQuaternion(q);_d.crossVectors(_up,UP);const fw=_e3.set(0,0,-1).applyQuaternion(this.driverSeat.quat).applyQuaternion(q);T.addScaledVector(fw,fw.dot(_d)*Ip*10);}}
+    T.addScaledVector(_e2,clamp(Ip*((this.pitch||0)*1.3-pr)*6,-Ip*26,Ip*26));
+    if(!this.pitch){_up.set(0,1,0).applyQuaternion(q);_d.crossVectors(_up,UP);const fw=_e3.set(0,0,-1).applyQuaternion(this.driverSeat.quat).applyQuaternion(q);T.addScaledVector(fw,fw.dot(_d)*Ip*10);}}}   // (keep the wings level, unless you're tipping it on purpose)
   if(drive&&this.driverSeat&&BLOCKS[this.driverSeat.type].car){let n=wg;if(this.subs)for(const k of this.subs)if(!k.removed)n+=k._wg||0;
    if(n>=2){const fm=this.fam?this.fam._fm:this.mass,K=fm*G*12,Ih=(this.Iloc.x+this.Iloc.z)/2;_up.set(0,1,0).applyQuaternion(q);_d.crossVectors(_up,UP);T.addScaledVector(_d,K);   /* (lean back up: as strong as the car is heavy) */
     _e2.copy(this.angVel).addScaledVector(_up,-this.angVel.dot(_up));T.addScaledVector(_e2,-1.4*Math.sqrt(K*Ih));}}   /* (and stop rocking) */
+  if(pOv&&engF>0){_e2.copy(DSb.fwd).applyQuaternion(DSs.quat).normalize();F.addScaledVector(_e2,engF);   // 🕹️ steering a Pilot Seat: all the engine push goes where the seat faces
+   const sp=this.vel.length();_v.copy(_e2).multiplyScalar(sp).sub(this.vel);F.addScaledVector(_v,this.mass*5);F.y+=G*this.mass*(1-Math.min(1,this.subRatio*3));}   // (turn the speed you have toward the front, and don't sag)
   if(engines>0&&sub<.001){const sp=this.vel.length();F.addScaledVector(this.vel,-this.mass*.004*sp);}   // (air drag: engines get a top speed)
   if(balOn&&sub<.001){F.x-=this.vel.x*this.mass*.6;F.z-=this.vel.z*this.mass*.6;}
   if(balOn){_up.set(0,1,0).applyQuaternion(q);_d.crossVectors(_up,UP);const Ih=(this.Iloc.x+this.Iloc.z)/2;T.addScaledVector(_d,Ih*14);}
@@ -1270,14 +1275,14 @@ class Structure{
   this.pos.addScaledVector(this.vel,h);const w=this.angVel;_qa.set(w.x*h*.5,w.y*h*.5,w.z*h*.5,0).multiply(this.quat);
   this.quat.set(this.quat.x+_qa.x,this.quat.y+_qa.y,this.quat.z+_qa.z,this.quat.w+_qa.w).normalize();this.updateMat();}
 }
-const _ra=new V3(),_rb=new V3(),_va=new V3(),_vb=new V3(),_k1=new V3(),_k2=new V3(),_tn=new V3(),_J=new V3();
+const _w2={level:0,fx:0,fz:0},_ra=new V3(),_rb=new V3(),_va=new V3(),_vb=new V3(),_k1=new V3(),_k2=new V3(),_tn=new V3(),_J=new V3();
 function effMass(S,r,n){if(!S||!S.dynamic)return 0;_k1.crossVectors(r,n);S.invIW(_k1,_k2);_k1.crossVectors(_k2,r);return 1/S.mass+n.dot(_k1);}
 // 🛞 one wheel's push and grip (see PART 26). r = from the boat's centre to the wheel (world), f = this block's force.
 const _wc=new V3(),_wp=new V3(),_wf=new V3(),_wl=new V3(),_wv=new V3(),_wq=new Q(),_wsq=new Q(),_wn=[],_wres={n:new V3(),d:0},_ww={level:0,fx:0,fz:0};
 function wheelForce(S,b,md,r,q,f){
  const R=.5*(md.fsize||1);_wc.copy(r).add(S.pos);
  // steering: a Car Seat's A / D turn Wheels and Monster Wheels (smoothly, up to about 30°)
- const FS=S.fam||S,car=!!(FS.driver&&FS.driverSeat&&BLOCKS[FS.driverSeat.type].car);let want=0;if(md.steer&&car){_wp.copy(FS.driverSeat.fwd).applyQuaternion(FS.quat);const fb=_wl.subVectors(_wc,FS.pos).dot(_wp);want=fb>.3?-FS.steer*.55:fb<-.3?FS.steer*.3:0;}   /* (front wheels turn the way you steer, back wheels a little the other way, like a real car) */b.wSt=(b.wSt||0)+(want-(b.wSt||0))*.12;
+ const FS=S.fam||S,car=!!(FS.driver&&FS.driverSeat&&BLOCKS[FS.driverSeat.type].car);let want=0;if(md.steer&&car){_wp.copy(FS.driverSeat.fwd).applyQuaternion(FS.quat);const fb=_wl.subVectors(_wc,FS.pos).dot(_wp);want=b.x&&b.x.wf?-FS.steer*.55:b.x&&b.x.bk?FS.steer*.4:fb>.3?-FS.steer*.55:fb<-.3?FS.steer*.3:0;}   /* (Front Wheels / Back Wheels say which they are; older wheels go by where they sit) */   /* (front wheels turn the way you steer, back wheels a little the other way, like a real car) */b.wSt=(b.wSt||0)+(want-(b.wSt||0))*.12;
  // touching the ground?
  _wp.set(_wc.x,_wc.y-R-.14,_wc.z);let gr=false;gatherStatics(_wp.x-.3,_wp.z-.3,_wp.x+.3,_wp.z+.3,_wp.y-.3,_wp.y+.3,_wn);
  for(const s of _wn)if(pointInStatic(s,_wp,_wres)){gr=true;break;}
@@ -1399,17 +1404,18 @@ function resolveContact(A,B,p,n,depth,ba,bb){
  _ra.subVectors(p,A.pos);_va.crossVectors(A.angVel,_ra).add(A.vel);
  if(B&&B.dynamic){_rb.subVectors(p,B.pos);_vb.crossVectors(B.angVel,_rb).add(B.vel);}else _vb.set(0,0,0);
  _va.sub(_vb);const vn=_va.dot(n);
- if(vn<0){const bounce=(ba&&BLOCKS[ba.type].soft)||(bb&&BLOCKS[bb.type].soft)?1.7:1.1;const k=effMass(A,_ra,n)+(B&&B.dynamic?effMass(B,_rb,n):0);const j=-(bounce*vn)/k;_J.copy(n).multiplyScalar(j);A.applyImpulse(p,_J);if(B&&B.dynamic){_J.negate();B.applyImpulse(p,_J);}
+ if(vn<0){const bounce=(ba&&(BLOCKS[ba.type].soft||BLOCKS[ba.type].bouncy))||(bb&&(BLOCKS[bb.type].soft||BLOCKS[bb.type].bouncy))?1.75:1.1;const k=effMass(A,_ra,n)+(B&&B.dynamic?effMass(B,_rb,n):0);const j=-(bounce*vn)/k;_J.copy(n).multiplyScalar(j);A.applyImpulse(p,_J);if(B&&B.dynamic){_J.negate();B.applyImpulse(p,_J);}
   _tn.copy(_va).addScaledVector(n,-vn);const vt=_tn.length();
-  if(vt>1e-3){_tn.divideScalar(vt);const kt=effMass(A,_ra,_tn)+(B&&B.dynamic?effMass(B,_rb,_tn):0);const mu=(ba&&BLOCKS[ba.type].wheel)||(bb&&BLOCKS[bb.type].wheel)?.03:.45;const jt=Math.min(vt/kt,mu*j);_J.copy(_tn).multiplyScalar(-jt);A.applyImpulse(p,_J);if(B&&B.dynamic){_J.negate();B.applyImpulse(p,_J);}}
-  const imp=-vn;if(imp>11){const dmg=1+Math.floor((imp-11)/7);if(ba)damageBlock(ba,dmg*(bb?BLOCKS[bb.type].ram||1:1));if(bb)damageBlock(bb,dmg*(ba?BLOCKS[ba.type].ram||1:1));}}
+  if(vt>1e-3){_tn.divideScalar(vt);const kt=effMass(A,_ra,_tn)+(B&&B.dynamic?effMass(B,_rb,_tn):0);const da=ba&&BLOCKS[ba.type],db=bb&&BLOCKS[bb.type],mu=(da&&da.wheel)||(db&&db.wheel)?.03:(da&&da.slip)||(db&&db.slip)?.05:(da&&da.grip)||(db&&db.grip)?.9:.45;const jt=Math.min(vt/kt,mu*j);_J.copy(_tn).multiplyScalar(-jt);A.applyImpulse(p,_J);if(B&&B.dynamic){_J.negate();B.applyImpulse(p,_J);}}
+  const imp=-vn;if(imp>11&&B&&(B.dynamic||B.remote)){   // (only boat-vs-boat hits do damage: walls and ground don't)
+  const dmg=1+Math.floor((imp-11)/7);if(ba)damageBlock(ba,dmg*(bb?BLOCKS[bb.type].ram||1:1));if(bb)damageBlock(bb,dmg*(ba?BLOCKS[ba.type].ram||1:1));}}
  if(depth>.01){const share=B&&B.dynamic?.5:1;A.corr.addScaledVector(n,depth*share);A.corrN++;if(B&&B.dynamic){B.corr.addScaledVector(n,-depth*share);B.corrN++;}}
 }
 const _pl=new V3(),_nl=new V3();
 function pairContacts(A,B){
  for(const a of A.blocks){if(a.x&&a.x.nc||BLOCKS[a.type].ghost)continue;A.localToWorld(a.pos,_c);if(_c.distanceTo(B.pos)>B.radius+a.hlen+.1)continue;
   for(const sp of a.samples){A.localToWorld(sp,_p);B.worldToLocal(_p,_pl);if(_pl.x<B.lmin.x||_pl.y<B.lmin.y||_pl.z<B.lmin.z||_pl.x>B.lmax.x||_pl.y>B.lmax.y||_pl.z>B.lmax.z)continue;
-   for(const b of B.blocks){if(b.x&&b.x.nc||BLOCKS[b.type].ghost)continue;const dx=_pl.x-b.pos.x,dy=_pl.y-b.pos.y,dz=_pl.z-b.pos.z,ox=b.half.x-Math.abs(dx),oy=b.half.y-Math.abs(dy),oz=b.half.z-Math.abs(dz);
+   for(const b of blocksNear(B,_pl,.05)){if(b.x&&b.x.nc||BLOCKS[b.type].ghost)continue;const dx=_pl.x-b.pos.x,dy=_pl.y-b.pos.y,dz=_pl.z-b.pos.z,ox=b.half.x-Math.abs(dx),oy=b.half.y-Math.abs(dy),oz=b.half.z-Math.abs(dz);
     if(ox<=0||oy<=0||oz<=0)continue;
     if(ox<oy&&ox<oz)_nl.set(Math.sign(dx)||1,0,0);else if(oy<oz)_nl.set(0,Math.sign(dy)||1,0);else _nl.set(0,0,Math.sign(dz)||1);
     _nl.applyQuaternion(B.quat);resolveContact(A,B,_p,_nl,Math.min(ox,oy,oz),a,b);break;}}}
@@ -1627,7 +1633,7 @@ function seatTaken(seat){const s=seat.struct;if(s.driver&&s.driver!==player&&s.d
  for(const r of NET.remotes.values())if(r.rb===host&&r.seatId===seat.nid)return true;return false;}
 function canSit(seat){const s=seat.struct;if(s.owner==='bot'||s.owner==='remoteplot')return false;if(s.remote&&!(s.rp&&(s.rp.uid===NET.leader||s.rp.tm===NET.leader)))return false;return !seatTaken(seat);}
 function sit(seat){if(player.seat)unseat();if(!canSit(seat))return;const s=seat.struct;player.seat=seat;player.ground=null;if(!s.remote){s.driver=player;s.driverSeat=seat;}sitChar(player.char,seat);player.vel.set(0,0,0);updateHint();}
-function unseat(){const seat=player.seat;if(!seat)return;player.seatCd=performance.now()+2000;player.inp=[0,0,player.balT||0];const s=seat.struct;if(s.driver===player){s.driver=null;s.driverSeat=null;s.throttle=0;s.steer=0;}
+function unseat(){const seat=player.seat;if(!seat)return;player.seatCd=performance.now()+2000;player.inp=[0,0,player.balT||0,0,player.engT||0,player.engK||''];const s=seat.struct;if(s.driver===player){s.driver=null;s.driverSeat=null;s.throttle=0;s.steer=0;}
  const wp=s.localToWorld(seat.pos,new V3());
  scene.add(player.char.g);player.char.g.rotation.set(0,player.face,0);player.pos.copy(wp).add(_c.set(0,1.2,0));
  if(s.dynamic)s.pointVel(wp,player.vel);else player.vel.set(0,0,0);player.vel.y+=7;player.seat=null;player.onGround=false;updateHint();}
@@ -1635,7 +1641,7 @@ const _mv=new V3(),_lp=new V3(),_lv=new V3();
 function playerStep(h){
  const P=player;
  if(P.dead){P.deadT-=h;if(P.deadT<=0){if(mode==='build'){respawn();}else endRun();}return;}
- if(P.seat){const s=P.seat.struct;const th=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0),stv=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const pit=(keys.has('KeyE')?1:0)-(keys.has('KeyQ')?1:0);P.inp=[th,stv,P.balT||0,pit];if(!s.remote){s.throttle=th;s.steer=stv;s.pitch=pit;}s.localToWorld(P.seat.pos,P.pos);P.state='sit';return;}
+ if(P.seat){const s=P.seat.struct;const th=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0),stv=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const pil=!!BLOCKS[P.seat.type].pilot,pit=pil?-th:0;P.inp=[pil?0:th,stv,P.balT||0,pit,P.engT||0,P.engK||''];if(!s.remote){s.throttle=pil?0:th;s.steer=stv;s.pitch=pit;}s.localToWorld(P.seat.pos,P.pos);P.state='sit';return;}
  const f=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0),r=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);
  const y=cam.yaw;let mx=-Math.sin(y)*f+Math.cos(y)*r,mz=-Math.cos(y)*f-Math.sin(y)*r;const ml=Math.hypot(mx,mz);if(ml>0){mx/=ml;mz/=ml;}
  crouchUpdate(mx,mz,ml,h);waterInfo(P.pos.x,P.pos.z,_w);const depth=_w.level-P.pos.y;P.inWater=depth>.95;
@@ -1819,6 +1825,7 @@ function addGold(n){profile.gold+=n;$('goldTxt').textContent=profile.gold;persis
 
 // ================= BUILD TOOLS =================
 let suspPend=null;   // (the link id of a suspension waiting for its top end)
+let curBack=false;   // (placing the Back version of a Wheel / Monster Wheel)
 let tool='build',curType='wood',curShape='block',gridStep=1,buildRot=[0,2,0],paintColor=0xe84a5f;
 const placeSize=new V3(1,1,1);
 const ghostMat=new THREE.MeshBasicMaterial({color:0x4ade80,transparent:true,opacity:.42,depthWrite:false});
@@ -1836,7 +1843,7 @@ function axisOf(n){const ax=Math.abs(n.x),ay=Math.abs(n.y),az=Math.abs(n.z);cons
 function overlaps(center,half,except){for(const b of plot.blocks){if(b===except)continue;if(Math.abs(center.x-b.pos.x)<half.x+b.half.x-.01&&Math.abs(center.y-b.pos.y)<half.y+b.half.y-.01&&Math.abs(center.z-b.pos.z)<half.z+b.half.z-.01)return true;}return false;}
 function inZone(c,h){return c.x-h.x>=ZONE_MIN.x-.001&&c.x+h.x<=ZONE_MAX.x+.001&&c.y-h.y>=ZONE_MIN.y-.001&&c.y+h.y<=ZONE_MAX.y+.001&&c.z-h.z>=ZONE_MIN.z-.001&&c.z+h.z<=ZONE_MAX.z+.001;}
 const snap=v=>Math.round(v/gridStep)*gridStep;
-function curSize(){const d=BLOCKS[curType];return d.fixed?new V3(1,1,1).multiplyScalar(d.fsize||1):placeSize.clone();}
+function curSize(){const d=BLOCKS[curType];return d.fixed?(d.fdim?new V3(...d.fdim):new V3(1,1,1).multiplyScalar(d.fsize||1)):placeSize.clone();}
 const suspTopNext=()=>curType==='susp'&&!!suspPend&&plot.blocks.some(b=>b.type==='susp'&&b.x&&b.x.lk===suspPend);
 function updateHover(){
  ghost.visible=outline.visible=faceHL.visible=false;hover=null;
@@ -1873,13 +1880,14 @@ function useTool(shift){
  if(player.seat){const s=player.seat.struct;if(!s.dynamic&&!s.remote)return;const cans=s.blocks.filter(b=>b.type==='cannon'&&!(b.x&&(b.x.key||b.x.src)));if(!cans.length){toast(s.blocks.some(b=>b.type==='cannon')?'Your cannons are bound to keys or buttons (🔗 Bind tool).':'No cannons on this build!');return;}
   const now=performance.now();if(now-(s.lastFire||0)<900)return;s.lastFire=now;const ap=aimPoint(s);for(const c of cans)fireCannon(c,ap);return;}
  if(mode==='build'&&tool!=='hand'){
-  // Scale, Screwdriver and Trowel work on a selection: click picks one, Shift+Click adds or removes, clicking empty space clears it
+  // Scale, Screwdriver and Trowel work on a selection: click picks one, Shift/Ctrl+Click adds or removes, clicking empty space clears it
   if(SEL_TOOLS.has(tool)){if(!hover||!hover.b){if(!shift){sel.clear();drawSel();}return;}const b=hover.b;if(!mine(b)){toast('That block is a teammate\'s!',1200);return;}
    if(shift){if(sel.has(b))sel.delete(b);else sel.add(b);}else{sel.clear();sel.add(b);}drawSel();snd('click',.2);return;}
   if(!hover)return;
   if(tool==='build'){if(!hover.valid){const need=blockCost(curType,hover.size||curSize());if(profile.inv[curType]<need)toast(need>1?`Not enough ${BLOCKS[curType].name}: this size uses ${need}.`:`Out of ${BLOCKS[curType].name}! Buy more in the Shop.`);return;}
    const top=suspTopNext(),lk=curType==='susp'?(top?suspPend:1+Math.floor(Math.random()*2e9)):0;
-   const nb=plot.addBlock({t:top?'suspTop':curType,s:curShape,p:hover.c.toArray(),z:hover.size.toArray(),r:buildRot.slice(),c:BLOCKS[curType].color,o:PID,...(lk?{x:{lk}}:{})});
+   const wx=BLOCKS[curType].steer&&BLOCKS[curType].wheel?(curBack?{bk:1}:{wf:1}):null;
+   const nb=plot.addBlock({t:top?'suspTop':curType,s:curShape,p:hover.c.toArray(),z:hover.size.toArray(),r:buildRot.slice(),c:BLOCKS[curType].color,o:PID,...(lk||wx?{x:{...(lk?{lk}:{}),...(wx||{})}}:{})});
    const cst=costOf(nb);if(cst){profile.inv[nb.type]-=cst;lend(nb.type,cst);}netWriteBlock(nb);afterEdit();snd('pop',.25);
    if(curType==='susp'){suspPend=top?null:lk;toast(top?'🌀 Suspension done! The spring joins its two ends.':'🌀 Now click where the TOP end of the suspension goes',2600);}}
   else if(tool==='delete'&&hover.b){deleteBlocks([hover.b]);}
@@ -1895,6 +1903,17 @@ function useTool(shift){
  if(hb.block){const b=hb.block;if(b.struct.remote&&!(isSeat(b)&&canSit(b))){if(isSeat(b)||b.type==='cannon')toast('That belongs to another player!');return;}if(isSeat(b)){if(b.struct.owner==='bot'){toast('That\'s a raider\'s seat!');return;}sit(b);}else if(b.type==='cannon'){const now=performance.now();if(now-(b.lastFire||0)<900)return;b.lastFire=now;fireCannon(b,null);}}
 }
 function afterEdit(){plot.recompute();plot.dirty=false;persist();renderBlocksPanel();}
+// 🧍 you stretched or moved a block onto yourself: if it's 1 block high or less you end up standing on top of it, otherwise it pushes you out of its nearest side
+function unstick(list){const P=player;if(!list||P.seat||P.dead||mode!=='build')return;const lp=plot.worldToLocal(P.pos.clone(),new V3());let hit=false;
+ for(let it=0;it<8;it++){let any=false;
+  for(const b of list){if(b.struct!==plot||(b.x&&b.x.nc)||BLOCKS[b.type].ghost)continue;const h=b.half,top=b.pos.y+h.y,bot=b.pos.y-h.y;
+   const ox1=lp.x+PR-(b.pos.x-h.x),ox2=(b.pos.x+h.x)-(lp.x-PR),oz1=lp.z+PR-(b.pos.z-h.z),oz2=(b.pos.z+h.z)-(lp.z-PR);
+   if(ox1<=0||ox2<=0||oz1<=0||oz2<=0||top<=lp.y+.001||bot>=lp.y+PH-.001)continue;
+   if(2*h.y<=1.001||top-lp.y<STEP_UP)lp.y=top+.001;   // (thin, or only up to your ankles: stand on it)
+   else{const m=Math.min(ox1,ox2,oz1,oz2);if(m===ox1)lp.x-=m+.02;else if(m===ox2)lp.x+=m+.02;else if(m===oz1)lp.z-=m+.02;else lp.z+=m+.02;}   // (out the closest side)
+   any=hit=true;}
+  if(!any)break;}
+ if(hit){plot.localToWorld(lp,P.pos);P.vel.set(0,0,0);P.ground=null;}}
 // ================= SELECTING + EDITING MANY BLOCKS (Scale, Screwdriver, Trowel, box select) =================
 const sel=new Set();const SEL_TOOLS=new Set(['scale','props','trowel','vertex','bind']),BOX_TOOLS=new Set(['scale','props','trowel','paint','delete','bind']);
 let altDown=false,pickColor=false,boxMode=false,moveStep=1,freeMove=false,trowelMode='move',rotStep=15;   // (freeMove: Trowel's "Snap to grid" is off)
@@ -1906,7 +1925,7 @@ function drawSel(){for(const b of[...sel])if(!plot.blocks.includes(b))sel.delete
  for(const b of sel){const l=new THREE.LineSegments(EDGES.block,selMat);l.renderOrder=6;l.raycast=noop;toWorld(b.pos,l.position);l.quaternion.copy(PLOT_Q);l.scale.copy(b.half).multiplyScalar(2.04);selGroup.add(l);}
  selBatchSync();renderToolPanel();}
 // changes some blocks, then sends all of them to the other players in one go
-function editBlocks(list,fn){if(!list.length)return;const upd={};for(const b of list){fn(b);plot.refreshBlock(b);upd[b.bid]=blockData(b);}netBatch(upd);afterEdit();drawSel();}
+function editBlocks(list,fn){if(!list.length)return;const upd={};for(const b of list){fn(b);plot.refreshBlock(b);upd[b.bid]=blockData(b);}netBatch(upd);afterEdit();unstick(list);drawSel();}
 function deleteBlocks(list){list=withPartners(list);const upd={};for(const b of list){plot.removeBlock(b);if(b.o===PID){{const cst=costOf(b);profile.inv[b.type]+=cst;lend(b.type,-cst);}}upd[b.bid]=null;sel.delete(b);}netBatch(upd);afterEdit();drawSel();snd('click',.3);}
 const need=()=>{if(!sel.size){toast('Select some blocks first (click them).',1500);return null;}return[...sel];};
 function selBox(L){const mn=new V3(1e9,1e9,1e9),mx=new V3(-1e9,-1e9,-1e9);for(const b of L){mn.min(_c.copy(b.pos).sub(b.half));mx.max(_c.copy(b.pos).add(b.half));}return{mn,mx,c:mn.clone().add(mx).multiplyScalar(.5),size:mx.clone().sub(mn)};}
@@ -2045,7 +2064,7 @@ function gzMove(){const g=gdrag;if(!g)return;
     const size=s0.size.clone();size[li]=r4(Math.min(100,Math.max(.05,s0.size[li]+grow)));const dd=(size[li]-s0.size[li])*Math.abs(vl[li])/2;
     const pos=s0.pos.clone().addScaledVector(AXV[g.p.ax],g.p.sign*dd);pos.set(r4(pos.x),r4(pos.y),r4(pos.z));if(!fits(pos,rotHalf(size,b.rot)))return;plan.set(b,{pos,size});}}}
  if(g.p.kind==='scale'){const rc=resizeCost(new Map([...plan].map(([b,v])=>[b,v.size])));if(rc.short){shortToast(rc.short,rc.n);return;}payResize(rc.need);renderBlocksPanel();}
- g.last=key;g.moved=true;for(const[b,v]of plan){b.pos.copy(v.pos);if(v.size)b.size.copy(v.size);if(v.rot)b.rot=v.rot;plot.refreshBlock(b);}drawSel();}
+ g.last=key;g.moved=true;for(const[b,v]of plan){b.pos.copy(v.pos);if(v.size)b.size.copy(v.size);if(v.rot)b.rot=v.rot;plot.refreshBlock(b);}unstick(g.L);drawSel();}
 // letting go: now send it to everyone and save (once, not on every little move)
 function gzEnd(){const g=gdrag;gdrag=null;if(!g||!g.moved)return;if(g.vtx){netBatch({[g.b.bid]:blockData(g.b)});afterEdit();snd('click',.25);return;}const upd={};for(const b of g.L)upd[b.bid]=blockData(b);netBatch(upd);afterEdit();drawSel();snd('click',.25);}
 // ================= 🖌️ PIXEL PAINT =================
@@ -2122,21 +2141,35 @@ addEventListener('keydown',e=>{if(tool!=='vertex'||mode!=='build'||isTyping(e)||
  if(c&&e.code==='KeyC')a='copy';else if(c&&e.code==='KeyV')a='paste';else if(c&&e.code==='KeyA')a='all';else if(e.code==='Delete'||e.code==='Backspace')a='delv';else if(!c&&e.code==='KeyE')a='extrude';else if(!c&&e.code==='KeyF'&&!player.seat)a='face';else if(!c&&e.code==='KeyM')a='merge';else if(!c&&e.code==='KeyX')a='split';
  if(!a)return;e.preventDefault();e.stopImmediatePropagation();vtxAct(a);},true);
 // 🔗 binds: x.key = a key (works while you sit on that boat), x.src = the id of a Button/Switch (x.id) that drives it
-let bindWait=false,mouseHeld=false,btnUntil=0,btnId=0,btnBlock=null,scanT=0;const INS=new Map(),PL={portals:[],bound:[],shields:[],lamps:[]};
+let bindWait=false,mouseHeld=false,btnUntil=0,btnId=0,btnBlock=null,scanT=0;const INS=new Map(),PL={portals:[],bound:[],shields:[],lamps:[],eng:[]};
 const keyName=c=>String(c||'').replace(/^Key|^Digit/,'').replace(/^Arrow/,'↑ ').replace('Space','Space');
+const isTog=b=>{const d=BLOCKS[b.type];return !!(d&&(d.eng||d.motor));};const SWID=new Set();
+// 🔥 engines, thrusters and motors you turn on STAY on: F in a seat (or their own bound key), clicking them, or a linked Button/Switch
+function engKey(root,code,seat,who,dry){if(typeof code!=='string'||code.length>24)return 0;let n=0,on=0;const pil=!!(seat&&BLOCKS[seat.type].pilot),sid=seat&&seat.x&&seat.x.id;
+ for(const s of structures){if(s.removed||(s.fam||s)!==root)continue;for(const b of s.blocks){if(b.dead||!isTog(b))continue;const x=b.x||{};
+  if(x.st&&x.st!==sid)continue;   // (linked to a different seat)
+  const k=x.key||(x.src?null:'KeyF');if(k!==code)continue;
+  if(BLOCKS[b.type].motor&&!x.key&&!x.st&&!pil)continue;   // (in a normal seat W drives motors; F only switches them from a Pilot Seat)
+  n++;if(dry)continue;b.eon=!b.eon;if(b.eon)on++;}}
+ if(n&&!dry)toast(`${on===n?'🔥':on?'🔁':'💤'} ${n} engine${n===1?'':'s'} ${on===n?'on':on?'switched':'off'}${who?' ('+who+')':''}`,1200);return n;}
 const isBindable=b=>{const d=BLOCKS[b.type];return !!(d&&(d.eng||d.motor||['cannon','balloon','lamp','shield'].includes(b.type)));};
 const xset=(b,k,v)=>{const x={...(b.x||{})};if(v==null||v===0)delete x[k];else x[k]=v;b.x=Object.keys(x).length?x:null;};
 addEventListener('keydown',e=>{if(!bindWait)return;e.preventDefault();e.stopImmediatePropagation();bindWait=false;
- if(e.code!=='Escape'){const B=[...sel].filter(isBindable);editBlocks(B,b=>xset(b,'key',e.code));toast(`⌨ ${B.length} block${B.length===1?'':'s'} bound to ${keyName(e.code)}`,1600);}renderToolPanel();},true);
+ if(e.code!=='Escape'&&!/^(Space|Key[WASD]|ShiftLeft)$/.test(e.code)){const B=[...sel].filter(isBindable);editBlocks(B,b=>xset(b,'key',e.code));toast(`⌨ ${B.length} block${B.length===1?'':'s'} bound to ${keyName(e.code)}`,1600);}renderToolPanel();},true);
+addEventListener('keydown',e=>{if(e.repeat||bindWait||!started||isTyping(e)||!player.seat||e.ctrlKey||e.metaKey)return;const st=player.seat.struct,root=st.fam||st;
+ if(st.remote){if(engKey(root,e.code,player.seat,null,true)){player.engT=(player.engT||0)+1;player.engK=e.code;NET.lastSend=0;}return;}
+ engKey(root,e.code,player.seat);});
 addEventListener('mousedown',()=>{mouseHeld=true;},true);addEventListener('mouseup',()=>{mouseHeld=false;});addEventListener('pointerup',()=>{mouseHeld=false;});
-function scanSpecial(){for(const k in PL)PL[k].length=0;for(const s of structures){if(s.removed||s.remote)continue;for(const b of s.blocks){const t=b.type;
- if(t==='portal')PL.portals.push(b);else if(t==='shield')PL.shields.push(b);else if(t==='lamp')PL.lamps.push(b);if(b.x&&(b.x.key||b.x.src))PL.bound.push(b);}}}
+function scanSpecial(){for(const k in PL)PL[k].length=0;SWID.clear();for(const s of structures){if(s.removed||s.remote||s.hidden)continue;   // (not your hidden plot while the boat is out)
+ for(const b of s.blocks){const t=b.type;if(t==='switch'&&b.x&&b.x.id)SWID.add(b.x.id);if(BLOCKS[t].eng)PL.eng.push(b);
+ if(t==='portal')PL.portals.push(b);else if(t==='shield')PL.shields.push(b);else if(t==='lamp')PL.lamps.push(b);if(b.x&&(b.x.key||b.x.src||b.x.st))PL.bound.push(b);}}}
 // what happens when you click a block (Hand tool, from a seat, or while sailing). true = handled
 function clickBlock(b){const d=BLOCKS[b.type];if(!d)return false;
  if(d.btn){const id=b.x&&b.x.id;if(!id)toast('This Button isn\'t linked to anything yet (🔗 Bind tool).',2000);else{INS.set(id,true);btnId=id;btnUntil=performance.now()+300;}btnBlock=b;const u=b.obj&&b.obj.userData;if(u&&u.cap)u.cap.position.y=-.15;snd('click',.35);return true;}
  if(d.sw){const id=b.x&&b.x.id,on=!b.swOn;if(!id)toast('This Switch isn\'t linked to anything yet (🔗 Bind tool).',2000);
   for(const s of structures)for(const o of s.blocks)if(o.type==='switch'&&(o===b||(id&&o.x&&o.x.id===id))){o.swOn=on;const u=o.obj&&o.obj.userData;if(u&&u.lever){u.lever.rotation.x=on?.5:-.5;u.light.material.color.set(on?0x22c55e:0xdc2626);u.light.material.emissive.set(on?0x22c55e:0xdc2626);}}
   if(id)INS.set(id,on);snd('click',.45);return true;}
+ if(isTog(b)&&b.struct&&b.struct.dynamic&&!b.struct.remote&&!b.dead){b.eon=!b.eon;snd('click',.3);toast(b.eon?`🔥 ${d.name} on (stays on)`:`💤 ${d.name} off`,1000);return true;}
  if(d.lamp&&!(b.x&&(b.x.key||b.x.src))){b.on=!(b.on!==false);snd('click',.3);return true;}
  if(d.shield&&!(b.x&&(b.x.key||b.x.src))){shieldToggle(b);return true;}
  return false;}
@@ -2144,6 +2177,7 @@ function bindStep(dt){scanT-=dt;if(scanT<=0){scanT=.4;scanSpecial();}const now=p
  if(btnId&&!mouseHeld&&now>btnUntil){INS.set(btnId,false);btnId=0;const u=btnBlock&&btnBlock.obj&&btnBlock.obj.userData;if(u&&u.cap)u.cap.position.y=-.05;btnBlock=null;}
  const seatF=player.seat?(player.seat.struct.fam||player.seat.struct):null;for(const s of structures)s._bAct=false;
  for(const b of PL.bound){const s=b.struct;if(!s||s.removed||b.dead||!b.x)continue;const x=b.x;let a=false;
+  if(isTog(b)){if(x.src){const v=!!INS.get(x.src);if(v!==!!b._sv){b._sv=v;if(SWID.has(x.src))b.eon=v;else if(v)b.eon=!b.eon;}}if(b.eon)s._bAct=true;continue;}   // (a Switch sets them on/off, a Button flips them)
   if(x.src&&INS.get(x.src))a=true;if(x.key&&seatF&&(s.fam||s)===seatF&&keys.has(x.key))a=true;
   const rise=a&&!b.act;b.act=a;if(a)s._bAct=true;
   if(b.type==='cannon'&&a&&now>=(b.cdT||0)){b.cdT=now+900;fireCannon(b,seatF&&seatF===(s.fam||s)?aimPoint(s):null);}
@@ -2155,9 +2189,10 @@ const _pw=new V3(),_pf=new V3(),_pd=new V3(),_qp=new V3(),_qf=new V3();
 function portalAt(b,pos,fw){b.struct.localToWorld(b.pos,pos);fw.copy(b.fwd).applyQuaternion(b.struct.quat).normalize();}
 function partnerOf(p){const L=PL.portals,i=L.indexOf(p);for(let k=1;k<L.length;k++){const q=L[(i+k)%L.length];if(q!==p&&q.color===p.color&&!q.dead&&!q.struct.removed)return q;}return null;}
 function portalStep(dt){for(const p of PL.portals){const u=p.obj&&p.obj.userData;if(u&&u.spin)u.spin.rotation.z+=dt*2.5;}if(PL.portals.length<2)return;const now=performance.now();
+ if(player.ptIn){const q=player.ptIn;if(q.dead||q.struct.removed)player.ptIn=null;else{portalAt(q,_pw,_pf);if(_c.copy(player.pos).setY(player.pos.y+1).distanceTo(_pw)>2.6)player.ptIn=null;}}   // (step away from the portal you came out of before it can take you again)
  for(const p of PL.portals){if(p.dead||p.struct.removed)continue;portalAt(p,_pw,_pf);
-  if(!player.seat&&!player.dead&&now>(player.ptT||0)&&_c.copy(player.pos).setY(player.pos.y+1).distanceTo(_pw)<2){const q=partnerOf(p);
-   if(q){portalAt(q,_qp,_qf);const sp=Math.max(4,Math.hypot(player.vel.x,player.vel.z));player.pos.copy(_qp).addScaledVector(_qf,2.1);player.pos.y=_qp.y-1.8;player.vel.set(_qf.x*sp,Math.max(0,player.vel.y),_qf.z*sp);player.ptT=now+900;snd('pop',.45);}}
+  if(!player.seat&&!player.dead&&p!==player.ptIn&&now>(player.ptT||0)&&_c.copy(player.pos).setY(player.pos.y+1).distanceTo(_pw)<2){const q=partnerOf(p);
+   if(q){portalAt(q,_qp,_qf);const sp=Math.max(4,Math.hypot(player.vel.x,player.vel.z));player.pos.copy(_qp).addScaledVector(_qf,(BLOCKS.portal.fsize||1)/2+PR+.8);player.pos.y=_qp.y-1.8;player.vel.set(_qf.x*sp,Math.max(0,player.vel.y),_qf.z*sp);player.ptT=now+400;player.ptIn=q;snd('pop',.45);}}
   for(const s of structures){if(!s.dynamic||s.remote||s.removed||s.hidden||(s.fam&&s.fam!==s)||s===p.struct||(p.struct.fam&&p.struct.fam===s)||now<(s.ptT||0))continue;if(s.pos.distanceTo(_pw)>s.radius+1.6)continue;
    s.worldToLocal(_pw,_lp);let hit=false;for(const b of blocksNear(s,_lp,1.6))if(Math.abs(_lp.x-b.pos.x)<b.half.x+1.5&&Math.abs(_lp.y-b.pos.y)<b.half.y+1.6&&Math.abs(_lp.z-b.pos.z)<b.half.z+1.5){hit=true;break;}if(!hit)continue;
    const q=partnerOf(p);if(!q)continue;portalAt(q,_qp,_qf);const fam=[s];if(s.subs)for(const k of s.subs)if(!k.removed)fam.push(k);
@@ -2173,7 +2208,7 @@ function shieldStep(dt){for(const b of PL.shields){if(b.shHp==null)b.shHp=6;if(!
 function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode==='build'&&(SEL_TOOLS.has(tool)||tool==='paint'||tool==='pixel');el.classList.toggle('open',show);if(!show)return;
  const L=[...sel],f=L[0],x=(f&&f.x)||{},n=L.length;
  const head={bind:'🔗 Bind',scale:'📐 Scale',props:'🪛 Screwdriver',trowel:'🛠️ Trowel',paint:'🎨 Paint',vertex:'🔺 Vertex',pixel:'🖌️ Pixel paint'}[tool];
- const info=SEL_TOOLS.has(tool)?`<div class="tpInfo">${n?`${n} block${n===1?'':'s'} selected${tool==='scale'?` (using ${L.reduce((a,b)=>a+costOf(b),0)})`:''}`:'Click a block to select it. Shift+Click adds more, or drag a box across the screen (hold Shift to add another box).'}</div>`:'';
+ const info=SEL_TOOLS.has(tool)?`<div class="tpInfo">${n?`${n} block${n===1?'':'s'} selected${tool==='scale'?` (using ${L.reduce((a,b)=>a+costOf(b),0)})`:''}`:'Click a block to select it. Shift/Ctrl+Click adds more, or drag a box across the screen (hold Shift to add another box).'}</div>`:'';
  let h=`<h3><span>${head}</span></h3>${info}`;
  const snapUI=`<div class="tpRow"><label>${tool==='scale'?'Stretch':'Move'} by<input type="number" step="any" min="0.01" id="trStep" value="${moveStep}"></label>${tool==='trowel'&&trowelMode==='rotate'?`<label>Turn by (°)<input type="number" step="any" min="1" max="180" id="trRot" value="${rotStep}"></label>`:''}</div>
   <label class="tpLine"><input type="checkbox" id="trSnap" ${freeMove?'':'checked'}> Snap <span>(off = drag to any spot, size or angle)</span></label>`;
@@ -2196,7 +2231,7 @@ function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode
   <div class="tpRow"><button class="btn small primary" data-a="dup">⧉ Copy</button><button class="btn small danger" data-a="del">🗑 Remove</button></div>
 `;
  if(tool==='vertex'){const b=vtxBlock(),nv=b?meshOf(b).v.length/3:0,nf=b?meshOf(b).f.length:0;
-  h+=`<div class="tpNote" style="margin:0 0 6px">${sel.size>1?'Select just one block to reshape it.':b?(vS.length?`<b>${vS.length}</b> corner${vS.length===1?'':'s'} picked · drag the arrows (or a dot) to move them. Shift+Click adds more.`:'Click a white dot (a corner) to pick it. Shift+Click picks more. Then drag the arrows, like in Blockbench.'):sel.size?'Seats, motors and other special blocks can\'t be reshaped.':''}${b?` <span style="opacity:.7">(${nv} corners, ${nf} faces)</span>`:''}</div>`;
+  h+=`<div class="tpNote" style="margin:0 0 6px">${sel.size>1?'Select just one block to reshape it.':b?(vS.length?`<b>${vS.length}</b> corner${vS.length===1?'':'s'} picked · drag the arrows (or a dot) to move them. Shift/Ctrl+Click adds more.`:'Click a white dot (a corner) to pick it. Shift/Ctrl+Click picks more. Then drag the arrows, like in Blockbench.'):sel.size?'Seats, motors and other special blocks can\'t be reshaped.':''}${b?` <span style="opacity:.7">(${nv} corners, ${nf} faces)</span>`:''}</div>`;
   if(b)h+=`<div class="tpGrid" style="grid-template-columns:repeat(3,1fr)">
    <button class="btn small" data-v="all" title="Ctrl+A">Pick all</button><button class="btn small" data-v="none">Pick none</button><button class="btn small" data-v="split" title="X: put a new corner in the middle of each picked edge">✂ Split</button>
    <button class="btn small" data-v="copy" title="Ctrl+C">📋 Copy</button><button class="btn small" data-v="paste" title="Ctrl+V">📥 Paste</button><button class="btn small" data-v="merge" title="M: squash the picked corners into one">⊙ Merge</button>
@@ -2214,12 +2249,12 @@ function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode
   <div class="tpRow"><span style="font-size:12px;color:var(--mut)">Pixels per side</span>${[4,8,16,32].map(n=>`<button class="btn small${pxRes===n?' primary':''}" data-a="pr${n}">${n}</button>`).join('')}</div>
   <div class="tpRow"><button class="btn small" data-a="pxAll">Copy side to all 6</button><button class="btn small danger" data-a="pxClr">Clear block</button></div>
   <div class="tpNote">"Pixels per side" sets the quality for new blocks and the last block you painted. Works on plain cube blocks.</div>`;}
- if(tool==='bind'){const B=L.filter(isBindable),I=L.filter(b=>BLOCKS[b.type].input),kb=B.find(b=>b.x&&b.x.key),lk=B.filter(b=>b.x&&b.x.src).length;
-  h+=`<div class="tpNote" style="margin:0 0 6px">You can bind cannons, motors, engines and thrusters, balloons, lamps and shield generators. Buttons and Switches are inputs.</div>
-  <div class="tpLine">Key: <b>${bindWait?'press any key… (Esc cancels)':kb?keyName(kb.x.key):'none'}</b>${lk?` · ${lk} linked to a button/switch`:''}</div>
+ if(tool==='bind'){const B=L.filter(isBindable),I=L.filter(b=>BLOCKS[b.type].input||isSeat(b)),kb=B.find(b=>b.x&&b.x.key),lk=B.filter(b=>b.x&&(b.x.src||b.x.st)).length;
+  h+=`<div class="tpNote" style="margin:0 0 6px">You can bind cannons, motors, engines and thrusters, balloons, lamps and shield generators. Seats, Buttons and Switches are inputs. Engines with no key turn on/off with F.</div>
+  <div class="tpLine">Key: <b>${bindWait?'press any key… (Esc cancels)':kb?keyName(kb.x.key):'none'}</b>${lk?` · ${lk} linked to a seat/button/switch`:''}</div>
   <div class="tpRow"><button class="btn small primary" data-b="key" ${B.length?'':'disabled'}>⌨ Set key</button><button class="btn small" data-b="unkey" ${kb?'':'disabled'}>Clear key</button></div>
-  <div class="tpRow"><button class="btn small primary" data-b="link" ${I.length===1&&B.length?'':'disabled'}>🔗 Link to ${I.length===1?BLOCKS[I[0].type].name:'Button / Switch'}</button><button class="btn small" data-b="unlink" ${lk?'':'disabled'}>Unlink</button></div>
-  <div class="tpNote">Keys work while you sit in a seat on that boat. To link: select ONE Button or Switch plus the blocks it should control, then press Link. Bound blocks only run from their key or button (W won't run a bound engine).</div>`;}
+  <div class="tpRow"><button class="btn small primary" data-b="link" ${I.length===1&&B.length?'':'disabled'}>🔗 Link to ${I.length===1?BLOCKS[I[0].type].name:'Seat / Button / Switch'}</button><button class="btn small" data-b="unlink" ${lk?'':'disabled'}>Unlink</button></div>
+  <div class="tpNote">Keys work while you sit in a seat on that boat; engines, thrusters and motors flip on/off with each press and stay that way. To link: select ONE Seat, Button or Switch plus the blocks it should control, press Link, then press the key that should turn them on/off (Esc keeps F). Linked to a seat = only that seat's key works.</div>`;}
  if(tool==='paint')h+=`<div class="tpRow"><span class="tpSw\" style="background:${hex(paintColor)}"></span><button class="btn small" data-a="pick">💧 Copy a color</button></div><div class="tpNote">Pick colors in 🧱 Blocks. Drag a box to paint lots at once.</div>`;
  if(SEL_TOOLS.has(tool)||tool==='paint')h+=`<div class="tpRow">${SEL_TOOLS.has(tool)?'<button class="btn small" data-a="all">Select all</button><button class="btn small" data-a="none">Clear</button>':''}${document.body.classList.contains('touch')?`<button class="btn small${boxMode?' primary':''}" data-a="boxm">▭ Box</button>`:''}</div>`;
  el.innerHTML=h;
@@ -2228,8 +2263,8 @@ function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode
  el.querySelectorAll('[data-b]').forEach(bt=>bt.onclick=()=>{const a=bt.dataset.b,L2=[...sel],B=L2.filter(isBindable),I=L2.filter(b=>BLOCKS[b.type].input);
   if(a==='key'){bindWait=true;renderToolPanel();}
   else if(a==='unkey'){editBlocks(B,b=>xset(b,'key',null));toast('Key cleared',1000);renderToolPanel();}
-  else if(a==='link'){const inp=I[0];let id=inp.x&&inp.x.id;if(!id){id=1+Math.floor(Math.random()*2e9);editBlocks([inp],b=>xset(b,'id',id));}editBlocks(B,b=>xset(b,'src',id));toast(`🔗 Linked ${B.length} block${B.length===1?'':'s'} to the ${BLOCKS[inp.type].name}`,1800);renderToolPanel();}
-  else if(a==='unlink'){editBlocks(B,b=>xset(b,'src',null));toast('Unlinked',1000);renderToolPanel();}});
+  else if(a==='link'){const inp=I[0],seatIn=isSeat(inp);let id=inp.x&&inp.x.id;if(!id){id=1+Math.floor(Math.random()*2e9);editBlocks([inp],b=>xset(b,'id',id));}editBlocks(B,b=>{xset(b,seatIn?'st':'src',id);xset(b,seatIn?'src':'st',null);});toast(`🔗 Linked ${B.length} block${B.length===1?'':'s'} to the ${BLOCKS[inp.type].name} — now press the key that turns them on/off (Esc keeps F)`,2600);bindWait=true;renderToolPanel();}
+  else if(a==='unlink'){editBlocks(B,b=>{xset(b,'src',null);xset(b,'st',null);});toast('Unlinked',1000);renderToolPanel();}});
  el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=b.dataset.a,st=moveStep||1;
   if(a==='scApply')scaleSel({x:num('scx'),y:num('scy'),z:num('scz')});else if(a==='sc2')scaleSel({mul:2});else if(a==='sch')scaleSel({mul:.5});
   else if(a[0]==='m'&&a.length===3)moveSel(a[1]==='x'?(a[2]==='+'?st:-st):0,a[1]==='y'?(a[2]==='+'?st:-st):0,a[1]==='z'?(a[2]==='+'?st:-st):0);
@@ -2253,7 +2288,7 @@ function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode
   $('prWm').onchange=e=>{const v=+e.target.value;setProp('sk',v===1?1:0);setProp('nw',v===2?1:0);};$('prBu').oninput=e=>{$('prBuV').textContent=Math.round(e.target.value*100)+'%';};$('prBu').onchange=e=>{const v=+e.target.value;setProp('bu',v===1?0:v===0?.0001:v);};wireExtraProps(el);}}
 
 function clearPlot(){const upd={};for(const b of plot.blocks.slice()){if(inTeam()&&b.o!==PID)continue;if(b.o===PID){{const cst=costOf(b);profile.inv[b.type]+=cst;lend(b.type,-cst);}}plot.removeBlock(b);upd[b.bid]=null;}netBatch(upd);afterEdit();}
-function placeDesign(list){let miss=0,placed=0;const upd={};for(const d of list){if(!BLOCKS[d.t]){miss++;continue;}const size=new V3(...(d.z||[1,1,1]));if(BLOCKS[d.t].fixed&&!(BLOCKS[d.t].scal&&d.z)){const fs=BLOCKS[d.t].fsize||1;size.set(fs,fs,fs);}const half=rotHalf(size,d.r||[0,0,0]),c=new V3(...d.p);
+function placeDesign(list){let miss=0,placed=0;const upd={};for(const d of list){if(!BLOCKS[d.t]){miss++;continue;}const size=new V3(...(d.z||[1,1,1]));if(BLOCKS[d.t].fixed&&!(BLOCKS[d.t].scal&&d.z)){const fs=BLOCKS[d.t].fsize||1;if(BLOCKS[d.t].fdim)size.set(...BLOCKS[d.t].fdim);else size.set(fs,fs,fs);}const half=rotHalf(size,d.r||[0,0,0]),c=new V3(...d.p);
   if(profile.inv[d.t]<blockCost(d.t,size)||!inZone(c,half)||overlaps(c,half,null)){miss++;continue;}const nb=plot.addBlock({...d,bid:undefined,o:PID});const cst=costOf(nb);profile.inv[d.t]-=cst;lend(d.t,cst);upd[nb.bid]=blockData(nb);placed++;}netBatch(upd);afterEdit();return{miss,placed};}
 
 // ================= MODES =================
@@ -2263,6 +2298,10 @@ function launch(m){
  let minY=1e9,x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const b of plot.blocks){if(b.x&&b.x.an)continue;minY=Math.min(minY,b.pos.y-b.half.y);x0=Math.min(x0,b.pos.x-b.half.x);x1=Math.max(x1,b.pos.x+b.half.x);z0=Math.min(z0,b.pos.z-b.half.z);z1=Math.max(z1,b.pos.z+b.half.z);}
  const cx=(x0+x1)/2,cz=(z0+z1)/2;
  const inPlace=m==='river';
+ // 📍 where you are on the plot right now (and which seat, if you're sitting) — you stay on that same spot of the boat
+ const wasSeat=player.seat&&player.seat.struct===plot?player.seat:null,lpP=plot.worldToLocal(player.pos.clone(),new V3()),nonAn=plot.blocks.filter(b=>!(b.x&&b.x.an)),anB=plot.blocks.filter(b=>b.x&&b.x.an);
+ const seatI=wasSeat?nonAn.indexOf(wasSeat):-1,ancI=wasSeat?anB.indexOf(wasSeat):-1,f0=new V3(0,0,-1).applyQuaternion(PLOT_Q);
+ const nearPlot=lpP.x>x0-30&&lpP.x<x1+30&&lpP.z>z0-30&&lpP.z<z1+30&&lpP.y>minY-20&&lpP.y<minY+80;
  const s=new Structure({dynamic:true,owner:'player',invulnerable:m==='sandbox'});for(const d of data){if(!inPlace)d.p=[d.p[0]-cx,d.p[1]-minY,d.p[2]-cz];s.addBlock(d);}s.recompute();
  data.forEach((d,i)=>{const b=s.blocks[i];if(b)b.nid=i;});
  let gp,yaw=0,camYaw=Math.PI;const sl=mySlot;
@@ -2273,9 +2312,17 @@ function launch(m){
  mode=m;run.boat=s;netLaunch(s,data);run.stageMax=0;run.thru={};run.legit=0;run.wave=0;run.kills=0;run.bots=[];run.claimed=false;run.waveT=m==='pvp'?1e9:2.5;run.targets=[];run.endT=0;
  plot.setHidden(true);setPlotWater(mySlot,true);sel.clear();drawSel();
  if(inPlace&&anch.length){const A=new Structure({dynamic:false,owner:'anchor'});for(const d of anch)A.addBlock(d);A.recompute();A.dirty=false;A.setGroupPose(PLOT_OFF.clone(),PLOT_Q.clone());run.anchor=A;}else run.anchor=null;
- const seat=s.blocks.find(b=>isSeat(b));player.hp=100;player.dead=false;updateHP();
- if(seat)sit(seat);else{if(player.seat)unseat();player.pos.copy(s.localToWorld(new V3(0,s.lmax.y+.05,0),new V3()));player.vel.set(0,0,0);toast('No seat — you\'ll drift! Add a Seat to steer.');}
- cam.yaw=camYaw;cam.pitch=.35;
+ player.hp=100;player.dead=false;updateHP();
+ const f1=new V3(0,0,-1).applyQuaternion(s.quat),dyaw=Math.atan2(-f1.x,-f1.z)-Math.atan2(-f0.x,-f0.z);
+ const nseat=seatI>=0?s.blocks[seatI]:(ancI>=0&&run.anchor)?run.anchor.blocks[ancI]:null;
+ if(player.seat){const ps=player.seat;player.seat=null;if(ps.struct.driver===player){ps.struct.driver=null;ps.struct.driverSeat=null;}}
+ if(nseat&&isSeat(nseat)&&canSit(nseat)){sit(nseat);}   // (you were sitting: still in that same seat)
+ else{if(inPlace)player.pos.copy(plot.localToWorld(lpP,new V3()));   // (river: the boat doesn't move, so neither do you)
+  else if(nearPlot)player.pos.copy(s.localToWorld(new V3(lpP.x-cx,lpP.y-minY,lpP.z-cz),new V3()));   // (same spot on the boat, wherever it went)
+  else player.pos.copy(s.localToWorld(new V3(0,s.lmax.y+.05,0),new V3()));   // (you were far off across the island: on top of the boat)
+  player.vel.set(0,0,0);player.ground=null;}
+ if(!inPlace){player.face=(player.face||0)+dyaw;cam.yaw+=dyaw;if(player.char&&player.char.g)player.char.g.rotation.y+=dyaw;}
+ if(!s.blocks.some(b=>isSeat(b)))toast('No seat on this build — you can\'t steer it. Add a Seat.',2500);
  if(m==='sandbox'){for(let i=0;i<5;i++)spawnTarget();toast('🏝️ Sandbox Lake — your build is invulnerable here.',3000,true);}
  if(m==='river')toast('🌊 Your plot turns to water — float down to the treasure! Don\'t fall in.',3500,true);
  if(m==='battle')toast('⚔️ Raider Battle — raiders incoming!',3000,true);
@@ -2526,11 +2573,11 @@ addEventListener('blur',()=>{keys.clear();rmb=false;lcam=null;});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('mousedown',e=>{if(!started)return;canvas.focus();
  if(e.button===0){if(cam.fp&&!locked){reqLock();return;}
- if(vtxG.visible&&!locked){setNDC(e.clientX,e.clientY);const gp=gizmo.visible?gzPick():null;if(gp&&gzStart(gp))return;const vi=vtxPick();if(vi>=0){if(e.shiftKey){vS=vS.includes(vi)?vS.filter(x=>x!==vi):[...vS,vi];}else if(!vS.includes(vi))vS=[vi];vSel=vS.length?vS[vS.length-1]:-1;renderToolPanel();snd('click',.2);if(!e.shiftKey)vtxStart(vi);return;}}
+ if(vtxG.visible&&!locked){setNDC(e.clientX,e.clientY);const gp=gizmo.visible?gzPick():null;if(gp&&gzStart(gp))return;const vi=vtxPick();if(vi>=0){if(e.shiftKey||e.ctrlKey||e.metaKey){vS=vS.includes(vi)?vS.filter(x=>x!==vi):[...vS,vi];}else if(!vS.includes(vi))vS=[vi];vSel=vS.length?vS[vS.length-1]:-1;renderToolPanel();snd('click',.2);if(!e.shiftKey)vtxStart(vi);return;}}
  if(tool==='pixel'&&mode==='build'&&!player.seat&&!locked){setNDC(e.clientX,e.clientY);pxDown();return;}if(gizmo.visible&&!locked){setNDC(e.clientX,e.clientY);const gp=gzPick();if(gp&&gzStart(gp))return;}
- if(mode==='build'&&BOX_TOOLS.has(tool)&&!player.seat&&!locked){dragStart(e.clientX,e.clientY,e.shiftKey,e.altKey);return;}
- if(tool==='hand'&&!cam.fp&&!locked){lcam={x:e.clientX,y:e.clientY,shift:e.shiftKey,moved:false};canvas.style.cursor='grabbing';return;}
- altDown=e.altKey;useTool(e.shiftKey);altDown=false;}
+ if(mode==='build'&&BOX_TOOLS.has(tool)&&!player.seat&&!locked){dragStart(e.clientX,e.clientY,e.shiftKey||e.ctrlKey||e.metaKey,e.altKey);return;}
+ if(tool==='hand'&&!cam.fp&&!locked){lcam={x:e.clientX,y:e.clientY,shift:e.shiftKey||e.ctrlKey||e.metaKey,moved:false};canvas.style.cursor='grabbing';return;}
+ altDown=e.altKey;useTool(e.shiftKey||e.ctrlKey||e.metaKey);altDown=false;}
  else if(e.button===2){rmb=true;if(!locked)reqLock();}});
 addEventListener('mouseup',e=>{if(e.button===0&&vdrag)vtxEnd();if(e.button===0&&pxStroke)pxUp();if(e.button===0&&lcam){const l=lcam;lcam=null;canvas.style.cursor='';if(!l.moved)useTool(l.shift);}if(e.button===0&&gdrag)gzEnd();if(e.button===0&&drag)dragEnd(e.clientX,e.clientY);if(e.button===2){rmb=false;if(locked&&!cam.fp&&!slOn)document.exitPointerLock();}});
 function setNDC(x,y){const r=canvas.getBoundingClientRect();mouseNDC.set((x-r.left)/r.width*2-1,-((y-r.top)/r.height)*2+1);}
@@ -2565,8 +2612,8 @@ function buildHotbar(){const hb=$('hotbar');hb.innerHTML='';TOOLS.forEach((t,i)=
 function setTool(id){if(mode!=='build'&&id!=='hand'){toast('Return to your plot to build.',1500);id='hand';}const prev=tool;tool=id;
  if(mode==='build'){if(id==='build'&&prev!=='build')openBlocks();else if(id!=='build')$('blocksPanel').classList.remove('open');}else $('blocksPanel').classList.remove('open');if(!SEL_TOOLS.has(tool)&&sel.size){sel.clear();drawSel();}renderToolPanel();document.querySelectorAll('.slot').forEach(s=>{s.classList.toggle('on',s.dataset.tool===tool);s.classList.toggle('off',mode!=='build'&&s.dataset.tool!=='hand');});updateHint();}
 function updateHint(){let t='';
- if(player.seat){t=player.seat.struct.dynamic?'🛞 Driving: W/S throttle · A/D steer · F balloons · Click to fire cannons · drag to look · Space to hop out':'Sitting · Space to stand up';}
- else if(mode==='build'){const n=BLOCKS[curType].name;t={build:`${suspTopNext()?'🌀 Now click where the TOP end goes · ':''}Click to place ${n}${blockCost(curType,curSize())>1?` (uses ${blockCost(curType,curSize())})`:''} (${profile.inv[curType]} left) · R/T/Y rotate · B block menu`,scale:'Click a block, then drag its balls to stretch it · Shift+Click or drag a box to pick more',paint:'Click to paint · drag a box to paint lots · Alt+Click copies a color',props:'Click blocks to change their properties · Shift+Click or drag a box for more',bind:'Select blocks to give them a key, or a Button / Switch plus the blocks it controls · Shift+Click or drag a box for more',trowel:'Select blocks, then drag the arrows (or rings in Rotate) · R/T/Y turn · Ctrl+D copy',delete:'Click a block to remove it · drag a box to remove lots',vertex:'Click a block, click a corner dot, then drag the arrows to move it',pixel:'Click and drag on any side of a block to paint pixels',hand:'Drag to look around · click a seat to sit · click balloons to let them out · click to fire cannons'}[tool];}
+ if(player.seat){t=player.seat.struct.dynamic?(BLOCKS[player.seat.type].pilot?'🕹️ Pilot: W/S tip forward/back · A/D turn · F engines on/off + balloons · Space to hop out':'🛞 Driving: W/S throttle · A/D steer · F engines on/off + balloons · Click to fire cannons · Space to hop out'):'Sitting · Space to stand up';}
+ else if(mode==='build'){const n=BLOCKS[curType].name;t={build:`${suspTopNext()?'🌀 Now click where the TOP end goes · ':''}Click to place ${n}${blockCost(curType,curSize())>1?` (uses ${blockCost(curType,curSize())})`:''} (${profile.inv[curType]} left) · R/T/Y rotate · B block menu`,scale:'Click a block, then drag its balls to stretch it · Shift/Ctrl+Click or drag a box to pick more',paint:'Click to paint · drag a box to paint lots · Alt+Click copies a color',props:'Click blocks to change their properties · Shift/Ctrl+Click or drag a box for more',bind:'Select blocks to give them a key, or a Button / Switch plus the blocks it controls · Shift/Ctrl+Click or drag a box for more',trowel:'Select blocks, then drag the arrows (or rings in Rotate) · R/T/Y turn · Ctrl+D copy',delete:'Click a block to remove it · drag a box to remove lots',vertex:'Click a block, click a corner dot, then drag the arrows to move it',pixel:'Click and drag on any side of a block to paint pixels',hand:'Drag to look around · click a seat to sit · click balloons to let them out · click to fire cannons'}[tool];}
  else t='Stand on a seat to sit · Click cannons to fire'+(mode!=='river'?' · F flips your boat':'');
  $('hint').textContent=t;}
 function updateHP(){const p=player.hp/100;$('hpFill').style.width=(p*100)+'%';$('hpFill').style.background=p>.5?'linear-gradient(90deg,#4ade80,#a3e635)':p>.25?'linear-gradient(90deg,#ffd23f,#ff9f1c)':'linear-gradient(90deg,#ff5a5f,#ff2e63)';}
@@ -2593,8 +2640,8 @@ function blockThumb(k){if(THUMBS.has(k))return THUMBS.get(k);const d=BLOCKS[k];i
 function renderBlocksPanel(){
  {const n=plot.nBal||0,w=plot.blocks.length?plot.mass:0,L=Math.round((plot.liftAll??n)*BALLOON_CAP);$('weightTxt').textContent=`Boat weight ${w.toFixed(0)} · ${n} balloon${n===1?'':'s'} lift ${L}`+(w>0&&n>0?(L>=w?' ✓ can fly':` · need ${Math.ceil((w-L)/BALLOON_CAP)} more balloon${Math.ceil((w-L)/BALLOON_CAP)===1?'':'s'}' worth to fly`):'');}
  const g=$('blockGrid');g.innerHTML='';
- for(const k of ORDER){const d=BLOCKS[k];if(d.hide)continue;const el=document.createElement('div');el.className='bcard'+(k===curType?' on':'')+(profile.inv[k]<=0?' none':'');el.title=d.desc;
-  const th=blockThumb(k);el.innerHTML=`${th?`<img src="${th}" alt="">`:`<div class="sw" style="background:${hex(d.color)}">${d.icon||''}</div>`}<div class="nm"></div><div class="bc">${profile.inv[k]}</div>`;el.querySelector('.nm').textContent=d.name;el.onclick=()=>{curType=k;suspPend=null;if(mode==='build')setTool('build');renderBlocksPanel();};g.appendChild(el);}
+ for(const k of ORDER){const d=BLOCKS[k];if(d.hide)continue;for(const bk of d.steer&&d.wheel?[false,true]:[false]){const two=d.steer&&d.wheel;const el=document.createElement('div');el.className='bcard'+(k===curType&&(!two||curBack===bk)?' on':'')+(profile.inv[k]<=0?' none':'');el.title=two?(bk?'Back: turns the opposite way to your steering, like a car\'s back end swinging round. ':'Front: turns the way you steer. ')+d.desc:d.desc;
+  const th=blockThumb(k);el.innerHTML=`${th?`<img src="${th}" alt="">`:`<div class="sw" style="background:${hex(d.color)}">${d.icon||''}</div>`}<div class="nm"></div><div class="bc">${profile.inv[k]}</div>`;el.querySelector('.nm').textContent=two?(bk?'Back ':'Front ')+d.name:d.name;el.onclick=()=>{curType=k;curBack=bk;suspPend=null;if(mode==='build')setTool('build');renderBlocksPanel();};g.appendChild(el);}}
  const ss=$('shapeSeg');ss.innerHTML='';const fixed=BLOCKS[curType].fixed;for(const s of SHAPES){const b=document.createElement('button');b.textContent=s.n;b.className=curShape===s.id&&!fixed?'on':'';b.disabled=!!fixed;b.onclick=()=>{curShape=s.id;renderBlocksPanel();};ss.appendChild(b);}
  const gs=$('gridSeg');gs.innerHTML='';for(const v of[1,.5,.25]){const b=document.createElement('button');b.textContent=v===1?'1 block':v===.5?'½ block':'¼ block';b.className=gridStep===v?'on':'';b.onclick=()=>{gridStep=v;renderBlocksPanel();};gs.appendChild(b);}
  for(const ax of['X','Y','Z']){$('sz'+ax).disabled=!!fixed;}
@@ -2798,6 +2845,7 @@ function leaveTeam(reason,quiet){if(!inTeam())return;
  setPlotSlot(NET.slot);sendPlot();subscribePlot();persist();renderBlocksPanel();NET.lastSend=0;
  if(!quiet)toast(reason||'You left the team — back on your own plot.',3500,true);renderTeam();refreshModeUI();}
 function teamDrive(){const B=run.boat;if(!NET.on||!B||B.removed||mode==='build')return;
+ for(const r of NET.remotes.values()){if(r.rb!==NET.uid||r.seatId<0||r.inp[4]==null)continue;if(r.engSeen===undefined){r.engSeen=r.inp[4];continue;}if(r.inp[4]!==r.engSeen){r.engSeen=r.inp[4];const st=B.blocks.find(x=>x.nid===r.seatId&&isSeat(x));engKey(B.fam||B,r.inp[5],st,r.name);}}
  for(const r of NET.remotes.values()){if(r.rb!==NET.uid||r.seatId<0||r.inp[2]==null)continue;if(r.balSeen===undefined){r.balSeen=r.inp[2];continue;}if(r.inp[2]!==r.balSeen){r.balSeen=r.inp[2];toggleBalloons(B,r.name);}}
  if(B.driver===player)return;let drv=null;
  for(const r of NET.remotes.values())if(r.rb===NET.uid&&r.seatId>=0){const st=B.blocks.find(x=>x.nid===r.seatId&&isSeat(x));if(st){drv={r,st};break;}}
@@ -2921,11 +2969,12 @@ function fixedStep(h){
  netInterp(h);teamDrive();
  const dyn=structures.filter(s=>s.dynamic&&!s.hidden&&!s.removed&&s.blocks.length);
  const rboats=[];for(const r of NET.remotes.values())if(r.boat&&!r.boat.removed&&r.boat.blocks.length)rboats.push(r.boat);if(run.anchor&&!run.anchor.removed)rboats.push(run.anchor);
- famPrep(dyn);const hs=h/2;
- for(let sub=0;sub<2;sub++){
+ famPrep(dyn);let vmax=0;for(const s of dyn)vmax=Math.max(vmax,s.vel.length()+s.angVel.length()*s.radius);
+ const NS=clamp(Math.ceil(vmax*h/.35),2,6),hs=h/NS;   // (fast boats take smaller steps, so they can't skip through thin walls)
+ for(let sub=0;sub<NS;sub++){
   for(const s of dyn){s.forces(hs);s.staticContacts();}
-  for(let i=0;i<dyn.length;i++)for(let j=i+1;j<dyn.length;j++){const A=dyn[i],B=dyn[j];if(A.fam&&A.fam===B.fam)continue;if(A.pos.distanceTo(B.pos)>A.radius+B.radius)continue;if(A.blocks.length*B.blocks.length>60000)continue;pairContacts(A,B);pairContacts(B,A);}
-  for(const A of dyn)for(const B of rboats){if(A.pos.distanceTo(B.pos)>A.radius+B.radius)continue;if(A.blocks.length*B.blocks.length>60000)continue;pairContacts(A,B);}
+  for(let i=0;i<dyn.length;i++)for(let j=i+1;j<dyn.length;j++){const A=dyn[i],B=dyn[j];if(A.fam&&A.fam===B.fam)continue;if(A.pos.distanceTo(B.pos)>A.radius+B.radius)continue;pairContacts(A,B);pairContacts(B,A);}
+  for(const A of dyn)for(const B of rboats){if(A.pos.distanceTo(B.pos)>A.radius+B.radius)continue;pairContacts(A,B);}
   if(joints.length)solveJoints(hs);for(const s of dyn)s.integrate(hs);}
  if(carry&&!carry.s.removed){carry.s.localToWorld(carry.lp,player.pos);const fw=new V3(0,0,-1).applyQuaternion(carry.s.quat);const dy=Math.atan2(-fw.x,-fw.z)-Math.atan2(-carry.fw.x,-carry.fw.z);player.face+=dy;}
  playerStep(h);stepProjectiles(h);processBreaks();gameLogic(h);
@@ -2938,7 +2987,7 @@ function frame(t){requestAnimationFrame(frame);let dt=Math.min(.1,(t-last)/1000)
  if(!player.seat){const g=player.char.g;g.position.copy(player.pos);if(player.dead){g.rotation.x=Math.min(HPI,g.rotation.x+dt*4);}else{g.rotation.x=0;let d=player.face-g.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));g.rotation.y+=d*Math.min(1,dt*14);}poseChar(player.char,player.state,dt,player.speed);}
  drawSprings();for(const j of joints){const u=j.jb.obj&&j.jb.obj.userData;if(u&&u.turn)u.turn.rotation.y=j.jb.sAng||0;}
  for(const s of structures){if(!s.dynamic||!s.nWheel)continue;for(const b of s.blocks){const u=b.obj&&b.obj.userData;if(!u||!u.spinG)continue;u.spinG.rotation.x-=(b.wV||0)/(.5*(BLOCKS[b.type].fsize||1))*dt;u.steerG.rotation.y=b.wSt||0;}}
- for(const s of structures){const FS=s.fam||s,on=s.dynamic&&!!FS.driver&&FS.throttle>0,ba=s.dynamic&&!!s._bAct;if(!on&&!ba&&!s.flamesOn)continue;s.flamesOn=on||ba;for(const b of s.blocks){const f=b.obj&&b.obj.userData.flame;if(f){const v=s.dynamic&&(b.x&&(b.x.key||b.x.src)?!!b.act:on);f.visible=v;if(v)f.scale.set(1,1,.75+Math.random()*.5);}}}
+ for(const b of PL.eng){const f=b.obj&&b.obj.userData.flame;if(!f)continue;const s=b.struct,v=!!(s&&s.dynamic&&!s.removed&&!b.dead&&(b.eon||(s.owner==='bot'&&(s.fam||s).throttle>0)));if(v||f.visible){f.visible=v;if(v)f.scale.set(1,1,.75+Math.random()*.5);}}
  for(const s of structures){if(!s.dynamic||!s.driver||!s.throttle)continue;for(const b of s.blocks)if(BLOCKS[b.type].motor&&b.obj.userData.prop){const u=b.obj.userData,da=dt*30*s.throttle*BLOCKS[b.type].pow;if(u.props)for(const q of u.props)q.rotation.z+=da;else u.prop.rotation.z+=da;}}
  netFrame(dt);
  waterTex.offset.x+=dt*.004;waterTex.offset.y+=dt*.006;riverTex.offset.y+=dt*.22;waterNrm.offset.x-=dt*.012;waterNrm.offset.y+=dt*.009;riverNrm.offset.y+=dt*.22;fx.step(dt);updateGizmo();updateVtx();isoCheck(dt);treasureStep(dt);flashStep(dt);batchStep();bindStep(dt);hazardsStep(Math.min(dt,.1));
@@ -3003,7 +3052,7 @@ if(matchMedia('(pointer:coarse)').matches||'ontouchstart' in window){document.bo
   if(!p.moved&&performance.now()-p.t<400&&!tp.size){setNDC(p.sx,p.sy);updateHover();useTool(SEL_TOOLS.has(tool));}};
  canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',e=>tp.delete(e.pointerId));
 }
-if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))window.__bb={vtxAct,meshOf,get vS(){return vS},set vS(x){vS=x},vtxShift:(b,idx,d)=>vtxShift({b,idx,m0:vClone(meshOf(b)),key:''},new V3(...d)),clickBlock,PL,INS,get bindWait(){return bindWait},TR,openTreasure,reportHit,flashing,renderer,rebuildBatch,get vSel(){return vSel},slots,pxDecode,vtxStart,vtxMove,vtxEnd,setTool,get tool(){return tool},HZ,vtxG,hazardsStep,sel,drawSel,ROCKS,hitRock,useTool,setPlotSlot,camera,canvas,gizmo,get gdrag(){return gdrag},get profile(){return profile;},plot,player,run,launch,endRun,THEMES,BLOCKS,structures,cam,NET,get mode(){return mode;},ACCD,flushAcc,placeDesign,clearPlot,joints,get suspPend(){return suspPend},setCur:k=>{curType=k;},get hover(){return hover},get started(){return started},pickBuild,updateHover,renderToolPanel,deleteBlocks};
+if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname))window.__bb={sit,unseat,engKey,Structure,fireCannon,projectiles,gatherStatics,V3,Q,waterInfo,keys,get mySlot(){return mySlot},get G(){return G},vtxAct,meshOf,get vS(){return vS},set vS(x){vS=x},vtxShift:(b,idx,d)=>vtxShift({b,idx,m0:vClone(meshOf(b)),key:''},new V3(...d)),clickBlock,PL,INS,get bindWait(){return bindWait},TR,openTreasure,reportHit,flashing,renderer,rebuildBatch,get vSel(){return vSel},slots,pxDecode,vtxStart,vtxMove,vtxEnd,setTool,get tool(){return tool},HZ,vtxG,hazardsStep,sel,drawSel,ROCKS,hitRock,useTool,setPlotSlot,camera,canvas,gizmo,get gdrag(){return gdrag},get profile(){return profile;},plot,player,run,launch,endRun,THEMES,BLOCKS,structures,cam,NET,get mode(){return mode;},ACCD,flushAcc,placeDesign,clearPlot,joints,get suspPend(){return suspPend},setCur:k=>{curType=k;},get hover(){return hover},get started(){return started},pickBuild,updateHover,renderToolPanel,deleteBlocks};
 </script>
 <noscript>This game needs JavaScript.</noscript>
 </body>

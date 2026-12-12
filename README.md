@@ -598,6 +598,19 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.80: Pilot seats, engines that stay on, physics check-up
+
+- **Pilot Seat:** W/S pitch the whole build forward/back and A/D yaw it, around the seat's own axes (medium speed). While any of W/A/S/D is held and engines are on, all engine push goes along the seat's front: the build's speed is turned toward where the seat faces, gravity is cancelled and the engines' own direction, wobble and turning are ignored (`pOv` in `forces`). E/Q no longer pitch.
+- **Engines stay on:** jets, super jets, thrusters and super thrusters run from `b.eon` (on/off), not from W. `engKey(root,code,seat)` flips them: F by default, or the block's bound key (`x.key`), only from the linked seat if `x.st` is set. Clicking one (`clickBlock`) flips it. A linked Switch sets it on/off, a Button flips it (`SWID` tells them apart). Motors: W/S in a normal seat as before; from a Pilot Seat, or when bound, they use the same on/off. Teammates' presses reach the captain as `inp[4]` (a counter) and `inp[5]` (the key). Flames follow `b.eon` (`PL.eng`).
+- **Bind tool:** Seats count as inputs (`x.st`), and Link asks for the key straight away (Esc keeps F). W/A/S/D/Space/Shift can't be bound.
+- **Launch:** never seats you and never moves you. Your plot-local spot is mapped onto the boat (or your world spot is kept on the river); if you were sitting, you're put in the matching seat on the boat. If you were far from the plot you land on top of the boat.
+- **Scale/move onto yourself:** `unstick(list)` after `editBlocks` and gizmo drags: 1 block high or less → stand on top, otherwise pushed out of the nearest side.
+- **Ctrl/Cmd+Click** multi-selects like Shift+Click (blocks, box select, vertex corners).
+- **Wheels:** Wheel and Monster Wheel cards come in Front (`x.wf`, steers with you) and Back (`x.bk`, steers the other way). Older wheels without either still go by position. Monster Wheel is `fdim:[3,4,4]` (new: fixed blocks can have a non-cube size).
+- **Water:** `WL=1` — island and river water is level with the grass (sandbox and battle stay at 0). Only boat-vs-boat hits damage blocks now; walls, rocks and ground don't.
+- **Portals:** you come out `fsize/2+PR+.8` in front and the exit portal ignores you until you step 2.6 away (`player.ptIn`). Hidden structures (your plot while the boat is out) are skipped by `scanSpecial`.
+- **Physics audit fixes:** motors push only when their propeller point is under water; paddle force is `mass*1.2`; vertical water damping grows with floatiness; `pairContacts` uses the block grid and the 60000-pair skip is gone; Bouncy/soft blocks bounce harder, Ice slips, Rusted grips; fast structures take up to 6 substeps (`NS`) so they can't tunnel through thin walls.
+
 ## v3.79: Blockbench-style Vertex tool
 
 - A block can carry a mesh, `b.m = {v:[x,y,z...], f:[[i,j,k,...],...]}`, in its own units (-0.5..0.5 = its size). It's saved with the block (`blockData`, `serialize`, `addBlock` via `cleanMesh`, max 300 corners / 400 faces). `meshGeo()` draws it (flat shading, planar UVs). Collision is still the block's box.
