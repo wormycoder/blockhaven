@@ -14,8 +14,9 @@ jobs:
       - uses: actions/checkout@v4
       # copy the site into _site, leaving out git and workflow files
       - run: |
-          mkdir _site
-          rsync -a --exclude='.git' --exclude='.github' --exclude='_site' ./ _site/
+          # the site lives at other/roblox on Neocities, so build that path inside _site
+          mkdir -p _site/other/roblox
+          rsync -a --exclude='.git' --exclude='.github' --exclude='_site' ./ _site/other/roblox/
       - uses: bcomnes/deploy-to-neocities@v2
         with:
           api_token: ${{ secrets.neoapi }}
