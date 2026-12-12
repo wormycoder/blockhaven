@@ -602,7 +602,7 @@ const plainCache=new Map();
 function plainMat(color,o){const k=color+(o?JSON.stringify(o):'');let m=plainCache.get(k);if(!m){m=new THREE.MeshStandardMaterial(Object.assign({color,roughness:.85},o||{}));plainCache.set(k,m);}return m;}
 const tntMat=new THREE.MeshStandardMaterial({map:tntTex,roughness:.7});
 function part(geo,mat,sx,sy,sz,x,y,z,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.scale.set(sx,sy,sz);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=m.receiveShadow=true;return m;}
-const MOTOR_G={cow:new THREE.CylinderGeometry(.5,.56,1,8),shaft:new THREE.CylinderGeometry(.5,.3,1,4),hub:new THREE.IcosahedronGeometry(.5,0),blade:new THREE.OctahedronGeometry(.5,0),fin:new THREE.ConeGeometry(.5,1,4)};
+const MOTOR_G={body:new THREE.CylinderGeometry(.5,.5,1,8),chamf:new THREE.CylinderGeometry(.36,.5,1,8),cow:new THREE.CylinderGeometry(.5,.56,1,8),shaft:new THREE.CylinderGeometry(.5,.3,1,4),hub:new THREE.IcosahedronGeometry(.5,0),blade:new THREE.OctahedronGeometry(.5,0),fin:new THREE.ConeGeometry(.5,1,4)};
 const _spCache=new Map();
 function mergeSpecial(g,type,color){
  if(Object.keys(g.userData).length)return g;   // (parts that move or glow, like wheels and engines, stay separate)
@@ -672,7 +672,7 @@ function makeSpecialRaw(type,color){
  if(type==='seat'){g.add(part(SG.box,plainMat(0x6b4a2b),1,.4,1,0,-.3,0),part(SG.box,blockMat('plastic',color),.92,.12,.92,0,-.04,0),part(SG.box,blockMat('plastic',color),1,.85,.18,0,.32,.41));}
  else if(type==='motor'){   // 🚤 the real Boat Motor: its red head fills the block, and the navy shaft and grey 4-blade propeller hang below (about 1.3x a player's height in all)
   const F={flatShading:true,roughness:.55},cow=plainMat(color,F),navy=plainMat(0x1b2436,F),grey=plainMat(0x9ca3af,{flatShading:true,roughness:.4,metalness:.3});
-  g.add(part(MOTOR_G.cow,cow,1.04,.62,.9,0,0,0),part(MOTOR_G.cow,cow,.86,.16,.74,0,.36,0));
+  g.add(part(MOTOR_G.body,cow,1.04,.46,.9,0,-.05,0),part(MOTOR_G.chamf,cow,1.04,.24,.9,0,.3,0));   // (straight sides and a flat bottom; only the top is rounded off)
   g.add(part(MOTOR_G.shaft,navy,.62,.9,.5,0,-.74,.04,-.08,Math.PI/4,0),part(MOTOR_G.shaft,navy,.3,.45,.26,0,-1.38,.14,-.15,Math.PI/4,0));
   const pr=new THREE.Group();pr.position.set(0,-1.62,.3);pr.add(part(MOTOR_G.hub,grey,.34,.34,.4,0,0,0));
   for(let i=0;i<4;i++){const bl=new THREE.Group();bl.rotation.z=i*Math.PI/2+.3;bl.add(part(MOTOR_G.blade,grey,.42,.58,.08,0,.38,0,0,.45,0));pr.add(bl);}
@@ -687,7 +687,7 @@ function makeSpecialRaw(type,color){
   for(const[x,y]of[[-.3,-.3],[.3,-.3],[-.3,.3],[.3,.3]])g.add(part(DG.cone,blockMat('metal',color),.22,.4,.22,x,y,.05,-HPI));}
  else if(type==='turbo'){   // 🚤 the real Turbo motor: a white head with a red stripe and red fins fills the block; a red and navy shaft and two spiky propellers hang below
   const F={flatShading:true,roughness:.5},cow=plainMat(color,F),red=plainMat(0xa11d22,F),navy=plainMat(0x1b2436,F),grey=plainMat(0xb4bac3,{flatShading:true,roughness:.4,metalness:.3});
-  g.add(part(MOTOR_G.cow,cow,1.06,.64,.92,0,0,0),part(MOTOR_G.cow,red,1.09,.13,.95,0,.02,0),part(MOTOR_G.cow,cow,.88,.14,.76,0,.38,0));
+  g.add(part(MOTOR_G.body,cow,1.06,.48,.92,0,-.05,0),part(MOTOR_G.body,red,1.09,.13,.95,0,.02,0),part(MOTOR_G.chamf,cow,1.06,.24,.92,0,.31,0));
   for(const sx of[-1,1])g.add(part(MOTOR_G.fin,red,.14,.6,.14,sx*.55,.06,.18,HPI*.85,0,-sx*.55));
   g.add(part(MOTOR_G.fin,red,.14,.5,.14,0,.44,.3,HPI*.7,0,0));
   g.add(part(SG.box,red,.42,1.05,.36,-.06,-.78,0),part(SG.box,navy,.22,.75,.3,.16,-.92,.1));

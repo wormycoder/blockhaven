@@ -11,6 +11,12 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.78", date: "2026-12-12", title: "Motor heads fixed",
+    changes: [
+      "🚤 The Boat Motor and Turbo Motor heads have straight sides and a flat bottom now, with just the top rounded off, like the real ones.",
+    ],
+  },
+  {
     v: "3.77", date: "2026-12-12", title: "Real-looking boat motors",
     changes: [
       "🚤 The Boat Motor looks like Build a Boat's: a red head that fills the block, with a dark navy shaft and a grey 4-blade propeller hanging below it (about 1.3 times your height in all).",

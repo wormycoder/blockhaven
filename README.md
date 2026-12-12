@@ -600,7 +600,7 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 
 ## v3.77: real-looking boat motors
 
-- Built from Worm's reference pictures: `motor` (Boat Motor) and `turbo` (Turbo Motor) models in `makeSpecialRaw`, using the shared low-poly shapes in `MOTOR_G`. The head sits in the block (collision is still 1 block); the shaft and propeller hang about 1.7 blocks below it. The Turbo has `userData.props` (two propellers) and the spin animation turns each one.
+- Built from Worm's reference pictures: `motor` (Boat Motor) and `turbo` (Turbo Motor) models in `makeSpecialRaw`, using the shared low-poly shapes in `MOTOR_G` (since 3.78 the head is `body` + `chamf`: straight sides, flat bottom, rounded top). The head sits in the block (collision is still 1 block); the shaft and propeller hang about 1.7 blocks below it. The Turbo has `userData.props` (two propellers) and the spin animation turns each one.
 - Default colors are now red (Boat Motor) and white (Turbo); motors already placed keep their color.
 - `database.rules.json` did not change.
 
