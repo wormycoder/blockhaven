@@ -593,6 +593,13 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.69: a fuller spawn island
+
+- Scenery helpers next to the rim code: `fern()`, `flowers()`, `tuft()`, `roundTree()`, `stone()`, all through `put()` (instanced). `inArea()` = inside any team's walls (in the plot's own coordinates).
+- Forest: 3200 tries outside the team areas. Per team: ferns, bushes, flowers, tufts, rocks in the strips beside the plot (local |x| 51-72), trees along the walls, extras round the spawn. 700 grass patches.
+- Tiny kinds (patches, tufts, stems, flowers, lanterns) don't cast shadows.
+- `database.rules.json` did not change.
+
 ## v3.68: giant trees by the stage gates
 
 - Three trunks per side per gate (radius 5.5 to 7), from the cliff top to the roof, built with `sup()`: trunk, flared root cone, 10 bark stripes, 3 vines with leaves, 3 canopy clumps in the theme's `ROOF_LOOK` colors.

@@ -11,6 +11,14 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.69", date: "2026-12-11", title: "A fuller spawn island",
+    changes: [
+      "🌲 A thick forest of pines and round trees fills everything outside the team areas: behind the walls, round the edges and at the far end.",
+      "🌿 Inside each team area: big pale ferns, purple bushes, flower patches, grass tufts, rocks and small trees along the walls.",
+      "🟩 Patches of lighter and darker grass, so the ground isn't one flat green.",
+    ],
+  },
+  {
     v: "3.68", date: "2026-12-11", title: "Giant trees by the stage gates",
     changes: [
       "🌳 The pines beside each stage gate are now huge, thick trees: striped bark, roots flaring at the bottom, vines with leaves, and big leaf clumps where they reach the roof.",
