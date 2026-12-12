@@ -11,6 +11,13 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.67", date: "2026-12-11", title: "Stage gates fit in",
+    changes: [
+      "⬛ The dark stage gate only covers the water now, not the whole canyon.",
+      "🌲 Tall pines in each stage's colors stand on the cliffs on both sides of every gate, so it blends in.",
+    ],
+  },
+  {
     v: "3.66", date: "2026-12-11", title: "Wider, longer stages and dark stage gates",
     changes: [
       "🌊 Every stage is twice as wide again (the water too) and 1.4x longer. The river by the plots is twice as wide as well.",

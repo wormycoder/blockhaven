@@ -996,7 +996,7 @@ function buildWorld(){
   addBox(-RIVER_HALF,bed-8,z0,RIVER_HALF,bed,z1,T.bed,{tex:'sand'});
   addWater(-RIVER_HALF,z0,RIVER_HALF,z1,lv,T.wm);
   decorate(T,k+1,z0,z1,lv+CLIFF_H+.8);}
- buildSup();
+
  addWater(-RIVER_HALF,RIVER_START-2,RIVER_HALF,RIVER_START,0,THEMES[1].wm);addWater(-RIVER_HALF,RIVER_END,RIVER_HALF,RIVER_END+40,LAST_LEVEL,THEMES[STAGES].wm);
  for(const k of FALLS){const zb=RIVER_START+k*STAGE_LEN,hi=riverLevel(zb-1),lo=hi-DROP;const f=new THREE.Mesh(new THREE.PlaneGeometry(40,DROP),fallMat);f.position.set(0,lo+DROP/2,zb+.05);scene.add(f);
   const foam=new THREE.Mesh(new THREE.PlaneGeometry(40,6),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.45,depthWrite:false}));foam.rotation.x=-HPI;foam.position.set(0,lo+.06,zb+3);scene.add(foam);}
@@ -1016,7 +1016,13 @@ function buildWorld(){
   buildHazards(s,T,z0,z1,lv,wallZ,Rr);
   // the stage gate: a dark grey wall across the whole canyon, from the river bed up to the roof. You go straight through it
   // (no collision, and it isn't in terrainMeshes, so the camera doesn't bump into it either)
-  {const g=part(SG.box,STAGE_GATE_MAT,CANYON*2+16,lv+ROOF_Y-(bed-8),1,0,(bed-8+lv+ROOF_Y)/2,z0+1);g.castShadow=false;g.receiveShadow=false;g.raycast=noop;scene.add(g);}}
+  {const g=part(SG.box,STAGE_GATE_MAT,RIVER_HALF*2,lv+ROOF_Y-(bed-8),1,0,(bed-8+lv+ROOF_Y)/2,z0+1);g.castShadow=false;g.receiveShadow=false;g.raycast=noop;scene.add(g);
+   // tall pines in this stage's colors on the cliff tops either side of the gate, so its edges blend in
+   const GL=ROOF_LOOK[T.deco]||ROOF_LOOK.trees,y0=lv+CLIFF_H+.8,gy=rng(4000+s*7);
+   for(const sx of[-1,1])for(const [dx,dz,h] of[[4,0,44],[12,-5,38],[11,5,40],[20,0,32],[27,-6,26],[26,6,28]]){const x=sx*(RIVER_HALF+dx+gy()*2),z=z0+1+dz+(gy()-.5)*2,hh=h*(.92+gy()*.16),th=hh*.25;
+    sup('cyl',0x5b3a21,null,x,y0+th/2,z,2,th,2);
+    for(let k=0;k<4;k++){const t=k/4,w=hh*(.5-.12*t),ch=hh*.38;sup('cone',GL.canopy[(k+(dx|0))%2],GL.glow?{emissive:GL.canopy[(k+(dx|0))%2],emissiveIntensity:.5}:null,x,y0+th+t*hh*.58+ch/2,z,w,ch,w,0,gy()*3,0);}}}}
+ buildSup();   // (the roofs' supports and the trees by the stage gates, all instanced)
  // treasure beach
  const L=LAST_LEVEL;
  addRamp(-RIVER_HALF,L-7,RIVER_END,RIVER_HALF,L+3,RIVER_END+40,'z',1,0xe3cf8f);
