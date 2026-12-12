@@ -593,6 +593,12 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.62: blue sky in Build a Boat
+
+- The sky sphere was 1600 away but `js/perf.js` caps `camera.far` at the View distance setting (900, or 500 on Chromebooks), so it was never drawn and the background showed black. Now the sky is a unit sphere scaled to `camera.far*.9` every frame, and the sun follows the camera at `camera.far*.8`. Any other game with a big sky sphere and perf.js has the same problem.
+- Clouds use an unlit white material; the team marker tree and its sign are gone.
+- `database.rules.json` did not change.
+
 ## v3.61: the spawn island, redone from the real one
 
 - Replaced 3.60's stepped hills (they were invented). The scenery block in `games/boat.html` (next to the palm code) now builds `cliff()` rows of rock columns, a `temple()`, a pillar with trees, sand islands, a forest and flowers, following what the Build A Boat For Treasure wiki says about the spawn area.

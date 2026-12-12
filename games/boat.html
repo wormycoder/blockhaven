@@ -497,9 +497,9 @@ sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.04;
 scene.add(sun,sun.target);
 // shadows follow the camera's target, plus detail / view distance / mipmaps / textures settings (js/perf.js)
 const perf=attachPerf({THREE,renderer,scene,camera,sun,focus:()=>_tg});
-const SUN_OFF=new V3(80,150,55);
-const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
- uniforms:{top:{value:new THREE.Color(0x3a8ee6)},bot:{value:FOG_COL.clone()}},
+const SUN_OFF=new V3(80,150,55),_sunDir=SUN_OFF.clone().normalize();let sunM=null;
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
+ uniforms:{top:{value:new THREE.Color(0x4f9fe8)},bot:{value:FOG_COL.clone()}},
  vertexShader:'varying vec3 vp;void main(){vp=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'uniform vec3 top;uniform vec3 bot;varying vec3 vp;void main(){float h=clamp(vp.y*1.6+0.05,0.,1.);gl_FragColor=vec4(mix(bot,top,h),1.);\n#include <colorspace_fragment>\n}'}));
 sky.frustumCulled=false; sky.renderOrder=-10; scene.add(sky);
@@ -877,10 +877,7 @@ function buildWorld(){
   const TC=TEAM_COLS[i],rm=plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.3}),rim=[];
   for(const[a,b,c,d]of[[-48.4,-100.4,48.4,-100],[-48.4,100,48.4,100.4],[-48.4,-100,-48,100],[48,-100,48.4,100]]){const m=part(SG.box,rm,c-a,.3,d-b,0,0,0);m.position.copy(L((a+c)/2,1.15,(b+d)/2));m.quaternion.copy(q);scene.add(m);rim.push(m);}
   RIMS.push(rim);
-  const TX=16,tp=L(TX,1,-110);const trunk=texMat(0x9a6b3f,'wood');scene.add(part(SG.box,trunk,.9,5,.9,tp.x,3.5,tp.z));   // (off to the side, so it never blocks your view)
-  for(const[dx,rz]of[[-1,.6],[1,-.6]]){const br=part(SG.box,plainMat(0xfacc15),.5,3,.5,0,0,0,0,0,rz);br.position.copy(L(TX+dx*1,7,-110));br.rotation.set(0,S.a,rz);scene.add(br);
-   const orb=part(SG.sph,plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.5}),1.1,1.1,1.1,0,0,0);orb.position.copy(L(TX+dx*1.9,8.6,-110));scene.add(orb);}
-  const bn=textPlane(TC.n.toUpperCase()+' TEAM',9,2.4,'#14203a','#'+TC.c.toString(16).padStart(6,'0'));bn.position.copy(L(TX,11.5,-110));bn.rotation.y=S.a;scene.add(bn);
+  // (your team's color is on the rim around your plot and on the flag)
   {const pole=part(SG.box,plainMat(0xe5e7eb),.5,18,.5,0,0,0);pole.position.copy(L(-20,10,-112));scene.add(pole);
    const flag=part(SG.box,plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.35}),4.2,2.4,.15,0,0,0);flag.position.copy(L(-17.8,17.2,-112));flag.quaternion.copy(q);scene.add(flag);}
   // flowing water for when you launch (hidden until then): it flows toward the lagoon, like the river
@@ -942,8 +939,8 @@ function buildWorld(){
   // flowers beside the trees on the grass, and scattered rocks
   for(let i=0;i<160;i++){const x=(R()-.5)*(IX*2-24),z=IZ0+12+R()*(58-IZ0-24);if(inHole(x,z,5))continue;scene.add(part(SG.box,plainMat([0xf472b6,0xfacc15,0xffffff,0xa78bfa][i%4]),.4,.55,.4,x,1.25,z));}
   for(let i=0;i<70;i++){const x=(R()-.5)*(IX*2-20),z=IZ0+10+R()*(58-IZ0-20);if(inHole(x,z,6))continue;const s=.8+R()*1.8;scene.add(part(DG.rock,plainMat([0x8b8f94,0x9aa6b2,0x6b7280][i%3]),s*1.5,s,s*1.2,x,1+s*.3,z,R(),R()*3,0));}}
- {const sunM=new THREE.Mesh(new THREE.SphereGeometry(70,24,16),new THREE.MeshBasicMaterial({color:0xfff2b8,fog:false}));sunM.position.copy(SUN_OFF).normalize().multiplyScalar(1400);sunM.renderOrder=-9;scene.add(sunM);
-  const halo=new THREE.Mesh(new THREE.SphereGeometry(120,24,16),new THREE.MeshBasicMaterial({color:0xfff2b8,transparent:true,opacity:.22,fog:false,depthWrite:false}));halo.position.copy(sunM.position);halo.renderOrder=-9;scene.add(halo);}
+ {sunM=new THREE.Group();sunM.add(new THREE.Mesh(new THREE.SphereGeometry(55,24,16),new THREE.MeshBasicMaterial({color:0xfff6cc,fog:false})));
+  sunM.add(new THREE.Mesh(new THREE.SphereGeometry(95,24,16),new THREE.MeshBasicMaterial({color:0xfff2b8,transparent:true,opacity:.25,fog:false,depthWrite:false})));sunM.renderOrder=-9;sunM.traverse(o=>{o.raycast=noop;});scene.add(sunM);}
  plotBorder=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(96,40,200)),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.22}));plotBorder.position.set(0,16,0);plotBorder.raycast=noop;scene.add(plotBorder);
  plotSign=textPlane('YOUR PLOT',6,3);plotSign.position.set(-42,4,0);plotSign.rotation.y=HPI;scene.add(plotSign);
  // river canyon: every stage has its own look (THEMES): walls, grass, river bed, water, rocks and scenery
@@ -996,8 +993,8 @@ function buildWorld(){
  for(let i=0;i<30;i++){const an=i/30*Math.PI*2,x=B.x+Math.cos(an)*(ARENA_R+12),z=B.z+Math.sin(an)*(ARENA_R+12);addBox(x-16,-10,z-16,x+16,12+R()*6,z+16,0x5b4f4a,{tex:'slate',tile:8});}
  for(let i=0;i<7;i++){const an=i/7*Math.PI*2+.3,r=45+R()*40,x=B.x+Math.cos(an)*r,z=B.z+Math.sin(an)*r,w=3+R()*4;addBox(x-w,-10,z-w,x+w,4+R()*6,z+w,0x6a5d55,{tex:'cobble'});}
  // clouds
- const cm=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,transparent:true,opacity:.92});
- for(let i=0;i<110;i++){const c=new THREE.Mesh(GEOM.block,cm);c.scale.set(20+R()*40,5+R()*5,14+R()*30);c.position.set(-900+R()*1800,140+R()*60,-600+R()*(RIVER_END+1000));scene.add(c);}
+ const cm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.95,fog:false});   // (bright white like Roblox's clouds: not shaded, no fog)
+ for(let i=0;i<110;i++){const c=new THREE.Mesh(GEOM.block,cm);c.scale.set(20+R()*40,5+R()*5,14+R()*30);c.position.set(-900+R()*1800,190+R()*80,-600+R()*(RIVER_END+1000));c.castShadow=false;c.raycast=noop;scene.add(c);}
 }
 
 // ================= STRUCTURES (rigid bodies) =================
@@ -2275,7 +2272,7 @@ function updateCamera(dt){
   camera.position.copy(_tg).addScaledVector(_cd,d);camera.lookAt(_tg);if(slOn){camera.updateMatrix();_sr.setFromMatrixColumn(camera.matrix,0);camera.position.addScaledVector(_sr,1.6);camera.lookAt(_c.copy(_tg).addScaledVector(_sr,1.6));}}
  player.char.g.visible=!cam.fp&&!GHOST;
  $('cross').style.display=(cam.fp||slOn)?'block':'none';$('fpTip').style.display=cam.fp&&!locked&&started?'block':'none';
- sky.position.copy(camera.position);sun.position.copy(_tg).add(SUN_OFF);sun.target.position.copy(_tg);
+ sky.position.copy(camera.position);sky.scale.setScalar(camera.far*.9);if(sunM){sunM.position.copy(camera.position).addScaledVector(_sunDir,camera.far*.8);sunM.scale.setScalar(camera.far/1400);}sun.position.copy(_tg).add(SUN_OFF);sun.target.position.copy(_tg);
  waterInfo(camera.position.x,camera.position.z,_w);const uw=camera.position.y<_w.level-.05;
  if(uw)scene.fog.color.copy(UW_COL);else{scene.fog.color.lerp(stageFog(camera.position),Math.min(1,dt*2));sky.material.uniforms.bot.value.copy(scene.fog.color);}scene.fog.near=uw?1:200;scene.fog.far=uw?45:850;
 }

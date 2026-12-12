@@ -11,6 +11,13 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.62", date: "2026-12-11", title: "Build a Boat has a blue sky again",
+    changes: [
+      "☀️ The sky was black for most people (it was further away than the view distance, so it got cut off). It's blue now on every graphics setting, with the sun and bright white clouds.",
+      "🌳 Removed the made-up team marker (the trunk with two orbs) and the blank sign behind each plot. Your team color is on the plot's rim and the flag.",
+    ],
+  },
+  {
     v: "3.61", date: "2026-12-11", title: "The spawn island, redone from the real one",
     changes: [
       "🧱 The made-up stepped hills are gone. The scenery now follows the real Build a Boat spawn: rocky cliffs between the plot rows and along the edges, a temple on a cliff, a pillar ringed by trees, and small sand islands with flowers out in the water.",
