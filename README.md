@@ -598,6 +598,12 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.86: Round wheels and thin portals
+
+- Wheel blocks get contact samples on their tire (rings around the axle at three points across the tire width, `WHEEL_W`) instead of a box grid, so the ground holds them up along a line, like a real wheel. With one wheel left, a car tips onto its body.
+- Monster Wheel: `fdim:[4,8,8]` (the box matches the 3.9-wide tire) and `hollow:.08`: `b.vol` (used for mass, buoyancy and drag) is multiplied by a block's `hollow`, so a giant tire no longer weighs 15× the car (which had kept a one-wheeled car balanced on the axle).
+- Portal: `fdim:[4,4,1]` (the ring is under 1 deep), so it only joins blocks it really touches. You still come out 2.4 in front of the exit portal.
+
 ## v3.85: Even bigger Monster Wheels
 
 - Monster Wheel: `fsize:8`, `fdim:[6,8,8]` (was 4 / [3,4,4]); the model's tire width is 3.9, with 40 treads and thicker spokes. Grip and drive already scale with the car's weight and the wheel's radius.

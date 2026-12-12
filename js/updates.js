@@ -11,6 +11,14 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.86", date: "2026-12-12", title: "Round wheels and thin portals",
+    changes: [
+      "🛞 Wheels touch the ground with their round tire now, not a flat invisible box. A car with only one wheel left tips over like it should.",
+      "🚙 Monster Wheels: their invisible box now matches the tire you see (4 thick, 8 tall), and they're hollow, so they weigh and float like big rubber tires instead of solid lumps.",
+      "🌀 Portals: their invisible box is as thin as the ring (4 × 4 × 1), so they only connect to blocks they really touch.",
+    ],
+  },
+  {
     v: "3.85", date: "2026-12-12", title: "Even bigger Monster Wheels",
     changes: [
       "🚙 Monster Wheels are twice as big again: 8 blocks tall and 6 thick, with bigger treads and spokes. (Monster Wheels on saved builds may need moving apart.)",

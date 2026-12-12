@@ -458,12 +458,12 @@ const BLOCKS={
  carseat:{name:'Car Seat',color:0x2563eb,dens:0.5,hp:3,price:40,fixed:1,special:1,seat:1,car:1,icon:'🚗',desc:'A seat with a steering wheel: W/S drive the wheels, A/D steer Wheels, Monster Wheels and Servos.'},
  wheelc:{name:'Classic Wheel',color:0xfacc15,dens:0.6,hp:4,price:30,fixed:1,special:1,wheel:1,icon:'⚪',desc:'Rolls the way it points when it touches the ground (W/S). It never steers.'},
  wheel:{name:'Wheel',color:0x9ca3af,dens:0.6,hp:5,price:60,fixed:1,special:1,wheel:1,steer:1,icon:'🛞',desc:'Rolls the way it points (W/S). Front Wheels turn the way you steer (A/D from a Car Seat), Back Wheels turn the other way.'},
- monster:{name:'Monster Wheel',color:0xef4444,dens:0.7,hp:10,price:150,fixed:1,fsize:8,fdim:[6,8,8],special:1,wheel:1,steer:1,monster:1,icon:'🚙',desc:'A gigantic wheel (8 tall, 6 thick) with chunky treads. Comes as a Front (turns the way you steer) and a Back (turns the other way).'},
+ monster:{name:'Monster Wheel',color:0xef4444,dens:0.7,hp:10,price:150,fixed:1,fsize:8,fdim:[4,8,8],hollow:.08,special:1,wheel:1,steer:1,monster:1,icon:'🚙',desc:'A gigantic wheel (8 tall, 4 thick) with chunky treads. Comes as a Front (turns the way you steer) and a Back (turns the other way).'},
  hinge:{name:'Hinge',color:0x9ca3af,dens:0.6,hp:4,price:40,fixed:1,fsize:1/3,special:1,joint:1,pin:1,icon:'🔩',desc:'Blocks stuck to its round pin spin freely around it. Turn it so the pin points where you want.'},
  servo:{name:'Servo',color:0x6b7280,dens:0.7,hp:5,price:80,fixed:1,special:1,joint:1,pin:1,servo:1,icon:'⚙️',desc:'Blocks on its black plate turn with A / D from any seat, up to its max turn. Put wheels on it to steer!'},
  susp:{name:'Suspension',color:0x374151,dens:0.6,hp:4,price:50,fixed:1,fsize:.5,special:1,joint:1,susp:1,icon:'🌀',desc:'A spring. Place the bottom end, then click again to place the top end. The spring pushes the two sides apart.'},
  suspTop:{name:'Suspension top',color:0x374151,dens:0.6,hp:4,price:0,fixed:1,fsize:.5,special:1,joint:1,susp:1,hide:1,icon:'🌀',desc:'The top end of a suspension.'},
- portal:{name:'Portal',color:0xf1f1f1,dens:0.6,hp:10,price:150,fixed:1,fsize:4,special:1,ghost:1,icon:'🌀',desc:'Walk or sail through the ring and you come out of the other portal of the SAME color. Use the Paint tool to choose which portal goes to which. Anchor them (Screwdriver) so they stay put in the river.'},
+ portal:{name:'Portal',color:0xf1f1f1,dens:0.6,hp:10,price:150,fixed:1,fsize:4,fdim:[4,4,1],special:1,ghost:1,icon:'🌀',desc:'Walk or sail through the ring and you come out of the other portal of the SAME color. Use the Paint tool to choose which portal goes to which. Anchor them (Screwdriver) so they stay put in the river.'},
  button:{name:'Button',color:0xdc2626,dens:0.5,hp:3,price:75,fixed:1,special:1,input:1,btn:1,icon:'🔴',desc:'Click it (Hand tool, or from a seat) to fire the blocks linked to it with the 🔗 Bind tool, for as long as you hold it.'},
  switch:{name:'Switch',color:0x374151,dens:0.5,hp:3,price:75,fixed:1,special:1,input:1,sw:1,icon:'🎚️',desc:'Click it to turn the blocks linked to it on, and again to turn them off (🔗 Bind tool).'},
  lamp:{name:'Lamp',color:0xfde68a,dens:0.4,hp:2,price:30,fixed:1,special:1,lamp:1,icon:'💡',desc:'A glowing lamp. Click to turn it on or off, or bind it to a key, Button or Switch.'},
@@ -710,13 +710,17 @@ function deriveBlock(b){
  b.quat=rotQuat(b.rot); b.half=rotHalf(b.size,b.rot); b.hlen=b.half.length();
  const sh=BLOCKS[b.type].fixed?'block':b.shape;
  const vf=sh==='wedge'?.5:sh==='corner'?1/6:sh==='cyl'?Math.PI/4:1;
- b.vol=b.size.x*b.size.y*b.size.z*vf; b.area=Math.pow(b.vol,2/3);
+ b.vol=b.size.x*b.size.y*b.size.z*vf*(BLOCKS[b.type].hollow||1); b.area=Math.pow(b.vol,2/3);   // (hollow blocks like big tires weigh, and float, like the rubber they are, not like a solid lump)
  b.fwd=new V3(0,0,-1).applyQuaternion(b.quat); b.fwd.set(Math.round(b.fwd.x),Math.round(b.fwd.y),Math.round(b.fwd.z));
  const seg=v=>Math.min(8,Math.max(1,Math.ceil(2*v/1.5)));const hx=b.half.x*.97,hy=b.half.y*.97,hz=b.half.z*.97,nx=seg(hx),ny=seg(hy),nz=seg(hz);
  b.samples=[];
+ if(BLOCKS[b.type].wheel){   // 🛞 a wheel touches things with its round tire (a line across its bottom), not a flat box: one wheel can't hold a car up by itself
+  const R=b.size.y/2*.98,hw=(WHEEL_W[b.type]||b.size.x)/2*.95,ax=new V3(1,0,0).applyQuaternion(b.quat),u=new V3(0,1,0).applyQuaternion(b.quat),v=new V3(0,0,1).applyQuaternion(b.quat),n=Math.max(16,Math.round(R*10));
+  for(let i=0;i<n;i++){const a=i/n*Math.PI*2;for(const t of[-1,0,1])b.samples.push(b.pos.clone().addScaledVector(ax,t*hw).addScaledVector(u,Math.cos(a)*R).addScaledVector(v,Math.sin(a)*R));}return;}
  for(let i=0;i<=nx;i++)for(let j=0;j<=ny;j++)for(let k=0;k<=nz;k++){if(i>0&&i<nx&&j>0&&j<ny&&k>0&&k<nz)continue;
   b.samples.push(new V3(b.pos.x-hx+2*hx*i/nx,b.pos.y-hy+2*hy*j/ny,b.pos.z-hz+2*hz*k/nz));}
 }
+const WHEEL_W={wheel:.6,wheelc:.5,monster:3.9};   // (how wide each tire really is)
 // how a block's properties change its look: see-through, glowing, no shadow (materials are copied, so other blocks don't change)
 const lookCache=new Map();
 function applyLook(obj,b){const x=b.x;obj.traverse(o=>{
@@ -2194,7 +2198,7 @@ function portalStep(dt){for(const p of PL.portals){const u=p.obj&&p.obj.userData
  if(player.ptIn){const q=player.ptIn;if(q.dead||q.struct.removed)player.ptIn=null;else{portalAt(q,_pw,_pf);if(_c.copy(player.pos).setY(player.pos.y+1).distanceTo(_pw)>2.6)player.ptIn=null;}}   // (step away from the portal you came out of before it can take you again)
  for(const p of PL.portals){if(p.dead||p.struct.removed)continue;portalAt(p,_pw,_pf);
   if(!player.seat&&!player.dead&&p!==player.ptIn&&now>(player.ptT||0)&&_c.copy(player.pos).setY(player.pos.y+1).distanceTo(_pw)<2){const q=partnerOf(p);
-   if(q){portalAt(q,_qp,_qf);const sp=Math.max(4,Math.hypot(player.vel.x,player.vel.z));player.pos.copy(_qp).addScaledVector(_qf,(BLOCKS.portal.fsize||1)/2+PR+.8);player.pos.y=_qp.y-1.8;player.vel.set(_qf.x*sp,Math.max(0,player.vel.y),_qf.z*sp);player.ptT=now+400;player.ptIn=q;snd('pop',.45);}}
+   if(q){portalAt(q,_qp,_qf);const sp=Math.max(4,Math.hypot(player.vel.x,player.vel.z));player.pos.copy(_qp).addScaledVector(_qf,2.4);player.pos.y=_qp.y-1.8;player.vel.set(_qf.x*sp,Math.max(0,player.vel.y),_qf.z*sp);player.ptT=now+400;player.ptIn=q;snd('pop',.45);}}
   for(const s of structures){if(!s.dynamic||s.remote||s.removed||s.hidden||(s.fam&&s.fam!==s)||s===p.struct||(p.struct.fam&&p.struct.fam===s)||now<(s.ptT||0))continue;if(s.pos.distanceTo(_pw)>s.radius+1.6)continue;
    s.worldToLocal(_pw,_lp);let hit=false;for(const b of blocksNear(s,_lp,1.6))if(Math.abs(_lp.x-b.pos.x)<b.half.x+1.5&&Math.abs(_lp.y-b.pos.y)<b.half.y+1.6&&Math.abs(_lp.z-b.pos.z)<b.half.z+1.5){hit=true;break;}if(!hit)continue;
    const q=partnerOf(p);if(!q)continue;portalAt(q,_qp,_qf);const fam=[s];if(s.subs)for(const k of s.subs)if(!k.removed)fam.push(k);
