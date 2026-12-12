@@ -13,7 +13,7 @@ export const UPDATES = [
   {
     v: "3.56", date: "2026-12-11", title: "Ko-fi purchases",
     changes: [
-      "🧾 Bought something from the Ko-fi shop? Press \"I bought something\" on the home page and tell us your username. An admin or mod checks it and gives it to you",
+      "🧱 First pass: 20,000 Bricks for $1 on Ko-fi. Bought it? Press \"I bought something\" on the home page and pick it. An admin or mod checks the payment and adds the Bricks to your account",
     ],
   },
   {

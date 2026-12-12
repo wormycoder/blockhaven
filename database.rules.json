@@ -14,7 +14,7 @@
         },
         "bricks": {
           ".validate": "newData.isNumber() && newData.val() >= 0",
-          ".write": "auth != null && ((auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (root.child('admins/' + auth.uid + '/p/bricks').val() === true && (!root.child('admins/' + auth.uid + '/lim/bricks').exists() || (!data.exists() && newData.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val()) || (data.exists() && newData.val() - data.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val() && data.val() - newData.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val()))))"
+          ".write": "auth != null && ((auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (root.child('admins/' + auth.uid + '/p/bricks').val() === true && (!root.child('admins/' + auth.uid + '/lim/bricks').exists() || (!data.exists() && newData.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val()) || (data.exists() && newData.val() - data.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val() && data.val() - newData.val() <= root.child('admins/' + auth.uid + '/lim/bricks').val())))) || (auth != null && root.child('admins/' + auth.uid).exists() && ((data.exists() && newData.val() === data.val() + 20000) || (!data.exists() && newData.val() === 20000)) && newData.parent().parent().parent().child('brickGrant/' + $uid).isString() && root.child('orders/' + newData.parent().parent().parent().child('brickGrant/' + $uid).val() + '/s').val() === 'new' && newData.parent().parent().parent().child('orders/' + newData.parent().parent().parent().child('brickGrant/' + $uid).val() + '/s').val() === 'done' && root.child('orders/' + newData.parent().parent().parent().child('brickGrant/' + $uid).val() + '/pr').val() === 'bricks20k')"
         },
         "crypto": {
           "$coin": {
@@ -1050,6 +1050,9 @@
         },
         "hint": {
           ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "pr": {
+          ".validate": "newData.isString() && newData.val() === 'bricks20k'"
         }
       }
     },
@@ -1067,6 +1070,12 @@
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.isNumber() && newData.val() <= now + 60000 && newData.val() >= now - 60000"
+      }
+    },
+    "brickGrant": {
+      "$uid": {
+        ".write": "(auth != null && root.child('admins/' + auth.uid).exists())",
+        ".validate": "newData.isString() && newData.val().length <= 40"
       }
     }
   }

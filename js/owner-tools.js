@@ -15,11 +15,12 @@
 //
 // The database rules only let the owner account read chat logs and other people's DMs, and write announcements, so
 // these tabs can't be used by anyone else even from the browser console.
-import { db, ref, get, set, remove, onValue, query, limitToLast, serverTimestamp, GHOST } from "./firebase.js";
+import { db, ref, get, set, update, remove, onValue, query, limitToLast, serverTimestamp, GHOST } from "./firebase.js";
 import { esc, toast } from "./ui.js";
 import { GAMES } from "./catalog.js";
 import { isOwnerUid, devTag, staffTag, staffLabel, isCoOwnerUid, getTags, onTags, customTag, customTagHtml, okColor, TAG_MAX } from "./owner.js";
 import { openDM } from "./dms.js";
+import { PRODUCTS } from "./kofi-claim.js";
 import { getSplit, onSplit, NAME_RE } from "./economy.js";
 
 const ROOT = new URL("../", import.meta.url);   // the site's main folder (the panel runs on the home page and in games/)
@@ -152,7 +153,7 @@ export function ordersTab() {
     ${wait ? `<p class="quiet"><b>${wait}</b> waiting.</p>` : ""}
     ${list.length ? list.map(([id, o]) => `<div class="ot-sug"><div class="ot-sug-top"><b>${esc(o.n || "Someone")}</b><small>${esc(o.a || "")} ${esc(o.cur || "")} · ${esc(sugWhen(o.t || 0))} · ${o.s === "done" ? `✅ ${esc(o.un || "given")}${o.by ? ` (by ${esc(o.by)})` : ""}` : "⏳ waiting"}</small></div>
       <p>${esc(o.m || "(no message)")}</p>
-      <small>${esc((o.it || []).map(i => `${i.c || "product"}${i.v ? ` (${i.v})` : ""}${i.q > 1 ? ` ×${i.q}` : ""}`).join(", "))} → pass: ${esc((o.p || []).join(", "))}${/^https:\/\/ko-fi\.com\//.test(o.url || "") ? ` · <a class="link" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">Open on Ko-fi</a>` : ""}</small>
+      <small>${o.pr && PRODUCTS[o.pr] ? `<b>${esc(PRODUCTS[o.pr].label)}</b> ` : ""}${esc((o.it || []).map(i => `${i.c || "product"}${i.v ? ` (${i.v})` : ""}${i.q > 1 ? ` ×${i.q}` : ""}`).join(", "))} → pass: ${esc((o.p || []).join(", "))}${/^https:\/\/ko-fi\.com\//.test(o.url || "") ? ` · <a class="link" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">Open on Ko-fi</a>` : ""}</small>
       ${o.s === "done" ? "" : `<form class="adm-row" data-ot="giveform" data-id="${esc(id)}"><input class="adm-in" name="u" value="${esc(o.hint || "")}" placeholder="Blockhaven username" autocomplete="off"><button class="btn btn-sm btn-primary">Give pass</button></form>`}</div>`).join("")
       : `<p class="quiet">No Ko-fi orders yet.</p>`}`;
 }
@@ -165,12 +166,20 @@ export function wireOrders(p, myName) {
     try {
       const uid = (await get(ref(db, `usernames/${name}`))).val();
       if (!uid) return toast(`No account called ${esc(name)}. Check the spelling.`, "err");
-      const t = Date.now();
+      const t = Date.now(), prod = PRODUCTS[o.pr], by = String(myName?.() || "").slice(0, 20);
+      if (prod?.bricks) {
+        // 🧱 20,000 Bricks: ONE save adds the Bricks, records the pass and finishes the order. The rules only allow
+        // the +amount because brickGrant/{uid} names an order that is "new" before the save and "done" after it.
+        const have = (await get(ref(db, `users/${uid}/bricks`))).val() || 0;
+        await update(ref(db), { [`users/${uid}/bricks`]: have + prod.bricks, [`brickGrant/${uid}`]: id, [`passes/${uid}/${o.pr}`]: t,
+          [`orders/${id}/u`]: uid, [`orders/${id}/un`]: name, [`orders/${id}/by`]: by, [`orders/${id}/s`]: "done" });
+        return toast(`🧱 ${esc(name)} got ${prod.bricks.toLocaleString()} Bricks`);
+      }
       for (const pass of (o.p?.length ? o.p : ["supporter"])) {
         await set(ref(db, `passes/${uid}/${pass}`), t);
         if (pass === "supporter" && !(await get(ref(db, `tags/${uid}`))).exists()) await set(ref(db, `tags/${uid}`), { t: "💙 Supporter", c: "#60a5fa", n: name.slice(0, 40) });
       }
-      await set(ref(db, `orders/${id}/u`), uid); await set(ref(db, `orders/${id}/un`), name); await set(ref(db, `orders/${id}/by`), String(myName?.() || "").slice(0, 20)); await set(ref(db, `orders/${id}/s`), "done");
+      await set(ref(db, `orders/${id}/u`), uid); await set(ref(db, `orders/${id}/un`), name); await set(ref(db, `orders/${id}/by`), by); await set(ref(db, `orders/${id}/s`), "done");
       toast(`💙 ${esc(name)} got their pass`);
     } catch (err) { toast(/permission/i.test(err?.message || "") ? "Not allowed: the database rules need updating." : esc(err?.message || "Couldn't give the pass"), "err"); }
   }));
