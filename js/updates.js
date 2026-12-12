@@ -11,6 +11,12 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.71", date: "2026-12-11", title: "Real-looking spawn pads",
+    changes: [
+      "🟦 The spawn pads look like Build a Boat's now: a sandy middle ringed by 12 square tiles in your team's color, on a pale circle in the grass.",
+    ],
+  },
+  {
     v: "3.70", date: "2026-12-11", title: "Thick trees at spawn, calmer colors",
     changes: [
       "🌳 Big thick trees with blocky leaf clumps stand round every team's spawn pads, like the real game. Their trunks are solid.",

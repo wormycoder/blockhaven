@@ -943,8 +943,9 @@ function buildWorld(){
   const pth=(x0,z0,x1,z1,w)=>seg(L(x0,0,z0),L(x1,0,z1),.12,w,TAN,false,1.01);
   pth(0,-100,0,-116,2.6);pth(0,-116,0,-128,2.2);pth(0,-116,-10,-122.5,2.2);pth(0,-116,10,-122.5,2.2);
   {const j=L(0,1.08,-116);scene.add(part(SG.box,plainMat(TAN),3.4,.18,3.4,j.x,1.1,j.z,0,S.a+Math.PI/4,0),part(SG.box,plainMat(0x6b5a3a),1,.2,1,j.x,1.12,j.z,0,S.a+Math.PI/4,0));}
-  for(const [px,pz] of PADS){const c=L(px,0,pz);scene.add(part(SG.cyl,plainMat(TC.c),9.4,.3,9.4,c.x,1.15,c.z),part(SG.cyl,plainMat(TAN),6.6,.34,6.6,c.x,1.17,c.z));
-   for(let k=0;k<6;k++){const an=k/6*Math.PI*2+S.a;scene.add(part(SG.box,plainMat(TAN),.7,.33,1.5,c.x+Math.sin(an)*3.9,1.16,c.z+Math.cos(an)*3.9,0,an,0));}}
+  // each pad, like the real ones: a pale circle on the grass, a sandy middle, and a ring of square tiles in the team's color
+  for(const [px,pz] of PADS){const c=L(px,0,pz);put('padH',c.x,1.02,c.z,11.6,.05,11.6);put('padC',c.x,1.12,c.z,6.2,.25,6.2);
+   for(let k=0;k<12;k++){const an=k/12*Math.PI*2+S.a;put('tile'+i,c.x+Math.sin(an)*4,1.17,c.z+Math.cos(an)*4,1.55,.36,1.55,an);}}
   // blocky bushes and little cube lanterns round the spawn
   for(const [bx,bz] of[[-17,-108],[17,-108],[-19,-130],[19,-130],[-8,-142],[8,-142],[-24,-118],[24,-118]]){const c=L(bx,0,bz),n=2+(R()*3|0);
    for(let k=0;k<n;k++){const sz=1.7+R()*1.1;put('bush',c.x+(R()-.5)*2.6,1+sz/2+(k>1?sz*.7:0),c.z+(R()-.5)*2.6,sz,sz,sz,R()*1.5);}}
@@ -1005,8 +1006,8 @@ function buildWorld(){
  // clouds below the island, so it looks like it floats
  {const cm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,fog:false,depthWrite:false});
   for(let i=0;i<46;i++){const c=new THREE.Mesh(GEOM.block,cm);c.scale.set(40+R()*70,8+R()*8,30+R()*50);c.position.set((R()*2-1)*900,-80-R()*90,-950+R()*1300);c.raycast=noop;c.castShadow=false;scene.add(c);}}
- {const cone=new THREE.ConeGeometry(.5,1,6),D={trunk:[GEOM.block,0x4d3220],pineA:[cone,0x6a8f56],pineB:[cone,0x4b7a3f],pineC:[cone,0x335f36],purpleA:[DG.oct,0x5f4a8c],purpleB:[DG.oct,0x75609e],bush:[GEOM.block,0x3f733b],thickTrunk:[new THREE.CylinderGeometry(.5,.5,1,8),0x5a3a26],rootCone:[new THREE.ConeGeometry(.5,1,8),0x5a3a26],leafA:[GEOM.block,0x33683a],leafB:[GEOM.block,0x427a3d],fernA:[GEOM.block,0x839e66],fernB:[GEOM.block,0x67864d],stem:[GEOM.block,0x2f5e2b],flowerR:[GEOM.block,0xc0607f],flowerY:[GEOM.block,0xc9a83a],flowerW:[GEOM.block,0xd6d3cc],flowerP:[GEOM.block,0x8e6cb0],tuft:[GEOM.block,0x45753c],roundA:[new THREE.IcosahedronGeometry(.5,0),0x2a5a2e],roundB:[new THREE.IcosahedronGeometry(.5,0),0x356b36],stone:[DG.rock,0x77797a],patchA:[GEOM.block,0x386b31],patchB:[GEOM.block,0x264f24],wallTop:[GEOM.block,0x284f27],lamp:[GEOM.block,0x8a7d52]},o=new THREE.Object3D();
-  for(const k in IN){const [g,c]=D[k],L=IN[k],im=new THREE.InstancedMesh(g,plainMat(c),L.length);
+ {const cone=new THREE.ConeGeometry(.5,1,6),D={trunk:[GEOM.block,0x4d3220],pineA:[cone,0x6a8f56],pineB:[cone,0x4b7a3f],pineC:[cone,0x335f36],purpleA:[DG.oct,0x5f4a8c],purpleB:[DG.oct,0x75609e],bush:[GEOM.block,0x3f733b],padH:[new THREE.CylinderGeometry(.5,.5,1,32),0x8f8c73],padC:[new THREE.CylinderGeometry(.5,.5,1,32),0xc4b088],thickTrunk:[new THREE.CylinderGeometry(.5,.5,1,8),0x5a3a26],rootCone:[new THREE.ConeGeometry(.5,1,8),0x5a3a26],leafA:[GEOM.block,0x33683a],leafB:[GEOM.block,0x427a3d],fernA:[GEOM.block,0x839e66],fernB:[GEOM.block,0x67864d],stem:[GEOM.block,0x2f5e2b],flowerR:[GEOM.block,0xc0607f],flowerY:[GEOM.block,0xc9a83a],flowerW:[GEOM.block,0xd6d3cc],flowerP:[GEOM.block,0x8e6cb0],tuft:[GEOM.block,0x45753c],roundA:[new THREE.IcosahedronGeometry(.5,0),0x2a5a2e],roundB:[new THREE.IcosahedronGeometry(.5,0),0x356b36],stone:[DG.rock,0x77797a],patchA:[GEOM.block,0x386b31],patchB:[GEOM.block,0x264f24],wallTop:[GEOM.block,0x284f27],lamp:[GEOM.block,0x8a7d52]},o=new THREE.Object3D();
+  for(const k in IN){const [g,c]=D[k]||[GEOM.block,TEAM_COLS[+k.slice(4)].c],L=IN[k],im=new THREE.InstancedMesh(g,plainMat(c),L.length);
    L.forEach((e,j)=>{o.position.set(e[0],e[1],e[2]);o.scale.set(e[3],e[4],e[5]);o.rotation.set(0,e[6],0);o.updateMatrix();im.setMatrixAt(j,o.matrix);});
    im.castShadow=!/^(patch|tuft|stem|flower|lamp)/.test(k);im.receiveShadow=true;im.frustumCulled=false;im.raycast=noop;im.userData.noLod=true;scene.add(im);}}   // (tiny things don't cast shadows: cheaper)
  {sunM=new THREE.Group();sunM.add(new THREE.Mesh(new THREE.SphereGeometry(55,24,16),new THREE.MeshBasicMaterial({color:0xfff6cc,fog:false})));

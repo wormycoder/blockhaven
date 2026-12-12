@@ -593,6 +593,11 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.71: real-looking spawn pads
+
+- Pads are instanced: `padH` (pale circle), `padC` (sandy middle) and 12 `tile<team>` squares each; the build loop gives any `tile<n>` kind the team's color from `TEAM_COLS`.
+- `database.rules.json` did not change.
+
 ## v3.70: thick trees at spawn, calmer colors
 
 - Six thick trees per team round the pads (`thickTrunk`, `rootCone`, `leafA`/`leafB` instanced kinds; trunks get an invisible `addBox` for collision).
