@@ -11,6 +11,12 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.85", date: "2026-12-12", title: "Even bigger Monster Wheels",
+    changes: [
+      "🚙 Monster Wheels are twice as big again: 8 blocks tall and 6 thick, with bigger treads and spokes. (Monster Wheels on saved builds may need moving apart.)",
+    ],
+  },
+  {
     v: "3.84", date: "2026-12-12", title: "Your own blocks don't hurt you",
     changes: [
       "🛞 Driving or sailing into other blocks of your own build (a loose piece, or bits that broke off) no longer damages anything. Only hitting someone else's boat (players, raiders, targets) does.",
