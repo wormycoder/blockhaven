@@ -595,7 +595,7 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 
 ## v3.71: real-looking spawn pads
 
-- Pads are instanced: `padH` (pale circle), `padC` (sandy middle) and 12 `tile<team>` squares each; the build loop gives any `tile<n>` kind the team's color from `TEAM_COLS`.
+- Pads are instanced: `padH` (pale circle), `padC` (sandy middle) and 8 flat `tile<team>` tiles (2.7 x 1.9, 0.14 thick) each; the build loop gives any `tile<n>` kind the team's color from `TEAM_COLS`.
 - `database.rules.json` did not change.
 
 ## v3.70: thick trees at spawn, calmer colors

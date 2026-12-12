@@ -11,6 +11,12 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.72", date: "2026-12-11", title: "Spawn pad tiles fixed",
+    changes: [
+      "🟦 Each spawn pad now has 8 bigger, flatter tiles in your team's color instead of 12 small raised ones, like the real game.",
+    ],
+  },
+  {
     v: "3.71", date: "2026-12-11", title: "Real-looking spawn pads",
     changes: [
       "🟦 The spawn pads look like Build a Boat's now: a sandy middle ringed by 12 square tiles in your team's color, on a pale circle in the grass.",
