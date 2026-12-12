@@ -493,8 +493,8 @@ const fx=createFx(THREE,scene);   // (fx.js: glowing embers over the lava, and b
 const FOG_COL=new THREE.Color(0xc9ecff), UW_COL=new THREE.Color(0x1d5f8c);
 scene.fog=new THREE.Fog(FOG_COL.getHex(),200,850);
 const camera=new THREE.PerspectiveCamera(70,VW()/VH(),.1,2200);
-scene.add(new THREE.HemisphereLight(0xe4f4ff,0x4a6b4e,1.35));
-const sun=new THREE.DirectionalLight(0xfff1d6,2.1);
+scene.add(new THREE.HemisphereLight(0xdfeefa,0x3e5a42,1.1));
+const sun=new THREE.DirectionalLight(0xfff1d6,1.75);
 sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-70,right:70,top:70,bottom:-70,near:1,far:420});
 sun.shadow.bias=-0.0004; sun.shadow.normalBias=0.04;
@@ -910,7 +910,7 @@ function buildWorld(){
  const R=rng(3),holes=[[-LAG_HALF,LAGOON_Z0,LAG_HALF,62]];
  const cutRect=i=>{const S=SLOTS[i];return S.a===0?[S.x-48,S.z-100,S.x+48,S.z+100]:[S.x-100,S.z-48,S.x+100,S.z+48];};
  for(let i=0;i<SLOTS.length;i++)holes.push(cutRect(i));
- const GROUND=0x3f7a35,PLOTG=0x67b056,MAROON=0x5c221c,TAN=0xe8d29a;
+ const GROUND=0x2f5e2b,PLOTG=0x4a8442,MAROON=0x4e2420,TAN=0xc4b088;   // (muted, like the real game: it isn't bright)
  // fill a rectangle with ground boxes, leaving the holes out: split it into columns at every hole edge, then fill the gaps in each column
  const fillGround=(x0,x1,z0,z1)=>{const xs=[...new Set([x0,x1,...holes.flatMap(h=>[h[0],h[2]])])].filter(x=>x>=x0&&x<=x1).sort((a,b)=>a-b);
   for(let i=0;i<xs.length-1;i++){const a=xs[i],b=xs[i+1],m=(a+b)/2,zs=holes.filter(h=>h[0]<m&&h[2]>m).map(h=>[h[1],h[3]]).sort((p,q)=>p[0]-q[0]);let z=z0;
@@ -943,7 +943,7 @@ function buildWorld(){
   const pth=(x0,z0,x1,z1,w)=>seg(L(x0,0,z0),L(x1,0,z1),.12,w,TAN,false,1.01);
   pth(0,-100,0,-116,2.6);pth(0,-116,0,-128,2.2);pth(0,-116,-10,-122.5,2.2);pth(0,-116,10,-122.5,2.2);
   {const j=L(0,1.08,-116);scene.add(part(SG.box,plainMat(TAN),3.4,.18,3.4,j.x,1.1,j.z,0,S.a+Math.PI/4,0),part(SG.box,plainMat(0x6b5a3a),1,.2,1,j.x,1.12,j.z,0,S.a+Math.PI/4,0));}
-  for(const [px,pz] of PADS){const c=L(px,0,pz);scene.add(part(SG.cyl,plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.15}),9.4,.3,9.4,c.x,1.15,c.z),part(SG.cyl,plainMat(TAN),6.6,.34,6.6,c.x,1.17,c.z));
+  for(const [px,pz] of PADS){const c=L(px,0,pz);scene.add(part(SG.cyl,plainMat(TC.c),9.4,.3,9.4,c.x,1.15,c.z),part(SG.cyl,plainMat(TAN),6.6,.34,6.6,c.x,1.17,c.z));
    for(let k=0;k<6;k++){const an=k/6*Math.PI*2+S.a;scene.add(part(SG.box,plainMat(TAN),.7,.33,1.5,c.x+Math.sin(an)*3.9,1.16,c.z+Math.cos(an)*3.9,0,an,0));}}
   // blocky bushes and little cube lanterns round the spawn
   for(const [bx,bz] of[[-17,-108],[17,-108],[-19,-130],[19,-130],[-8,-142],[8,-142],[-24,-118],[24,-118]]){const c=L(bx,0,bz),n=2+(R()*3|0);
@@ -985,7 +985,12 @@ function buildWorld(){
    for(let k=0;k<6;k++){const w=strip();stone(w.x,w.z,.9+R()*1.6);}
    for(let k=0;k<7;k++){const w=W(sd*(70+R()*3),-90+k*27+R()*8);if(k%2)roundTree(w.x,w.z,7+R()*4);else pine(w.x,1,w.z,9+R()*6);}}   // (small trees along the walls)
   for(let k=0;k<14;k++){const lx=(R()-.5)*60,lz=-102-R()*48;if(Math.abs(lx)<4||PADS.some(([px,pz])=>Math.hypot(lx-px,lz-pz)<6.5))continue;const w=W(lx,lz);if(k%3)tuft(w.x,w.z);else flowers(w.x,w.z);}
-  for(const[lx,lz]of[[-30,-140],[30,-140],[-34,-112],[34,-112]]){const w=W(lx,lz);fern(w.x,w.z,4.5);}}
+  for(const[lx,lz]of[[-30,-140],[30,-140],[-34,-112],[34,-112]]){const w=W(lx,lz);fern(w.x,w.z,4.5);}
+  // 🌳 big thick trees round the spawn pads, like the real game: a fat trunk with roots, and a big clump of blocky leaves (solid trunks)
+  for(const[lx,lz,h]of[[-27,-103,17],[27,-103,15],[-30,-133,19],[30,-133,16],[-15,-151,14],[15,-151,15]]){const w=W(lx+(R()-.5)*2,lz+(R()-.5)*2),r=2.1+R()*.6,th=h*.7;
+   put('thickTrunk',w.x,1+th/2,w.z,r*2,th,r*2,R()*3);put('rootCone',w.x,2.4,w.z,r*3.4,2.8,r*3.4,R()*3);
+   addBox(w.x-r,1,w.z-r,w.x+r,1+th,w.z+r,0x6b4423,{noMesh:true});
+   for(let k=0;k<11;k++){const s=3.8+R()*3.2,a=R()*6.28,d=R()*h*.3;put(k%3?'leafA':'leafB',w.x+Math.cos(a)*d,1+h*.6+R()*h*.38,w.z+Math.sin(a)*d,s,s*.85,s,R()*1.5);}}}
  // patches of lighter and darker grass, so the ground isn't one flat color
  for(let i=0;i<700;i++){const x=(R()*2-1)*(IX-4),z=IZ0+4+R()*(58-IZ0-6);if(inHole(x,z,4)||inSpawn(x,z))continue;const s=4+R()*10;put(R()<.5?'patchA':'patchB',x,1.02,z,s,.04,s*(.6+R()*.8),R()*3);}
  // ⛰️ the rim: red-brown cliffs with grass on top and pines, sticking out by different amounts so the edge isn't a straight line
@@ -1000,7 +1005,7 @@ function buildWorld(){
  // clouds below the island, so it looks like it floats
  {const cm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,fog:false,depthWrite:false});
   for(let i=0;i<46;i++){const c=new THREE.Mesh(GEOM.block,cm);c.scale.set(40+R()*70,8+R()*8,30+R()*50);c.position.set((R()*2-1)*900,-80-R()*90,-950+R()*1300);c.raycast=noop;c.castShadow=false;scene.add(c);}}
- {const cone=new THREE.ConeGeometry(.5,1,6),D={trunk:[GEOM.block,0x5a3a22],pineA:[cone,0x86b965],pineB:[cone,0x5f9b4b],pineC:[cone,0x3f7d3b],purpleA:[DG.oct,0x7c3aed],purpleB:[DG.oct,0x9b6bf2],bush:[GEOM.block,0x4f9d48],fernA:[GEOM.block,0x9ccc65],fernB:[GEOM.block,0x7cb342],stem:[GEOM.block,0x3f7a35],flowerR:[GEOM.block,0xf472b6],flowerY:[GEOM.block,0xfacc15],flowerW:[GEOM.block,0xffffff],flowerP:[GEOM.block,0xc084fc],tuft:[GEOM.block,0x5aa04a],roundA:[new THREE.IcosahedronGeometry(.5,0),0x2f6a33],roundB:[new THREE.IcosahedronGeometry(.5,0),0x3f8a3a],stone:[DG.rock,0x8b8f94],patchA:[GEOM.block,0x4a8a3e],patchB:[GEOM.block,0x356f2f],wallTop:[GEOM.block,0x2f6a2c],lamp:[GEOM.block,0xa8975a]},o=new THREE.Object3D();
+ {const cone=new THREE.ConeGeometry(.5,1,6),D={trunk:[GEOM.block,0x4d3220],pineA:[cone,0x6a8f56],pineB:[cone,0x4b7a3f],pineC:[cone,0x335f36],purpleA:[DG.oct,0x5f4a8c],purpleB:[DG.oct,0x75609e],bush:[GEOM.block,0x3f733b],thickTrunk:[new THREE.CylinderGeometry(.5,.5,1,8),0x5a3a26],rootCone:[new THREE.ConeGeometry(.5,1,8),0x5a3a26],leafA:[GEOM.block,0x33683a],leafB:[GEOM.block,0x427a3d],fernA:[GEOM.block,0x839e66],fernB:[GEOM.block,0x67864d],stem:[GEOM.block,0x2f5e2b],flowerR:[GEOM.block,0xc0607f],flowerY:[GEOM.block,0xc9a83a],flowerW:[GEOM.block,0xd6d3cc],flowerP:[GEOM.block,0x8e6cb0],tuft:[GEOM.block,0x45753c],roundA:[new THREE.IcosahedronGeometry(.5,0),0x2a5a2e],roundB:[new THREE.IcosahedronGeometry(.5,0),0x356b36],stone:[DG.rock,0x77797a],patchA:[GEOM.block,0x386b31],patchB:[GEOM.block,0x264f24],wallTop:[GEOM.block,0x284f27],lamp:[GEOM.block,0x8a7d52]},o=new THREE.Object3D();
   for(const k in IN){const [g,c]=D[k],L=IN[k],im=new THREE.InstancedMesh(g,plainMat(c),L.length);
    L.forEach((e,j)=>{o.position.set(e[0],e[1],e[2]);o.scale.set(e[3],e[4],e[5]);o.rotation.set(0,e[6],0);o.updateMatrix();im.setMatrixAt(j,o.matrix);});
    im.castShadow=!/^(patch|tuft|stem|flower|lamp)/.test(k);im.receiveShadow=true;im.frustumCulled=false;im.raycast=noop;im.userData.noLod=true;scene.add(im);}}   // (tiny things don't cast shadows: cheaper)

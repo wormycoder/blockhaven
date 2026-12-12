@@ -11,6 +11,13 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.70", date: "2026-12-11", title: "Thick trees at spawn, calmer colors",
+    changes: [
+      "🌳 Big thick trees with blocky leaf clumps stand round every team's spawn pads, like the real game. Their trunks are solid.",
+      "🎨 The spawn island's colors are toned down to match Build a Boat: deeper greens, softer purples, a dusty path, and slightly softer lighting.",
+    ],
+  },
+  {
     v: "3.69", date: "2026-12-11", title: "A fuller spawn island",
     changes: [
       "🌲 A thick forest of pines and round trees fills everything outside the team areas: behind the walls, round the edges and at the far end.",
