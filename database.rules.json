@@ -969,7 +969,7 @@
     "tags": {
       ".read": true,
       "$uid": {
-        ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'",
+        ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || ((auth != null && root.child('admins/' + auth.uid).exists()) && !data.exists() && newData.child('t').val() === '💙 Supporter' && newData.child('c').val() === '#60a5fa')",
         ".validate": "newData.hasChildren(['t', 'c'])",
         "t": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
@@ -1016,13 +1016,34 @@
       }
     },
     "orders": {
-      ".read": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'",
-      ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'"
+      ".read": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && root.child('admins/' + auth.uid).exists())",
+      "$id": {
+        ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'",
+        "s": {
+          ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && root.child('admins/' + auth.uid).exists())",
+          ".validate": "newData.isString() && newData.val() === 'done'"
+        },
+        "u": {
+          ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && root.child('admins/' + auth.uid).exists())",
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "un": {
+          ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && root.child('admins/' + auth.uid).exists())",
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "by": {
+          ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && root.child('admins/' + auth.uid).exists())",
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        }
+      }
     },
     "passes": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || (auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'))",
-        ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'"
+        ".read": "auth != null && (auth.uid === $uid || (auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && root.child('admins/' + auth.uid).exists()))",
+        ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || (auth != null && root.child('admins/' + auth.uid).exists())",
+        "$pass": {
+          ".validate": "newData.isNumber() && $pass.matches(/^[a-z0-9_]{1,20}$/)"
+        }
       }
     }
   }

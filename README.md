@@ -593,20 +593,23 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
-## v3.56: Ko-fi orders give passes by themselves
+## v3.56: Ko-fi orders alert every admin and mod
 
-**Rules change** (`orders`, `passes`): the Firebase workflow publishes them when this is pushed.
+**Rules change** (`orders`, `passes`, `tags`): the Firebase workflow publishes them when this is pushed.
 
-- **`cloudflare/worker.js`** is a Cloudflare Worker (free). Ko-fi's webhook calls it on every shop order:
-  1. It checks Ko-fi's verification token (`KOFI_TOKEN`) with a constant-time compare. Wrong token = 401, nothing saved. Only `Shop Order` events count (donations are ignored).
-  2. It signs in to Firebase as the service account (JWT, RS256, WebCrypto) and saves the order at `orders/{kofi_transaction_id}`. A repeated order is ignored.
-  3. It looks through the order message (then the Ko-fi name) for a word that is a real username (`usernames/{name}`; names are checked against `[a-z0-9_]{3,20}` first, so nothing odd ever becomes a database path). If found, it writes `passes/{uid}/{pass}` and, for `supporter`, a 💙 Supporter tag (`tags/{uid}`, never over a tag you gave).
-  4. No username: the order is saved as `unmatched`.
-- **Which pass a product gives:** `PASSES` at the top of `worker.js`. Anything not listed gives `default` (`supporter`). Ko-fi's `direct_link_code` is the end of the product link (`ko-fi.com/s/ABC123`).
-- **Admin → 🧾 Orders** (`js/owner-tools.js`) lists orders. Waiting ones have a username box and *Give pass*, which does the same as the Worker.
-- **Rules:** `orders` is owner only (the Worker uses the service account, which skips the rules). `passes/{uid}` can be read by that player and the owner, and written by the owner only.
-- **Deploy:** `.github/workflows/kofi-worker.yml` runs `wrangler deploy` when `cloudflare/**` changes. Secrets: `CLOUDFLARE_API_TOKEN`, `KOFI_VERIFICATION_TOKEN`, `FIREBASE_SERVICE_ACCOUNT`. `cloudflare/` is not uploaded to Neocities.
-- Nothing in the game *uses* `passes/` yet except the Supporter tag. Other passes need a game feature that checks `passes/{uid}/{name}`.
+Nothing is given automatically. A shop order is saved, staff get an alert, and a person decides.
+
+- **`cloudflare/worker.js`** is a free Cloudflare Worker. Ko-fi's webhook calls it on every shop order:
+  1. It checks Ko-fi's verification token (`KOFI_TOKEN`) with a constant-time compare. Wrong token = 401, nothing saved.
+  2. It signs in to Firebase as the service account (JWT, RS256, WebCrypto) and saves the order at `orders/{kofi_transaction_id}` with status `s: "new"`. A repeat of the same id is ignored.
+  3. If a word in the buyer's message is a real username, it is saved as `hint` so the box is pre-filled.
+  4. The Ko-fi link is kept only if it starts with `https://ko-fi.com/`.
+- **Alert:** `startOrderAlerts` (`js/owner-tools.js`) watches `orders` for anyone who is staff (owner, admin or mod). A new order shows a toast, and the 👑 button gets a red count of waiting orders.
+- **Admin → 🧾 Orders** lists orders with the amount, product, message, and an *Open on Ko-fi* link. A waiting order has a username box and *Give pass*. Give pass writes `passes/{uid}/{pass}`, adds the 💙 Supporter tag if the player has none, and marks the order done with who did it (`by`).
+- **Rules:** staff can read `orders` and set only `s`, `u`, `un` and `by` (`s` can only become `done`). Staff can write `passes`, and can create only the exact 💙 Supporter tag on a player who has no tag. Only the owner can create or delete orders. The Worker uses the service account, which skips the rules.
+- **Which pass a product gives:** `PASSES` at the top of `worker.js`; anything unlisted gives `supporter`.
+- **Deploy:** `.github/workflows/kofi-worker.yml` runs `wrangler deploy` when `cloudflare/**` changes. Secrets needed: `CLOUDFLARE_API_TOKEN` and `KOFI_VERIFICATION_TOKEN` (plus the existing `FIREBASE_SERVICE_ACCOUNT`).
+- Nothing in the game *uses* `passes/` yet except the Supporter tag.
 
 ## v3.55: Support Blockhaven card
 

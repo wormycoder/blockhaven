@@ -13,7 +13,7 @@
 // hack() only says yes when the database says you have that permission. The anti-cheat in other players' games
 // leaves real admins alone (isAdminUid) but still flags anyone faking it.
 import { db, ref, get, set, update, remove, onValue, increment, query, orderByKey, orderByChild, startAt, endAt, limitToFirst, push, GHOST } from "./firebase.js";
-import { OWNER_CATS, ownerTab, wireOwner, initGhostBar } from "./owner-tools.js";   // 🟢 Online · 📜 Chat logs · 📢 Announce, and spectating from anywhere (owner only)
+import { OWNER_CATS, ownerTab, wireOwner, initGhostBar, startOrderAlerts, ordersTab, wireOrders } from "./owner-tools.js";   // 🟢 Online · 📜 Chat logs · 📢 Announce, and spectating from anywhere (owner only)
 import { esc, toast } from "./ui.js";
 import { GAMES } from "./catalog.js";
 
@@ -84,7 +84,7 @@ const FEATURES = [
 const FEAT = Object.fromEntries(FEATURES.map(f => [f.id, f]));
 const CATS = [
   ["move", "🏃", "Movement"], ["combat", "⚔️", "Combat"], ["visual", "👁", "Visuals"], ["world", "🌍", "World"], ["players", "🎯", "Players"],
-  ["give", "🎁", "Give"], ["data", "🧬", "Game data"], ["manage", "🛠", "Manage"], ...OWNER_CATS, ["admins", "👑", "Admins"], ["bans", "⛔", "Bans"], ["settings", "⚙️", "Settings"],
+  ["give", "🎁", "Give"], ["data", "🧬", "Game data"], ["manage", "🛠", "Manage"], ["orders", "🧾", "Orders"], ...OWNER_CATS, ["admins", "👑", "Admins"], ["bans", "⛔", "Bans"], ["settings", "⚙️", "Settings"],
 ];
 const OWNER_ONLY = new Set(OWNER_CATS.map(c => c[0]));
 
@@ -486,6 +486,7 @@ let btn = null;
 function showButton(place) {
   if (!isAdmin()) { btn?.remove(); btn = null; document.getElementById("adm")?.remove(); follow = spectate = null; drawHud(); return; }
   if (btn) return;
+  startOrderAlerts(n => { if (btn) { btn.dataset.n = n || ""; btn.title = n ? `Admin panel: ${n} Ko-fi order${n === 1 ? "" : "s"} waiting` : "Admin panel"; } if (panelOpen() && tab === "orders") drawBody(); });
   btn = document.createElement("button");
   btn.className = "adm-btn"; btn.title = "Admin panel"; btn.textContent = "👑";
   btn.onclick = togglePanel;
@@ -569,12 +570,14 @@ function drawBody() {
     h = hits.length || gv.length ? hits.map(featRow).join("") + (gv.length ? `<div class="adm-sec">Give</div>` + gv.map(giveRow).join("") : "") : `<p class="adm-note">Nothing called "${esc(search)}" here.</p>`;
   } else h = tab === "move" || tab === "combat" || tab === "visual" ? featTab(tab)
     : tab === "world" ? worldTab() : tab === "players" ? playersTab() : tab === "give" ? giveTab() : tab === "manage" ? manageTab() : tab === "data" ? dataTab()
+    : tab === "orders" ? ordersTab()
     : OWNER_ONLY.has(tab) && owner ? ownerTab(tab, drawBody)
     : tab === "admins" ? adminsTab() : tab === "bans" ? bansTab() : settingsTab();
   const keep = body.scrollTop;
   body.innerHTML = h;
   body.scrollTop = keep;
   wire(body);
+  if (tab === "orders") wireOrders(body, () => myDisplayName);
   if (owner) wireOwner(body, { redraw: drawBody, go: t => { tab = t; S.tab = t; save(); draw(); }, myName: () => myDisplayName, searchUsers });
 }
 
@@ -1265,6 +1268,7 @@ function css() {
   const s = document.createElement("style");
   s.textContent = `
   .adm-btn { background: linear-gradient(135deg,#facc15,#f59e0b); color: #111; border: 0; border-radius: 10px; width: 36px; height: 36px; font-size: 18px; cursor: pointer; margin-right: 6px; }
+  .adm-btn { position: relative; } .adm-btn[data-n]:not([data-n=""])::after { content: attr(data-n); position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #ef4444; color: #fff; font: 900 11px/18px system-ui, sans-serif; }
   .adm-btn.float { position: fixed; right: 12px; bottom: 64px; z-index: 9000; margin: 0; }   /* above the ✉️ Messages button */
   #adm { position: fixed; top: 60px; right: 12px; width: min(680px, 96vw); height: min(520px, calc(100vh - 80px)); min-width: 320px; min-height: 260px; resize: both; overflow: hidden;
     display: flex; flex-direction: column; z-index: 9500; color: #e5e7eb; font-size: 14px;

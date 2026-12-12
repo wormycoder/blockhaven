@@ -2,9 +2,9 @@
 //
 //  1. Ko-fi POSTs the order here. We check Ko-fi's secret token (so nobody can fake a purchase).
 //  2. We save the order in Firebase at orders/{transaction id}. (Ko-fi may send the same order twice: we ignore repeats.)
-//  3. We look for the buyer's Blockhaven username in the order message (or their Ko-fi name). If it's a real account,
-//     we give them the pass(es) right away: passes/{uid}/{pass} and, for "supporter", a 💙 Supporter tag.
-//  4. If there's no matching username, the order waits in Admin → 🧾 Orders, and you can give the pass there.
+//  3. Every admin and mod sees it in Blockhaven: a pop-up when it arrives, and the 🧾 Orders tab in their 👑 panel.
+//     They do whatever the order needs (usually pressing "Give pass"). We only guess the buyer's username
+//     (a word in their message that is a real account) to save them typing; nothing is given automatically.
 //
 // Secrets (set by the GitHub Action, see .github/workflows/kofi-worker.yml):
 //   KOFI_TOKEN            Ko-fi → Settings → API → Webhooks → "Verification Token"
@@ -20,7 +20,6 @@ export const PASSES = {
     // "ABC123": "supporter",
   },
 };
-const TAGS = { supporter: { t: "💙 Supporter", c: "#60a5fa" } };
 
 const NAME_RE = /^[a-z0-9_]{3,20}$/;
 const enc = new TextEncoder();
@@ -70,15 +69,6 @@ async function findUser(env, texts) {
   return null;
 }
 
-export async function grant(env, uid, name, passes, orderId) {
-  const t = Date.now();
-  for (const p of passes) {
-    await db(env, `passes/${uid}/${p}`, "PUT", t);
-    if (TAGS[p] && (await db(env, `tags/${uid}`)) === null) await db(env, `tags/${uid}`, "PUT", { ...TAGS[p], n: String(name || "").slice(0, 40) });
-  }
-  if (orderId) await db(env, `orders/${orderId}/s`, "PUT", "done");
-}
-
 export async function handle(req, env) {
   if (req.method !== "POST") return new Response("Blockhaven Ko-fi webhook is running.", { status: 200 });
   let d;
@@ -90,12 +80,12 @@ export async function handle(req, env) {
   if ((await db(env, `orders/${id}`)) !== null) return new Response("already saved", { status: 200 });   // Ko-fi sent it twice
   const items = (Array.isArray(d.shop_items) ? d.shop_items : []).slice(0, 20).map(i => ({ c: String(i.direct_link_code || "").slice(0, 40), v: String(i.variation_name || "").slice(0, 60), q: Math.max(1, Math.min(99, +i.quantity || 1)) }));
   const passes = [...new Set((items.length ? items : [{ c: "" }]).map(i => PASSES.items[i.c] || PASSES.default).filter(Boolean))];
-  const who = await findUser(env, [d.message, d.from_name]);
-  const order = { n: String(d.from_name || "").slice(0, 40), m: String(d.message || "").slice(0, 500), a: String(d.amount || "").slice(0, 12), cur: String(d.currency || "").slice(0, 5), it: items, p: passes, t: Date.now(), s: who ? "done" : "unmatched" };
-  if (who) { order.u = who.uid; order.un = who.username; }
+  const who = await findUser(env, [d.message, d.from_name]);   // only a guess for the staff, nothing is given
+  const url = typeof d.url === "string" && d.url.startsWith("https://ko-fi.com/") ? d.url.slice(0, 200) : "";
+  const order = { n: String(d.from_name || "").slice(0, 40), m: String(d.message || "").slice(0, 500), a: String(d.amount || "").slice(0, 12), cur: String(d.currency || "").slice(0, 5), it: items, p: passes, t: Date.now(), s: "new", url };
+  if (who) order.hint = who.username;
   await db(env, `orders/${id}`, "PUT", order);
-  if (who) await grant(env, who.uid, who.username, passes, null);
-  return new Response(who ? "granted" : "saved, waiting for a username", { status: 200 });
+  return new Response("saved", { status: 200 });
 }
 
 export default { fetch: (req, env) => handle(req, env).catch(e => new Response(`Error: ${e.message}`, { status: 500 })) };
