@@ -11,6 +11,13 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.58", date: "2026-12-11", title: "Spectating tells the truth",
+    changes: [
+      "🎥 The Online tab only shows 🎥 Spectate for games that can be spectated. Other games say \"no spectating here\".",
+      "👻 If you open a spectate link in a game that can't show other players, the bar now says so instead of waiting forever.",
+    ],
+  },
+  {
     v: "3.57", date: "2026-12-11", title: "The buddy now teaches itself",
     changes: [
       "🤖 The AI friends are gone. In 3D games you now get a Buddy that learns to play by itself: it tries, falls, and tries again, using a small brain that improves with practice",

@@ -593,6 +593,13 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.58: spectating tells the truth
+
+- The 🟢 Online tab only offers 🎥 Spectate for games that share their players with the admin tools (Lava, Coins, Donate, Zombies, Arena, Obby, Jet Brick, Color Floor and player-made games). `SPECTATE_OK` in `js/owner-tools.js` is that list.
+- Other games (Build a Boat, Tycoon, Pets, Brainrot and the small solo games) show "no spectating here". If you open a spectate link in one anyway, the ghost bar now says the game doesn't show players to spectators, instead of "Waiting for X…" forever.
+- To add a game: make it pass `players` (and the camera hook) to `registerHacks`, then add its file name to `SPECTATE_OK`.
+- `database.rules.json` did not change.
+
 ## v3.57: the learning buddy (replaces AI friends and the Studio AI helper)
 
 **Rules change** (new `rl/v1/{game}` branch): the Firebase workflow publishes it when this is pushed.

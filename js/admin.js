@@ -265,7 +265,7 @@ export function initAdmin(user, profile, place) {
   onValue(ref(db, `bans/${myUid}`), s => banScreen(s.val()), () => {});
   if (owner) showButton(place);
   // 👻 opened from 🟢 Online → 🎥 Spectate: the camera follows them, with a bar at the top (owner-tools.js)
-  if (GHOST && owner) initGhostBar({ players: () => (game.players ? game.players() : []), spec: uid => { spectate = uid; drawHud(); }, specNow: () => spectate });
+  if (GHOST && owner) initGhostBar({ players: () => (game.players ? game.players() : []), spec: uid => { spectate = uid; drawHud(); }, specNow: () => spectate, supported: () => !!game.players });
   addEventListener("keydown", onKey, true);
   addEventListener("keyup", e => { fc.keys[e.code] = false; }, true);
   addEventListener("blur", () => { fc.keys = {}; });

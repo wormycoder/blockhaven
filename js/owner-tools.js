@@ -25,6 +25,11 @@ import { getSplit, onSplit, NAME_RE } from "./economy.js";
 
 const ROOT = new URL("../", import.meta.url);   // the site's main folder (the panel runs on the home page and in games/)
 const gameOf = id => GAMES.find(g => g.id === id);
+// 🎥 Games where spectating works: they show other players' positions to the admin tools (game.players in admin.js)
+// and use the shared camera hook. The others (Build a Boat, Tycoon, Pets, Brainrot, and the small 2D / single-player games)
+// don't pass their players on yet, so a spectator there would just wait forever.
+const SPECTATE_OK = new Set(["lava", "coins", "donate", "zombies", "arena-lobby", "arena", "play", "obby", "jet", "colorfloor"]);
+export const canSpectate = id => { const g = gameOf(id); return SPECTATE_OK.has(g ? String(g.url).split("?")[0].split("/").pop().replace(".html", "") : "play"); };
 const titleOf = id => gameOf(id)?.title || (id ? "a player-made game" : "");
 // a chat room name ("lava", "tycoon-s3", "obby__ps_abc123") → the game it belongs to
 const roomGame = r => { const base = String(r || "").split("__ps_")[0]; return GAMES.filter(g => base === g.id || base.startsWith(g.id)).sort((a, b) => b.id.length - a.id.length)[0]; };
@@ -54,7 +59,7 @@ function onlineTab() {
   return `<div class="adm-row"><input class="adm-in" data-ot="filter" placeholder="Filter by name or game…" value="${esc(onlineFilter)}"></div>
     <p class="adm-note">${Object.keys(online).length} online. 🎥 Spectate opens their game in a new tab where nobody can see you and nothing you do is saved.</p>
     ${list.map(x => `<div class="ot-row"><div class="ot-who"><b>${esc(x.name)}${staffTag(x.uid)}</b><small>${x.game ? `Playing ${esc(titleOf(x.game))}${x.ps ? " · 🔒 private server" : ""}` : "On the website"}</small></div>
-      ${x.game && !isOwnerUid(x.uid) ? `<a class="btn btn-sm" href="${esc(spectateUrl(x.uid, x.game, x.ps))}" target="_blank" rel="noopener">🎥 Spectate</a>` : ""}
+      ${x.game && !isOwnerUid(x.uid) ? (canSpectate(x.game) ? `<a class="btn btn-sm" href="${esc(spectateUrl(x.uid, x.game, x.ps))}" target="_blank" rel="noopener">🎥 Spectate</a>` : `<small class="quiet" title="Spectating isn't built into this game yet">no spectating here</small>`) : ""}
       ${isOwnerUid(x.uid) ? "" : `<button class="btn btn-sm" data-ot-dm="${esc(x.uid)}" data-name="${esc(x.name)}" title="Message">✉️</button><button class="btn btn-sm" data-ot-log="${esc(x.uid)}" data-name="${esc(x.name)}" title="Chat log">📜</button>`}</div>`).join("")
       || `<p class="adm-note">Nobody${onlineFilter ? " matches that" : " is online"} right now.</p>`}`;
 }
@@ -358,7 +363,7 @@ export function wireOwner(p, { redraw, go, myName, searchUsers }) {
 
 // ------------------------------------------------------------ 👻 the bar while spectating
 /** players() = who's in this game right now ([{ uid, name }]); spec(uid) points the camera; specNow() = who it follows. */
-export function initGhostBar({ players, spec, specNow }) {
+export function initGhostBar({ players, spec, specNow, supported = () => true }) {
   if (!GHOST) return;
   let target = GHOST, name = "them", where = null;
   spec(target);
@@ -382,7 +387,7 @@ export function initGhostBar({ players, spec, specNow }) {
     const t = list.find(x => x.uid === specNow());
     const moved = where !== null && where && !location.pathname.includes(where) && where !== here;
     bar.innerHTML = `<span>👻 Spectating <b>${esc(t?.name || name)}</b></span>
-      <small>${t ? "Nobody can see you, and nothing here saves." : where === null ? `<span class="gh-warn">${esc(name)} went offline.</span>` : moved ? `<span class="gh-warn">${esc(name)} is in ${esc(titleOf(where))} now.</span>` : `<span class="gh-warn">Waiting for ${esc(name)} to show up in this server…</span>`}</small>
+      <small>${t ? "Nobody can see you, and nothing here saves." : where === null ? `<span class="gh-warn">${esc(name)} went offline.</span>` : moved ? `<span class="gh-warn">${esc(name)} is in ${esc(titleOf(where))} now.</span>` : !supported() ? `<span class="gh-warn">This game doesn't show other players to spectators yet, so there's nothing to follow here.</span>` : `<span class="gh-warn">Waiting for ${esc(name)} to show up in this server…</span>`}</small>
       ${moved ? `<a class="btn btn-sm btn-primary" href="${esc(spectateUrl(GHOST, where, null))}">Follow them</a>` : ""}
       ${list.length > 1 ? `<select title="Watch someone else here">${list.map(x => `<option value="${esc(x.uid)}" ${x.uid === specNow() ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : ""}
       <button class="btn btn-sm" data-gh="clean" title="Show or hide the game's own menus (start screens and such)">${document.body.classList.contains("ghost-clean") ? "🙈 Menus hidden" : "👀 Menus shown"}</button>
