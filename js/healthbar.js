@@ -51,7 +51,7 @@ export function setHealth(v, newMax) {
 export const damage = n => setHealth(hp - (Number(n) || 0));
 export const heal = n => setHealth(hp + (Number(n) || 0));
 let diedAt = 0, fillT = 0;
-export const hpDie = () => { diedAt = Date.now(); clearTimeout(fillT); setHealth(0); dispatchEvent(new CustomEvent("bh:event", { detail: { type: "died" } })); };   // (AI friends react to this: aifriends.js)
+export const hpDie = () => { diedAt = Date.now(); clearTimeout(fillT); setHealth(0); dispatchEvent(new CustomEvent("bh:event", { detail: { type: "died" } })); };
 // (right after a death the bar stays empty for a moment, so you can see it happen, then fills up)
 export const hpFull = () => { clearTimeout(fillT); const wait = 450 - (Date.now() - diedAt); if (wait > 0) fillT = setTimeout(() => setHealth(max), wait); else setHealth(max); };
 export const getHealth = () => ({ hp, max });

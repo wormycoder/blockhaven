@@ -20,7 +20,7 @@ import { maybeTutorial, showTutorial, tutorialFor } from "./tutorial.js";
 import { initAnnouncements } from "./announce.js";   // 📢 the owner's announcements
 import { loadOwner } from "./owner.js";               // 🛠 the owner's small "dev" tag
 import { mountHealthBar } from "./healthbar.js";
-import { initAI } from "./aifriends.js";
+import { initBuddy } from "./rl-buddy.js";   // 🤖 the learning buddy (rl-buddy.js)
 export { setHealth, damage, heal } from "./healthbar.js";
 
 export { toast, ICON, esc, fmtNum, SITE };
@@ -85,12 +85,8 @@ export function startGame(gameOrId, onReady) {
     initDMs(user, profile, "#gamebar .gb-right");     // ✉️ messages with friends, with pop-ups mid-game (dms.js)
     initAnnouncements(true);
     loadOwner();
-    // 🤖 AI friends (aifriends.js): they know which game this is and how it's played (from its walkthrough steps)
-    if (!game.kind && !GHOST) {
-      const steps = tutorialFor(gameId, /play\.html$/.test(location.pathname)) || [];
-      const howTo = steps.map(s => `${s.t}: ${s.d}`.replace(/<[^>]+>/g, "")).join(" ").slice(0, 900);
-      initAI(user, profile, "#gamebar .gb-right", { game: { title: game.title, desc: String(game.desc || "").slice(0, 300) }, howTo });
-    }
+    // 🤖 the learning buddy (rl-buddy.js): shows up by itself in games built on the shared 3D engine
+    if (!game.kind && !GHOST) initBuddy(user, profile, "#gamebar .gb-right", { id: gameId, title: game.title });
     initVoice(user, profile, "#gamebar .gb-right");   // 🎙️ voice chat with the people in your server, and friends' calls (voice.js)
     initUpdates(user, profile, false);                // 📰 a small "update out, reload" banner if Blockhaven updates mid-game
     if (SAVE_GAMES_CHECK && !GHOST) claimSession(user.uid, gameId);   // (👻 spectating isn't really playing)
@@ -163,7 +159,7 @@ export async function submitScore(score) {
     const prev = (await get(r)).val();
     const better = !prev || (G.game.lowerIsBetter ? score < prev.score : score > prev.score);
     if (better) await set(r, { name: G.profile.username, score, t: Date.now() });
-    dispatchEvent(new CustomEvent("bh:event", { detail: { type: "score", score, better } }));   // (AI friends react: aifriends.js)
+    dispatchEvent(new CustomEvent("bh:event", { detail: { type: "score", score, better } }));
     return { better, prev: prev ? prev.score : null };
   } catch (e) {
     dbProblem(e);

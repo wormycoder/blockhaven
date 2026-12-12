@@ -18,7 +18,7 @@ import { initAnnouncements } from "./announce.js";             // 📢 the owner
 import { loadOwner, isOwnerUid, devTag, isOwnerAccount as isWorm, staffTag, staffLabel, isCoOwnerUid, customTag } from "./owner.js";   // 🛠 the owner's small "dev" tag
 import { spectateUrl } from "./owner-tools.js";
 import { openPromote, minBid } from "./promote.js";   // 📣 pay Bricks to put your game in the big spot at the top
-import { initAI, openAISettings } from "./aifriends.js";
+import { openBuddySettings } from "./rl-buddy.js";   // 🤖 the learning buddy
 import { initUpdates, openChangelog, VERSION, UPDATES } from "./updates.js";
 import { openClaim } from "./kofi-claim.js";   // 🧾 "I bought something" → alerts staff
 import { openSuggest } from "./suggest.js";   // 💡 the suggestion box (only the owner reads it)
@@ -68,7 +68,6 @@ watchUser((user, profile) => {
     initDMs(user, profile, null);     // ✉️ messages with friends (floating button, bottom right)
     initAnnouncements(false);
     loadOwner().then(() => { if (state.modal?.type === "person") updatePersonModal(); });
-    initAI(user, profile, null);      // 🤖 AI friends (floating button, next to ✉️; aifriends.js)
     initUpdates(user, profile, true); // 📰 "What's new" pop-up + "reload for the update" banner (updates.js)
     const next = params.get("next");
     if (justLoggedIn && next && /^games\/[a-z0-9_-]+(\.html)?(\?((map|id|ps)=[A-Za-z0-9_-]+&?)*)?$/i.test(next)) {
@@ -143,7 +142,7 @@ function renderTop() {
   $("#me-menu").innerHTML = `<div class="menu-head">${esc(p.username)}<small>${p.guest ? "Guest account" : "@" + esc(p.handle || p.username)}</small></div>
     <button data-act="avatar">${ICON.avatar} Edit Avatar</button>
     <button data-act="account">${ICON.gear} Account settings</button>
-    <button data-act="ai"><span style="width:20px;text-align:center">🤖</span> AI friends</button>
+    <button data-act="ai"><span style="width:20px;text-align:center">🤖</span> Learning buddy</button>
     <button data-act="news">${ICON.chart} What's new <small style="margin-left:auto;opacity:.7">v${esc(VERSION)}</small></button>
     ${p.guest ? `<button data-act="upgrade">${ICON.user} Save account</button>` : ""}
     <button data-act="logout">${ICON.logout} Log Out</button>`;
@@ -757,7 +756,7 @@ document.addEventListener("click", async e => {
     case "signup": return openAuth("signup");
     case "upgrade": return openAuth("upgrade");
     case "account": $("#me-menu").classList.remove("open"); return openAccount();
-    case "ai": $("#me-menu").classList.remove("open"); return openAISettings();
+    case "ai": $("#me-menu").classList.remove("open"); return openBuddySettings(state.user?.uid);
     case "promote": return openPromote({ state, showModal, closeModal, openAuth, gameById, myGames: () => allGames().filter(g => g.ugc && g.creatorUid === state.user?.uid) });
     case "news": e?.preventDefault?.(); $("#me-menu")?.classList.remove("open"); return openChangelog(UPDATES, "Update log");
     case "claim": return openClaim(state, showModal, closeModal);

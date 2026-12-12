@@ -11,6 +11,15 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.57", date: "2026-12-11", title: "The buddy now teaches itself",
+    changes: [
+      "🤖 The AI friends are gone. In 3D games you now get a Buddy that learns to play by itself: it tries, falls, and tries again, using a small brain that improves with practice",
+      "🌐 Every player's Buddy shares one brain per game, so everything it learns on anyone's screen makes everyone's Buddy better",
+      "🧠 Press the 🤖 button in a game to watch what your Buddy sees (its eyes are drawn in the world), the odds of each move and what it's thinking. It only works that out while you're watching",
+      "🎮 Works in games that use Blockhaven's 3D engine (Lava Rising, Coins, Tycoon, Zombies, Donate and games made in Studio). Account menu → Learning buddy renames it or turns it off",
+    ],
+  },
+  {
     v: "3.56", date: "2026-12-11", title: "Ko-fi purchases",
     changes: [
       "🧱 Brick packs on Ko-fi: 20,000 for $1, 50,000 for $2 and 100,000 for $3. Bought it? Press \"I bought something\" on the home page and pick it. An admin or mod checks the payment and adds the Bricks to your account",

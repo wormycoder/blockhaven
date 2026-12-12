@@ -1077,6 +1077,33 @@
         ".write": "(auth != null && root.child('admins/' + auth.uid).exists())",
         ".validate": "newData.isString() && newData.val().length <= 40"
       }
+    },
+    "rl": {
+      "v1": {
+        "$g": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'",
+          "w": {
+            "$i": {
+              ".write": "auth != null && newData.parent().parent().child('last/' + auth.uid).val() === now && (!root.child('rl/v1/' + $g + '/last/' + auth.uid).exists() || root.child('rl/v1/' + $g + '/last/' + auth.uid).val() < now - 18000)",
+              ".validate": "$i.matches(/^[0-9]{1,4}$/) && newData.isNumber() && newData.val() >= -8 && newData.val() <= 8 && (!data.exists() || (newData.val() - data.val() <= 0.25 && data.val() - newData.val() <= 0.25))"
+            }
+          },
+          "last": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.val() === now"
+            }
+          },
+          "steps": {
+            ".write": "auth != null",
+            ".validate": "newData.isNumber() && (!data.exists() || (newData.val() >= data.val() && newData.val() - data.val() <= 5000000))"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }
