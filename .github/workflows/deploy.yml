@@ -18,6 +18,6 @@ jobs:
           rsync -a --exclude='.git' --exclude='.github' --exclude='_site' ./ _site/
       - uses: bcomnes/deploy-to-neocities@v2
         with:
-          api_token: ${{ secrets.NEOCITIES_API_TOKEN }}
+          api_token: ${{ secrets.neoapi }}
           dist_dir: _site
           cleanup: false   # only add/update files, never delete anything already on Neocities
