@@ -11,6 +11,13 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.81", date: "2026-12-12", title: "Shield bubbles grow",
+    changes: [
+      "🫧 Shield Generators: the bubble no longer pops out of nowhere. It grows out of the generator's base like a soap bubble (with a little wobble) and shrinks back in when it turns off.",
+      "🛡 While it's still growing, it only smashes obstacles as far as it has reached.",
+    ],
+  },
+  {
     v: "3.80", date: "2026-12-12", title: "Pilot seats, engines that stay on, and a physics check-up",
     changes: [
       "🕹️ Pilot Seat: W tips your whole build forward, S tips it back, A/D turn it left and right. While you steer, the build flies straight where the seat faces, whatever the engines are doing.",

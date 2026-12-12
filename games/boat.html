@@ -2200,11 +2200,17 @@ function portalStep(dt){for(const p of PL.portals){const u=p.obj&&p.obj.userData
    for(const m of fam){m.pos.add(_pd);m.updateMat();m.vel.copy(_qf).multiplyScalar(sp);}
    if(player.ground&&fam.includes(player.ground))player.pos.add(_pd);s.ptT=now+1500;snd('pop',.45);}}}
 // 🛡️ shield generators: a bubble that smashes obstacles it touches. Each one breaks up to 6, then switches off and recharges
-function shieldToggle(b){if(!b.shOn&&(b.shHp??6)<1){toast('🛡 The shield is still recharging',1500);return;}b.shOn=!b.shOn;const u=b.obj&&b.obj.userData;if(u&&u.bubble)u.bubble.visible=!!b.shOn;snd(b.shOn?'pop':'click',.4);}
-function shieldStep(dt){for(const b of PL.shields){if(b.shHp==null)b.shHp=6;if(!b.shOn){b.shHp=Math.min(6,b.shHp+dt*.4);continue;}if(b.dead||b.struct.removed)continue;b.struct.localToWorld(b.pos,_pw);const R=9;
+function shieldToggle(b){if(!b.shOn&&(b.shHp??6)<1){toast('🛡 The shield is still recharging',1500);return;}b.shOn=!b.shOn;snd(b.shOn?'pop':'click',.4);}
+// 🫧 the bubble grows out of the generator's base like a soap bubble (and shrinks back into it when it switches off)
+function shieldAnim(b,dt){const u=b.obj&&b.obj.userData,bub=u&&u.bubble;if(!bub)return 1;const on=!!b.shOn&&!b.dead;let a=b.shA||0;
+ a=clamp(a+(on?dt/.75:-dt/.35),0,1);b.shA=a;if(a<=0){bub.visible=false;return 0;}bub.visible=true;
+ const e=1-Math.pow(1-a,3),s=Math.max(.01,e*(1+(on?.1:0)*Math.sin(Math.PI*e)));   // (eases out, with a little wobble as it inflates)
+ bub.scale.setScalar(s);bub.position.y=-.5*(1-e)+9*s*(1-e);   // (its bottom sits on the generator while it's small, then it settles round it)
+ bub.material.opacity=.16+.3*(1-e);return e;}
+function shieldStep(dt){for(const b of PL.shields){if(b.shHp==null)b.shHp=6;const grown=shieldAnim(b,dt);if(!b.shOn){b.shHp=Math.min(6,b.shHp+dt*.4);continue;}if(b.dead||b.struct.removed)continue;b.struct.localToWorld(b.pos,_pw);const R=9*grown;if(R<.5)continue;   // (it only smashes as far as it has grown)
  gatherStatics(_pw.x-R,_pw.z-R,_pw.x+R,_pw.z+R,_pw.y-R,_pw.y+R,_near);
  for(const st of _near){if(!st.rock||st.disabled)continue;const cx=clamp(_pw.x,st.min.x,st.max.x),cy=clamp(_pw.y,st.min.y,st.max.y),cz=clamp(_pw.z,st.min.z,st.max.z);if(Math.hypot(cx-_pw.x,cy-_pw.y,cz-_pw.z)<R){hitRock(st,999,true);b.shHp-=1;}}
- if(b.shHp<=0){b.shOn=false;const u=b.obj&&b.obj.userData;if(u&&u.bubble)u.bubble.visible=false;toast('🛡 Shield used up: it recharges in a bit',1800);}}}
+ if(b.shHp<=0){b.shOn=false;toast('🛡 Shield used up: it recharges in a bit',1800);}}}
 function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode==='build'&&(SEL_TOOLS.has(tool)||tool==='paint'||tool==='pixel');el.classList.toggle('open',show);if(!show)return;
  const L=[...sel],f=L[0],x=(f&&f.x)||{},n=L.length;
  const head={bind:'🔗 Bind',scale:'📐 Scale',props:'🪛 Screwdriver',trowel:'🛠️ Trowel',paint:'🎨 Paint',vertex:'🔺 Vertex',pixel:'🖌️ Pixel paint'}[tool];
