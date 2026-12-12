@@ -593,6 +593,17 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.59: Build a Boat, bigger and smoother
+
+- **Plots are 96 x 200** (`ZONE_MIN/ZONE_MAX`, `SLOTS`, `IX`, `IZ0`, `LAGOON_Z0` in `games/boat.html`). The island, paths, rims, tents and the isolation walls all follow these numbers. `database.rules.json` does not limit block positions, so it did not change.
+- **Water setting per block** (Screwdriver, `prWm`): `x.sk` = solid, `x.nw` = ignore water, `x.bu` = floatiness (0 to 10).
+- **Player body:** `PR` 0.35, `STAND_H` 2.05, `CROUCH_H` 0.95, `JUMP_V` 13.7 (3.35 blocks). `crouchUpdate` crouches when the head would hit something (it looks ahead too).
+- **Jetpack:** `profile.jet`, bought in the Shop (`renderGear`). `jetStep` handles the climb, fuel and flame. It needs a second Space press after the jump (`jpReady`).
+- **Shift lock:** `slOn`, `slSet`. Pointer lock plus a camera offset. `P.face` only follows the camera when you're on foot.
+- **Isolation wall:** `isoCheck` runs every frame. `isoPush` finds the nearest way out (on foot: the nearest dry land). Boats move as a family (`s.subs`) with their rotation untouched.
+- **Lag:** `blocksNear` (a grid per structure, cleared whenever blocks change), `mergeSpecial` (cannon, seat and other plain special blocks become 1 to 2 meshes), and budgets for flashes, particles and sounds in big volleys.
+- `games/boat.html` is edited by hand now: the original Block Boat source that `make_boat.py` needed is gone.
+
 ## v3.58: spectating tells the truth
 
 - The 🟢 Online tab only offers 🎥 Spectate for games that share their players with the admin tools (Lava, Coins, Donate, Zombies, Arena, Obby, Jet Brick, Color Floor and player-made games). `SPECTATE_OK` in `js/owner-tools.js` is that list.

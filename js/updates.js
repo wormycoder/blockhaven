@@ -11,6 +11,18 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.59", date: "2026-12-11", title: "Build a Boat: huge plots, jetpack, shift lock and way less lag",
+    changes: [
+      "📐 Every plot is twice as big each way: 96 wide and 200 long. The island grew to fit, with palm trees, beach umbrellas and a tent in each team's color.",
+      "💧 Screwdriver: every block now has a Water setting. Normal (floats and sinks, with a Floatiness slider up to 1000%), Solid (water is like land, the block can't go under) or Ignore (no floating, no drag: the block acts like water isn't there).",
+      "🧍 You're slimmer (0.7 blocks wide) so you fit through 1-block gaps, and you crouch by yourself under a 1-block ceiling (or hold C). You jump 3 blocks high now.",
+      "🚀 Jetpack in the Shop (400 coins): jump, then hold Space to fly up. About 5 seconds of fuel, and it refills on the ground. Good for tall builds.",
+      "🔒 Shift lock: tap Shift. The mouse hides and the camera moves without right click, over your shoulder. On foot it turns you the way you look. In any seat (boat, plane or car) it never turns anything.",
+      "🛡️ Isolation is a wall now. Nobody gets hurt or sent to their plot: anyone inside who isn't on your team is moved just outside, and a boat keeps its turn, speed and passengers.",
+      "⚡ Much less lag with lots of cannons and blocks: cannonballs and explosions only check the blocks next to them, big volleys make one bang instead of a hundred, and cannons and seats draw with far fewer parts.",
+    ],
+  },
+  {
     v: "3.58", date: "2026-12-11", title: "Spectating tells the truth",
     changes: [
       "🎥 The Online tab only shows 🎥 Spectate for games that can be spectated. Other games say \"no spectating here\".",

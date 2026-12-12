@@ -283,6 +283,8 @@ body.touch .ig-chat{bottom:236px}   /* (on phones the site's chat sits above the
   <h3>Chest Shop <button class="x" data-close="shopPanel">✕</button></h3>
   <div style="font-size:12px;color:var(--mut);margin-bottom:8px">Buy chests for random blocks. Bigger chests give more loot and unlock rarer blocks. Earn gold from river stages, the treasure chest, and sinking raiders.</div>
   <div id="shopList"></div>
+  <h4>Gear</h4>
+  <div id="gearList"></div>
   <h4>Buy blocks</h4>
   <div style="font-size:12px;color:var(--mut);margin-bottom:8px">Know exactly what you need? Buy it straight up (chests are better value).</div>
   <div id="buyList"></div>
@@ -323,6 +325,9 @@ body.touch .ig-chat{bottom:236px}   /* (on phones the site's chat sits above the
     <div><span>Select more blocks</span><span><kbd>Shift</kbd>+Click or drag a box</span></div><div><span>Trowel: turn / copy / remove</span><span><kbd>R</kbd><kbd>T</kbd><kbd>Y</kbd> <kbd>Ctrl</kbd>+<kbd>D</kbd> <kbd>Del</kbd></span></div><div><span>Paint: copy a color</span><span><kbd>Alt</kbd>+Click</span></div><div><span>Pixel: paint pixels on a side · Vertex: drag corners</span><span><kbd>3</kbd> · <kbd>7</kbd></span></div>
     <div><span>Drive (in seat)</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
     <div><span>Fire cannons (in seat)</span><kbd>Left Mouse</kbd></div>
+    <div><span>Shift lock (look without right click)</span><kbd>Shift</kbd></div>
+    <div><span>Crouch (it also happens by itself in 1-block gaps)</span><kbd>C</kbd></div>
+    <div><span>Jetpack: jump, then hold</span><kbd>Space</kbd></div>
     <div><span>Sit</span><span>Stand on a seat</span></div>
     <div><span>Hop out of seat (2s before it grabs you again)</span><kbd>Space</kbd></div>
     <div><span>Balloons on / off (in a seat)</span><kbd>F</kbd></div>
@@ -387,11 +392,11 @@ const hex=c=>'#'+c.toString(16).padStart(6,'0');
 
 // ================= CONSTANTS =================
 const G=28, STEP=1/60;
-const ZONE_MIN=new V3(-24,1,-50), ZONE_MAX=new V3(24,1000,50);   // every plot: 48 wide, 100 long, build as high as you like
-const PLOT_SPAWN=new V3(0,1,-55);   // (in the plot's own directions: just behind it, looking toward the water)
+const ZONE_MIN=new V3(-48,1,-100), ZONE_MAX=new V3(48,1000,100);   // every plot: 96 wide, 200 long (twice as big each way), build as high as you like
+const PLOT_SPAWN=new V3(0,1,-105);   // (in the plot's own directions: just behind it, looking toward the water)
 // the 7 plots: where their middle is and which way they face (a = turn; their +z points at the water)
-const SLOTS=[{x:-70,z:30,a:HPI},{x:70,z:30,a:-HPI},{x:-70,z:-42,a:HPI},{x:70,z:-42,a:-HPI},{x:-70,z:-114,a:HPI},{x:70,z:-114,a:-HPI},{x:0,z:-200,a:0}];
-const SLOT_X=SLOTS;const LAGOON_Z0=-150,IX=146,IZ0=-286;
+const SLOTS=[{x:-120,z:10,a:HPI},{x:120,z:10,a:-HPI},{x:-120,z:-110,a:HPI},{x:120,z:-110,a:-HPI},{x:-120,z:-230,a:HPI},{x:120,z:-230,a:-HPI},{x:0,z:-380,a:0}];
+const SLOT_X=SLOTS;const LAGOON_Z0=-280,IX=246,IZ0=-486;
 const slotQ=i=>new Q().setFromAxisAngle(UP,SLOTS[i].a),slotPos=i=>new V3(SLOTS[i].x,0,SLOTS[i].z);
 const TEAM_COLS=[{n:'Blue',c:0x3a7bff},{n:'Red',c:0xff4d4d},{n:'Green',c:0x4ade80},{n:'Yellow',c:0xffd23f},{n:'Magenta',c:0xe040fb},{n:'White',c:0xf4f4f5},{n:'Black',c:0x3f3f46}];
 const RIMS=[],WATERS=[];const PLOT_OFF=new V3(0,0,0),PLOT_Q=new Q(),_pqi=new Q();let mySlot=0;
@@ -406,7 +411,7 @@ const RIVER_END=RIVER_START+STAGE_LEN*STAGES;
 const STAGE_GOLD=25,CHEST_GOLD=500;
 const SANDBOX=new V3(450,0,0), BATTLE=new V3(-450,0,0), ARENA_R=125;
 const MOTOR_F=75, BALLOON_CAP=3, MAX_ALT=30, CANNON_SPEED=60;
-const PR=0.4, PH=2.05, STEP_UP=0.62;
+const PR=0.35, STAND_H=2.05, CROUCH_H=.95, STEP_UP=0.62, JUMP_V=13.7, JET_UP=22, JET_MAX=11, JET_DRAIN=.2, JET_PRICE=400;let PH=STAND_H;   // (0.7 wide: fits a 1-block gap · jump = 13.7²/(2·28) = 3.35 blocks)
 
 const BLOCKS={
  wood:{name:'Wood',color:0xa0703f,dens:0.45,hp:1,price:2,desc:'Floats well. Cheap.'},
@@ -562,7 +567,22 @@ const plainCache=new Map();
 function plainMat(color,o){const k=color+(o?JSON.stringify(o):'');let m=plainCache.get(k);if(!m){m=new THREE.MeshStandardMaterial(Object.assign({color,roughness:.85},o||{}));plainCache.set(k,m);}return m;}
 const tntMat=new THREE.MeshStandardMaterial({map:tntTex,roughness:.7});
 function part(geo,mat,sx,sy,sz,x,y,z,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.scale.set(sx,sy,sz);m.position.set(x,y,z);m.rotation.set(rx,ry,rz);m.castShadow=m.receiveShadow=true;return m;}
-function makeSpecial(type,color){
+const _spCache=new Map();
+function mergeSpecial(g,type,color){
+ if(Object.keys(g.userData).length)return g;   // (parts that move or glow, like wheels and engines, stay separate)
+ const key=type+'|'+color;let c=_spCache.get(key);
+ if(c===undefined){let ok=true;const groups=new Map(),v=new V3(),n=new V3(),nm=new THREE.Matrix3();g.updateMatrixWorld(true);
+  g.traverse(o=>{if(!ok||o===g)return;if(!o.isMesh||o.parent!==g){ok=false;return;}const m=o.material;if(Array.isArray(m)||!m||m.transparent||m.type!=='MeshStandardMaterial'){ok=false;return;}
+   const geo=o.geometry.index?o.geometry.toNonIndexed():o.geometry,pa=geo.attributes.position,na=geo.attributes.normal,ua=geo.attributes.uv;if(!pa||!na||(m.map&&!ua)){ok=false;return;}
+   const k=m.map?m.map.uuid:'plain';let G=groups.get(k);if(!G){G={map:m.map||null,rough:m.roughness,metal:m.metalness,pos:[],nor:[],col:[],uv:[]};groups.set(k,G);}
+   nm.getNormalMatrix(o.matrix);for(let i=0;i<pa.count;i++){v.fromBufferAttribute(pa,i).applyMatrix4(o.matrix);n.fromBufferAttribute(na,i).applyMatrix3(nm).normalize();G.pos.push(v.x,v.y,v.z);G.nor.push(n.x,n.y,n.z);G.col.push(m.color.r,m.color.g,m.color.b);if(ua)G.uv.push(ua.getX(i),ua.getY(i));else G.uv.push(0,0);}});
+  if(ok&&groups.size){c=[];for(const G of groups.values()){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(G.pos,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(G.nor,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(G.col,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(G.uv,2));
+    c.push({geo,mat:new THREE.MeshStandardMaterial({vertexColors:true,map:G.map,roughness:G.rough??.8,metalness:G.metal??.1})});}}else c=null;
+  _spCache.set(key,c);}
+ if(!c)return g;
+ const out=new THREE.Group();for(const e of c){const m=new THREE.Mesh(e.geo,e.mat);m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=false;out.add(m);}out.userData.merged=1;return out;}
+function makeSpecial(type,color){return mergeSpecial(makeSpecialRaw(type,color),type,color);}
+function makeSpecialRaw(type,color){
  const g=new THREE.Group();
  if(type==='hinge'){const s=1/3;g.add(part(SG.box,blockMat('metal',color),s,s*.62,s,0,-s*.19,0));
   const t=new THREE.Group();t.add(part(SG.cyl,plainMat(0x374151,{metalness:.6,roughness:.35}),.15,s*.38,.15,0,s*.31,0),part(SG.box,plainMat(0xfacc15),.03,.03,.07,0,s*.5,.04));g.add(t);g.userData.turn=t;return g;}
@@ -666,6 +686,7 @@ function createBlockObject(b){
  if(b.type==='balloon'&&obj.userData.balG)obj.userData.balG.visible=!!b.on;
  if(b.x)applyLook(obj,b);obj.position.copy(b.pos);obj.quaternion.copy(b.quat);obj.userData.block=b;
  if(!d.special){obj.updateMatrix();obj.matrixAutoUpdate=false;for(const c of obj.children){c.updateMatrix();c.matrixAutoUpdate=false;}}
+ else if(obj.userData.merged){obj.updateMatrix();obj.matrixAutoUpdate=false;}
  return obj;
 }
 
@@ -710,8 +731,8 @@ function waterInfo(x,z,o){
   for(const k of FALLS){const zb=RIVER_START+k*STAGE_LEN;if(z<zb&&zb-z<14){o.fz=7;}}}
  else{o.level=0;o.fx=0;o.fz=0;
   if(z>IZ0+10&&z<RIVER_START-1){const ax=Math.abs(x);
-   if(ax<20||(ax<25&&z<LAGOON_Z0)){o.fz=4.5;o.fx=-x*.08;}   // the lagoon (and the far plot once it's water): downstream, a little toward the middle
-   else if(ax<122)for(const S of SLOTS)if(S.a!==0&&Math.sign(S.x)===Math.sign(x)&&Math.abs(z-S.z)<26){o.fx=-Math.sign(x)*5;o.fz=(S.z-z)*.12;break;}}}
+   if(ax<20||(ax<49&&z<LAGOON_Z0)){o.fz=4.5;o.fx=-x*.08;}   // the lagoon (and the far plot once it's water): downstream, a little toward the middle
+   else if(ax<222)for(const S of SLOTS)if(S.a!==0&&Math.sign(S.x)===Math.sign(x)&&Math.abs(z-S.z)<50){o.fx=-Math.sign(x)*5;o.fz=(S.z-z)*.12;break;}}}
  return o;}
 function addWater(x0,z0,x1,z1,y,mat){const w=x1-x0,d=z1-z0;const g=new THREE.PlaneGeometry(w,d);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/14,uv.getY(i)*d/14);
  g.rotateX(-HPI);const m=new THREE.Mesh(g,mat);m.position.set((x0+x1)/2,y,(z0+z1)/2);m.receiveShadow=true;scene.add(m);return m;}
@@ -835,12 +856,12 @@ function buildWorld(){
  addWater(-1000,-1000,1000,58,0,oceanMat);addWater(-1000,58,-46,RIVER_END+400,0,oceanMat);addWater(46,58,1000,RIVER_END+400,0,oceanMat);
  // 🏝️ the start island (like Build a Boat's): dark grass everywhere except the lagoon and the plots
  const R=rng(3),holes=[[-20,LAGOON_Z0,20,62]];
- const cutRect=i=>{const S=SLOTS[i];return S.a===0?[S.x-24,S.z-50,S.x+24,S.z+50]:[S.x-50,S.z-24,S.x+50,S.z+24];};
+ const cutRect=i=>{const S=SLOTS[i];return S.a===0?[S.x-48,S.z-100,S.x+48,S.z+100]:[S.x-100,S.z-48,S.x+100,S.z+48];};
  for(let i=0;i<SLOTS.length;i++)holes.push(cutRect(i));
  // fill a rectangle with ground boxes, leaving the holes out: split it into columns at every hole edge, then fill the gaps in each column
  const fillGround=(x0,x1,z0,z1)=>{const xs=[...new Set([x0,x1,...holes.flatMap(h=>[h[0],h[2]])])].filter(x=>x>=x0&&x<=x1).sort((a,b)=>a-b);
   for(let i=0;i<xs.length-1;i++){const a=xs[i],b=xs[i+1],m=(a+b)/2,zs=holes.filter(h=>h[0]<m&&h[2]>m).map(h=>[h[1],h[3]]).sort((p,q)=>p[0]-q[0]);let z=z0;
-   for(const[h0,h1]of zs){if(h0>z)addBox(a,-14,z,b,1,Math.min(h0,z1),0x3f8a35,{tex:'grass'});z=Math.max(z,h1);}if(z<z1)addBox(a,-14,z,b,1,z1,0x3f8a35,{tex:'grass'});}};
+   for(const[h0,h1]of zs){if(h0>z)addBox(a,-14,z,b,1,Math.min(h0,z1),0x5cb84a,{tex:'grass'});z=Math.max(z,h1);}if(z<z1)addBox(a,-14,z,b,1,z1,0x5cb84a,{tex:'grass'});}};
  fillGround(-IX,IX,IZ0,58);
  addBox(-IX-10,-14,IZ0-10,-IX,.35,58,0xe3cf8f,{tex:'sand'});addBox(IX,-14,IZ0-10,IX+10,.35,58,0xe3cf8f,{tex:'sand'});addBox(-IX,-14,IZ0-10,IX,.35,IZ0,0xe3cf8f,{tex:'sand'});
  addWater(-20,IZ0+20,20,62,.03,THEMES[1].wm);   // (the lagoon flows, like the river)
@@ -848,20 +869,24 @@ function buildWorld(){
  for(let i=0;i<SLOTS.length;i++){const S=SLOTS[i],[cx0,cz0,cx1,cz1]=cutRect(i),q=slotQ(i),P=slotPos(i),L=(x,y,z)=>new V3(x,y,z).applyQuaternion(q).add(P);
   // the build area: light green ground that turns into water when you launch
   CUTS.push([addBox(cx0,-14,cz0,cx1,1,cz1,0x6cc25a,{tex:'grass'})]);
-  const pg=new THREE.PlaneGeometry(48,100);const pm=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({visible:false}));/* (no grid drawn: an invisible floor your clicks land on) */pm.rotation.set(-HPI,S.a,0,'YXZ');pm.position.copy(P).setY(1.012);pm.receiveShadow=true;scene.add(pm);plates.push(pm);
+  const pg=new THREE.PlaneGeometry(96,200);const pm=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({visible:false}));/* (no grid drawn: an invisible floor your clicks land on) */pm.rotation.set(-HPI,S.a,0,'YXZ');pm.position.copy(P).setY(1.012);pm.receiveShadow=true;scene.add(pm);plates.push(pm);
   // a brown path around it (not on the water side)
   const e=[[cx0-1.4,cz0-1.4,cx1+1.4,cz0],[cx0-1.4,cz1,cx1+1.4,cz1+1.4],[cx0-1.4,cz0,cx0,cz1],[cx1,cz0,cx1+1.4,cz1]];
-  for(const[a,b,c,d]of e){const mid=new V3((a+c)/2,0,(b+d)/2);if(Math.abs(mid.x)<21&&mid.z>LAGOON_Z0-3)continue;if(S.a!==0&&Math.abs(mid.x)<21)continue;if(S.a===0&&mid.z>S.z+49)continue;addBox(a,1,b,c,1.06,d,0x5b3a21,{mat:brown,noCollide:true});}
+  for(const[a,b,c,d]of e){const mid=new V3((a+c)/2,0,(b+d)/2);if(Math.abs(mid.x)<21&&mid.z>LAGOON_Z0-3)continue;if(S.a!==0&&Math.abs(mid.x)<21)continue;if(S.a===0&&mid.z>S.z+99)continue;addBox(a,1,b,c,1.06,d,0x5b3a21,{mat:brown,noCollide:true});}
   // team color: a glowing rim on the build area, a team tree where you spawn, and a banner
   const TC=TEAM_COLS[i],rm=plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.3}),rim=[];
-  for(const[a,b,c,d]of[[-24.4,-50.4,24.4,-50],[-24.4,50,24.4,50.4],[-24.4,-50,-24,50],[24,-50,24.4,50]]){const m=part(SG.box,rm,c-a,.3,d-b,0,0,0);m.position.copy(L((a+c)/2,1.15,(b+d)/2));m.quaternion.copy(q);scene.add(m);rim.push(m);}
+  for(const[a,b,c,d]of[[-48.4,-100.4,48.4,-100],[-48.4,100,48.4,100.4],[-48.4,-100,-48,100],[48,-100,48.4,100]]){const m=part(SG.box,rm,c-a,.3,d-b,0,0,0);m.position.copy(L((a+c)/2,1.15,(b+d)/2));m.quaternion.copy(q);scene.add(m);rim.push(m);}
   RIMS.push(rim);
-  const TX=16,tp=L(TX,1,-60);const trunk=texMat(0x9a6b3f,'wood');scene.add(part(SG.box,trunk,.9,5,.9,tp.x,3.5,tp.z));   // (off to the side, so it never blocks your view)
-  for(const[dx,rz]of[[-1,.6],[1,-.6]]){const br=part(SG.box,plainMat(0xfacc15),.5,3,.5,0,0,0,0,0,rz);br.position.copy(L(TX+dx*1,7,-60));br.rotation.set(0,S.a,rz);scene.add(br);
-   const orb=part(SG.sph,plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.5}),1.1,1.1,1.1,0,0,0);orb.position.copy(L(TX+dx*1.9,8.6,-60));scene.add(orb);}
-  const bn=textPlane(TC.n.toUpperCase()+' TEAM',9,2.4,'#14203a','#'+TC.c.toString(16).padStart(6,'0'));bn.position.copy(L(TX,11.5,-60));bn.rotation.y=S.a;scene.add(bn);
+  const TX=16,tp=L(TX,1,-110);const trunk=texMat(0x9a6b3f,'wood');scene.add(part(SG.box,trunk,.9,5,.9,tp.x,3.5,tp.z));   // (off to the side, so it never blocks your view)
+  for(const[dx,rz]of[[-1,.6],[1,-.6]]){const br=part(SG.box,plainMat(0xfacc15),.5,3,.5,0,0,0,0,0,rz);br.position.copy(L(TX+dx*1,7,-110));br.rotation.set(0,S.a,rz);scene.add(br);
+   const orb=part(SG.sph,plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.5}),1.1,1.1,1.1,0,0,0);orb.position.copy(L(TX+dx*1.9,8.6,-110));scene.add(orb);}
+  const bn=textPlane(TC.n.toUpperCase()+' TEAM',9,2.4,'#14203a','#'+TC.c.toString(16).padStart(6,'0'));bn.position.copy(L(TX,11.5,-110));bn.rotation.y=S.a;scene.add(bn);
+  {const tc=new THREE.ConeGeometry(.5,1,4),tent=part(tc,plainMat(TC.c),9,6,9,0,0,0,0,Math.PI/4,0);tent.position.copy(L(-20,4,-112));scene.add(tent);
+   const door=part(SG.box,plainMat(0x1f2937),1.8,2.6,.2,0,0,0);door.position.copy(L(-20,2.3,-107.6));door.quaternion.copy(q);scene.add(door);
+   const pole=part(SG.box,plainMat(0xe5e7eb),.25,3,.25,0,0,0);pole.position.copy(L(-20,8.5,-112));scene.add(pole);
+   const flag=part(SG.box,plainMat(TC.c,{emissive:TC.c,emissiveIntensity:.35}),1.8,1,.12,0,0,0);flag.position.copy(L(-19,9.6,-112));flag.quaternion.copy(q);scene.add(flag);}
   // flowing water for when you launch (hidden until then): it flows toward the lagoon, like the river
-  const ww=48,wg=new THREE.PlaneGeometry(ww,100),wuv=wg.attributes.uv;for(let k=0;k<wuv.count;k++)wuv.setXY(k,wuv.getX(k)*ww/14,wuv.getY(k)*100/14);
+  const ww=96,wg=new THREE.PlaneGeometry(ww,200),wuv=wg.attributes.uv;for(let k=0;k<wuv.count;k++)wuv.setXY(k,wuv.getX(k)*ww/14,wuv.getY(k)*200/14);
   const wm=new THREE.Mesh(wg,THEMES[1].wm);wm.rotation.set(-HPI,S.a,0,'YXZ');wm.position.copy(P).setY(.04);wm.visible=false;scene.add(wm);WATERS.push(wm);}
  // bushes and purple flowers on the dark grass (not on the paths, plots or water)
  const inHole=(x,z,m)=>holes.some(h=>x>h[0]-m&&x<h[2]+m&&z>h[1]-m&&z<h[3]+m);
@@ -870,8 +895,24 @@ function buildWorld(){
   else for(let k=0;k<3;k++)scene.add(part(SG.box,plainMat(k?0x8b5cf6:0x6d28d9),.35,.35,.35,x+(R()-.5)*1.4,1.2,z+(R()-.5)*1.4));}
  for(let i=0;i<26;i++){const t=i/26,x=t<.5?(R()<.5?-1:1)*(IX-6):(-IX+12+R()*(IX*2-24)),z=t<.5?IZ0+10+R()*(58-IZ0-20):IZ0+6;if(!inHole(x,z,4))tree(x,1,z,R);}
  plateMesh=plates[0];
- plotBorder=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(48,40,100)),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.22}));plotBorder.position.set(0,16,0);plotBorder.raycast=noop;scene.add(plotBorder);
- plotSign=textPlane('YOUR PLOT',6,3);plotSign.position.set(-18.5,4,0);plotSign.rotation.y=HPI;scene.add(plotSign);
+ // 🌴 palm trees on the beaches and in the gaps between the plots, striped beach umbrellas and a sun
+ const palmMat=texMat(0x9a6b3f,'wood');
+ const palm=(x,z)=>{const h=5+R()*3.5,lean=(R()-.5)*.5;
+  for(let k=0;k<5;k++){const t=(k+.5)/5;scene.add(part(SG.box,palmMat,.75-.12*t,h/5+.12,.75-.12*t,x+lean*h*t*t*1.3,1+h*t,z));}
+  const tx=x+lean*h*1.3,ty=1+h;
+  for(let k=0;k<7;k++){const a=k/7*Math.PI*2+R()*.4,fr=part(SG.box,plainMat(k%2?0x2f9e44:0x45b95a),.5,.12,3.6,0,0,0);fr.position.set(tx+Math.sin(a)*1.6,ty-.1,z+Math.cos(a)*1.6);fr.rotation.set(.55,a,0,'YXZ');scene.add(fr);}
+  for(const o of[[.4,.1],[-.35,.25]])scene.add(part(SG.sph,plainMat(0x4a2f18),.5,.5,.5,tx+o[0],ty-.6,z+o[1]));};
+ for(let i=0;i<46;i++){const side=i%2?1:-1;let x,z;
+  if(i<14){x=side*(IX-4-R()*14);z=IZ0+12+R()*(58-IZ0-24);}                        // along the far edges of the island
+  else if(i<30){x=side*(40+R()*160);z=[-50,-170,-290][i%3]+(R()-.5)*8;}            // in the gaps between the plots
+  else{x=side*(24+R()*30);z=IZ0+8+R()*30;}                                         // down by the far beach
+  if(!inHole(x,z,3))palm(x,z);}
+ for(let i=0;i<10;i++){const side=i%2?1:-1,x=side*(24+R()*3),z=-60-R()*30,c=[0xef4444,0xfacc15,0x3b82f6,0xffffff][i%4];
+  if(inHole(x,z,1))continue;scene.add(part(SG.cyl,plainMat(0xe5e7eb),.15,3,.15,x,2.5,z));scene.add(part(DG.cone,plainMat(c),4.2,1.3,4.2,x,4.3,z));}
+ {const sunM=new THREE.Mesh(new THREE.SphereGeometry(70,24,16),new THREE.MeshBasicMaterial({color:0xfff2b8,fog:false}));sunM.position.copy(SUN_OFF).normalize().multiplyScalar(1400);sunM.renderOrder=-9;scene.add(sunM);
+  const halo=new THREE.Mesh(new THREE.SphereGeometry(120,24,16),new THREE.MeshBasicMaterial({color:0xfff2b8,transparent:true,opacity:.22,fog:false,depthWrite:false}));halo.position.copy(sunM.position);halo.renderOrder=-9;scene.add(halo);}
+ plotBorder=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(96,40,200)),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.22}));plotBorder.position.set(0,16,0);plotBorder.raycast=noop;scene.add(plotBorder);
+ plotSign=textPlane('YOUR PLOT',6,3);plotSign.position.set(-42,4,0);plotSign.rotation.y=HPI;scene.add(plotSign);
  // river canyon: every stage has its own look (THEMES): walls, grass, river bed, water, rocks and scenery
  for(let k=0;k<STAGES;k++){const T=THEMES[k+1],z0=RIVER_START+k*STAGE_LEN,z1=z0+STAGE_LEN,lv=riverLevel(z0+1),bed=lv-7;
   addBox(-48,bed-8,z0,-RIVER_HALF,lv+14,z1,T.wall,{tex:T.wt});addBox(RIVER_HALF,bed-8,z0,48,lv+14,z1,T.wall,{tex:T.wt});
@@ -929,6 +970,19 @@ function buildWorld(){
 // ================= STRUCTURES (rigid bodies) =================
 const structures=[];
 const _r=new V3(),_p=new V3(),_v=new V3(),_f=new V3(),_t=new V3(),_d=new V3(),_d2=new V3(),_up=new V3(),_c=new V3(),_qa=new Q(),_qi=new Q(),_w={level:0,fx:0,fz:0},_res={n:new V3(),d:0},_near=[];
+// 🧱 a grid of cells per structure, so a cannonball or an explosion only looks at the blocks next to it (not all of them)
+const GRC=2;let _qs=1;const _bn=[];
+function gridOf(s){let g=s._grid;if(g)return g;g={m:new Map(),big:[]};
+ for(const b of s.blocks){const x0=Math.floor((b.pos.x-b.half.x)/GRC),x1=Math.floor((b.pos.x+b.half.x)/GRC),y0=Math.floor((b.pos.y-b.half.y)/GRC),y1=Math.floor((b.pos.y+b.half.y)/GRC),z0=Math.floor((b.pos.z-b.half.z)/GRC),z1=Math.floor((b.pos.z+b.half.z)/GRC);
+  if((x1-x0+1)*(y1-y0+1)*(z1-z0+1)>27||Math.abs(x0)>500||Math.abs(x1)>500||Math.abs(y0)>500||Math.abs(y1)>500||Math.abs(z0)>500||Math.abs(z1)>500){g.big.push(b);continue;}
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++){const k=(x+512)*1048576+(y+512)*1024+(z+512);let a=g.m.get(k);if(!a)g.m.set(k,a=[]);a.push(b);}}
+ s._grid=g;return g;}
+function blocksNear(s,p,r){if(s.blocks.length<24)return s.blocks;const g=gridOf(s);
+ const x0=Math.floor((p.x-r)/GRC),x1=Math.floor((p.x+r)/GRC),y0=Math.floor((p.y-r)/GRC),y1=Math.floor((p.y+r)/GRC),z0=Math.floor((p.z-r)/GRC),z1=Math.floor((p.z+r)/GRC);
+ if((x1-x0+1)*(y1-y0+1)*(z1-z0+1)>3000||Math.abs(x0)>500||Math.abs(x1)>500||Math.abs(y0)>500||Math.abs(y1)>500||Math.abs(z0)>500||Math.abs(z1)>500)return s.blocks;
+ _bn.length=0;const st=++_qs;for(const b of g.big){b._qs=st;_bn.push(b);}
+ for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)for(let z=z0;z<=z1;z++){const a=g.m.get((x+512)*1048576+(y+512)*1024+(z+512));if(a)for(const b of a)if(b._qs!==st){b._qs=st;_bn.push(b);}}
+ return _bn;}
 class Structure{
  constructor(o={}){this.blocks=[];this.group=new THREE.Group();scene.add(this.group);this.dynamic=!!o.dynamic;this.owner=o.owner||'none';this.invulnerable=!!o.invulnerable;
   this.pos=new V3();this.quat=new Q();this.vel=new V3();this.angVel=new V3();this.com=new V3();this.mass=1;this.Iloc=new V3(1,1,1);this.invI=new V3(1,1,1);
@@ -968,8 +1022,8 @@ class Structure{
    else balF=BALLOON_CAP*G;}
   for(const b of this.blocks){
    _r.subVectors(b.pos,this.com).applyQuaternion(q);_p.addVectors(_r,this.pos);waterInfo(_p.x,_p.z,_w);
-   const hy=a10*b.half.x+a11*b.half.y+a12*b.half.z;const f=clamp((_w.level-(_p.y-hy))/(2*hy),0,1);_f.set(0,0,0);
-   const bx=b.x;if(bx&&bx.sk){const d=_w.level-(_p.y-hy);if(d>-.02){const n=Math.max(1,this.fam?this.fam._fs:this.nSk),vy=this.vel.y+this.angVel.z*_r.x-this.angVel.x*_r.z;
+   const hy=a10*b.half.x+a11*b.half.y+a12*b.half.z;const bx=b.x;const f=bx&&bx.nw?0:clamp((_w.level-(_p.y-hy))/(2*hy),0,1);_f.set(0,0,0);
+   if(bx&&bx.sk){const d=_w.level-(_p.y-hy);if(d>-.02){const n=Math.max(1,this.fam?this.fam._fs:this.nSk),vy=this.vel.y+this.angVel.z*_r.x-this.angVel.x*_r.z;
     const FM=this.fam?this.fam._fm:this.mass;_f.y+=FM*G*4/n*Math.min(d+.02,2)-FM*3/n*vy;_f.x-=FM*.25/n*(this.vel.x-_w.fx);_f.z-=FM*.25/n*(this.vel.z-_w.fz);sub+=b.vol*.5;}}
    if(f>0){_f.y+=b.vol*f*G*(bx&&bx.bu!=null?(bx.bu<.001?0:bx.bu):1);_v.crossVectors(this.angVel,_r).add(this.vel);_v.x-=_w.fx;_v.z-=_w.fz;const A=b.area*f,sp=Math.hypot(_v.x,_v.z);
     _f.x-=A*(.35*_v.x+.035*_v.x*sp);_f.z-=A*(.35*_v.z+.035*_v.z*sp);_f.y-=A*(2.2*_v.y+.12*_v.y*Math.abs(_v.y));sub+=f*b.vol;}
@@ -1253,20 +1307,23 @@ function batchStep(){const now=performance.now();for(const S of structures)if(S.
 let selPrev=new Set();
 function selBatchSync(){let changed=false;for(const b of sel)if(b._bi){unbatch(b);}for(const b of selPrev)if(!sel.has(b)){changed=true;break;}
  selPrev=new Set(sel);if(changed)plot.bT=plot.bT||performance.now();}
-function damageBlock(b,amt){const s=b.struct;if(!s||s.removed||s.invulnerable||b.dead||!s.dynamic)return;if(amt>0)flashBlock(b);if(BLOCKS[b.type].soft)amt*=.5;b.hp-=amt;if(b.hp<=1e-6){b.dead=true;breakQ.push(b);}}
+let _fb=0,_fbT=0;
+function damageBlock(b,amt){const s=b.struct;if(!s||s.removed||s.invulnerable||b.dead||!s.dynamic)return;const _t=performance.now();if(_t-_fbT>100){_fbT=_t;_fb=40;}if(amt>0&&_fb-->0)flashBlock(b);if(BLOCKS[b.type].soft)amt*=.5;b.hp-=amt;if(b.hp<=1e-6){b.dead=true;breakQ.push(b);}}
 const parts=[],flashes=[];
 function particle(pos,vel,color,size,life,grav=1){if(parts.length>420){const o=parts.shift();scene.remove(o.m);}
  const m=new THREE.Mesh(GEOM.block,plainMat(color));m.scale.setScalar(size);m.position.copy(pos);m.rotation.set(Math.random()*3,Math.random()*3,0);scene.add(m);parts.push({m,v:vel,life,max:life,g:grav,s:size});}
 function debris(pos,color,vol){const n=Math.min(8,3+Math.round(vol*2));for(let i=0;i<n;i++)particle(pos.clone().add(new V3(Math.random()-.5,Math.random()-.5,Math.random()-.5)),new V3((Math.random()-.5)*10,3+Math.random()*7,(Math.random()-.5)*10),color,.25+Math.random()*.25,1.2+Math.random(),1);}
 function splash(pos,n=10,col=0xdff6ff){for(let i=0;i<n;i++)particle(pos.clone(),new V3((Math.random()-.5)*6,4+Math.random()*7,(Math.random()-.5)*6),col,.18+Math.random()*.2,.8+Math.random()*.5,1);}
 const flashMat=new THREE.MeshBasicMaterial({color:0xffa53a,transparent:true,opacity:.9,depthWrite:false});
+let _expT=0,_expN=0;const _pl3=new V3();
 function explode(e){
- if(e.p.distanceTo(camera.position)<160)snd(e.noHarm?'hit':'explosion',e.noHarm?.25:.45);
- const m=new THREE.Mesh(SG.sph,flashMat.clone());m.position.copy(e.p);m.scale.setScalar(.5);scene.add(m);flashes.push({m,life:.35,max:.35,r:e.r*2.2});
- for(let i=0;i<14;i++)particle(e.p.clone(),new V3((Math.random()-.5)*16,Math.random()*12,(Math.random()-.5)*16),[0xff8c1a,0xffd23f,0x555555,0x333333][i%4],.3+Math.random()*.4,.7+Math.random()*.7,.6);
+ const _tn=performance.now();if(_tn-_expT>120){_expT=_tn;_expN=0;}const fancy=++_expN<=6;   // (a big volley: only the first few blasts get the full show)
+ if(fancy&&e.p.distanceTo(camera.position)<160)snd(e.noHarm?'hit':'explosion',e.noHarm?.25:.45);
+ if(fancy){const m=new THREE.Mesh(SG.sph,flashMat.clone());m.position.copy(e.p);m.scale.setScalar(.5);scene.add(m);flashes.push({m,life:.35,max:.35,r:e.r*2.2});}
+ for(let i=0;i<(fancy?14:2);i++)particle(e.p.clone(),new V3((Math.random()-.5)*16,Math.random()*12,(Math.random()-.5)*16),[0xff8c1a,0xffd23f,0x555555,0x333333][i%4],.3+Math.random()*.4,.7+Math.random()*.7,.6);
  if(e.noHarm)return;
  for(const s of structures.slice()){if(s.hidden||s.removed)continue;if(s.pos.distanceTo(e.p)>s.radius+e.r+1)continue;
-  for(const b of s.blocks){s.localToWorld(b.pos,_c);const d=_c.distanceTo(e.p)-b.hlen*.5;if(d>e.r)continue;const fall=1-clamp(d/e.r,0,1);
+  s.worldToLocal(e.p,_pl3);for(const b of blocksNear(s,_pl3,e.r+2)){s.localToWorld(b.pos,_c);const d=_c.distanceTo(e.p)-b.hlen*.5;if(d>e.r)continue;const fall=1-clamp(d/e.r,0,1);
    if(s!==e.owner||e.self)damageBlock(b,e.d*fall);if(s.dynamic){_d.subVectors(_c,e.p).normalize().multiplyScalar(e.imp*fall*Math.min(1,b.mass+.3));s.applyImpulse(_c,_d);}}}
  const pd=_c.copy(player.pos).add(_v.set(0,1,0)).distanceTo(e.p);if(pd<e.r+1.2&&!player.dead){hurtPlayer(e.cd*(1-clamp(pd/(e.r+1.2),0,1)),e.from);if(!player.seat){player.vel.add(_d.subVectors(player.pos,e.p).setY(0).normalize().multiplyScalar(8).setY(7));player.onGround=false;}}
  for(const bot of run.bots){if(!bot.alive)continue;bot.char.g.getWorldPosition(_p);_p.y+=1;const d=_p.distanceTo(e.p);if(d<e.r+1.2)bot.hurt(e.cd*(1-clamp(d/(e.r+1.2),0,1)));}
@@ -1286,17 +1343,19 @@ function processBreaks(){
 
 // ================= PROJECTILES =================
 const projectiles=[];const ballMat=plainMat(0x1b1b1b,{metalness:.5,roughness:.4});
+let _fcT=0,_fcN=0;
 function fireCannon(b,aimPoint){
- if(b.struct.pos.distanceTo(camera.position)<120)snd('shoot',.3);
+ const _ft=performance.now();if(_ft-_fcT>150){_fcT=_ft;_fcN=0;}const fcn=++_fcN;   // (60 cannons at once: one bang, a few puffs)
+ if(fcn<=2&&b.struct.pos.distanceTo(camera.position)<120)snd('shoot',.3);
  const s=b.struct;const muzzle=s.localToWorld(_c.set(0,.1,-.7).applyQuaternion(b.quat).add(b.pos),new V3());
  const fwd=b.fwd.clone().applyQuaternion(s.quat);let dir=null;
  if(aimPoint){const to=new V3().subVectors(aimPoint,muzzle);const flat=to.clone().setY(0).normalize(),ff=fwd.clone().setY(0).normalize();if(flat.dot(ff)>Math.cos(1.3))dir=aimBallistic(muzzle,aimPoint,CANNON_SPEED);}
  if(!dir){dir=fwd.clone();dir.y+=.12;dir.normalize();}
- const m=new THREE.Mesh(SG.sph,ballMat);m.scale.setScalar(.5);m.castShadow=true;m.position.copy(muzzle);scene.add(m);
+ const m=new THREE.Mesh(SG.sph,ballMat);m.scale.setScalar(.5);m.castShadow=false;m.position.copy(muzzle);scene.add(m);
  const vel=dir.multiplyScalar(CANNON_SPEED);if(s.dynamic)vel.add(s.pointVel(muzzle,new V3()));
  const shooter=s.owner==='bot'?'bot':'player';projectiles.push({pos:muzzle,vel,m,owner:s,life:6,shooter});
  if(shooter==='player'&&NET.on){NET.pendingShots.push([muzzle.x,muzzle.y,muzzle.z,vel.x,vel.y,vel.z].map(r2));NET.lastSend=0;}
- for(let i=0;i<6;i++)particle(muzzle.clone(),fwd.clone().multiplyScalar(4+Math.random()*4).add(new V3((Math.random()-.5)*2,Math.random()*2,(Math.random()-.5)*2)),0x9a9a9a,.25,.6,-.1);
+ for(let i=0;i<(fcn<=10?6:fcn<=30?2:0);i++)particle(muzzle.clone(),fwd.clone().multiplyScalar(4+Math.random()*4).add(new V3((Math.random()-.5)*2,Math.random()*2,(Math.random()-.5)*2)),0x9a9a9a,.25,.6,-.1);
  if(s.dynamic)s.applyImpulse(muzzle,fwd.multiplyScalar(-4));
 }
 function aimBallistic(from,to,v){const dx=to.x-from.x,dz=to.z-from.z,dy=to.y-from.y,d=Math.hypot(dx,dz);if(d<.5)return new V3(dx,dy,dz).normalize();
@@ -1309,7 +1368,7 @@ function stepProjectiles(h){
    waterInfo(pr.pos.x,pr.pos.z,_w);if(pr.pos.y<_w.level){splash(pr.pos.clone().setY(_w.level),12);boom(2.2,1,30,10);hit=true;break;}
    gatherStatics(pr.pos.x-.3,pr.pos.z-.3,pr.pos.x+.3,pr.pos.z+.3,pr.pos.y-.3,pr.pos.y+.3,_near);if(_near.length){if(pr.shooter!=='remote')for(const st of _near)if(st.rock)hitRock(st,4,true);boom(2.6,2,35,14);hit=true;break;}
    for(const s of structures){if(s===pr.owner||s.hidden||s.removed)continue;if(s.pos.distanceToSquared(pr.pos)>(s.radius+.4)**2)continue;s.worldToLocal(pr.pos,_pl);
-    for(const b of s.blocks)if(Math.abs(_pl.x-b.pos.x)<b.half.x+.25&&Math.abs(_pl.y-b.pos.y)<b.half.y+.25&&Math.abs(_pl.z-b.pos.z)<b.half.z+.25){
+    for(const b of blocksNear(s,_pl,.6))if(Math.abs(_pl.x-b.pos.x)<b.half.x+.25&&Math.abs(_pl.y-b.pos.y)<b.half.y+.25&&Math.abs(_pl.z-b.pos.z)<b.half.z+.25){
      if(s.remote){boom(2.8,0,0,0,true);flashBlock(b);if(pr.shooter==='player')reportHit(s,b,_pl);}else if(pr.shooter==='remote'&&(s===run.boat||s===plot)){boom(2.8,0,0,0,true);}else{if(harm)damageBlock(b,2);boom(2.8,2,40,22);}hit=true;break;}
     if(hit)break;}
    if(hit)break;
@@ -1375,15 +1434,16 @@ function playerStep(h){
  if(P.seat){const s=P.seat.struct;const th=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0),stv=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const pit=(keys.has('KeyE')?1:0)-(keys.has('KeyQ')?1:0);P.inp=[th,stv,P.balT||0,pit];if(!s.remote){s.throttle=th;s.steer=stv;s.pitch=pit;}s.localToWorld(P.seat.pos,P.pos);P.state='sit';return;}
  const f=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0),r=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);
  const y=cam.yaw;let mx=-Math.sin(y)*f+Math.cos(y)*r,mz=-Math.cos(y)*f-Math.sin(y)*r;const ml=Math.hypot(mx,mz);if(ml>0){mx/=ml;mz/=ml;}
- waterInfo(P.pos.x,P.pos.z,_w);const depth=_w.level-P.pos.y;P.inWater=depth>.95;
- const speed=P.inWater?6:10,tx=mx*speed+(P.inWater?_w.fx:0),tz=mz*speed+(P.inWater?_w.fz:0);
+ crouchUpdate(mx,mz,ml,h);waterInfo(P.pos.x,P.pos.z,_w);const depth=_w.level-P.pos.y;P.inWater=depth>.95;
+ const speed=(P.inWater?6:10)*(P.crouch?.6:1),tx=mx*speed+(P.inWater?_w.fx:0),tz=mz*speed+(P.inWater?_w.fz:0);
  const k=Math.min(1,(P.onGround?18:P.inWater?5:3.5)*h);P.vel.x+=(tx-P.vel.x)*k;P.vel.z+=(tz-P.vel.z)*k;
- if(cam.fp)P.face=cam.yaw;else if(ml>0)P.face=Math.atan2(-mx,-mz);
+ if(cam.fp||slOn)P.face=cam.yaw;else if(ml>0)P.face=Math.atan2(-mx,-mz);
  if(P.inWater){const b=2*G*clamp((depth-.9)/.8,0,3);P.vel.y+=(b-G)*h;P.vel.y*=1/(1+3*h);}else P.vel.y-=G*h;
  if(keys.has('Space')){
-  if(P.onGround&&!P.jumpLatch){if(P.ground&&P.ground.dynamic){P.ground.pointVel(P.pos,_v);P.vel.x+=_v.x;P.vel.z+=_v.z;P.vel.y=Math.max(0,_v.y);}P.vel.y+=11;P.onGround=false;P.ground=null;P.jumpLatch=true;}
+  if(P.onGround&&!P.jumpLatch){if(P.ground&&P.ground.dynamic){P.ground.pointVel(P.pos,_v);P.vel.x+=_v.x;P.vel.z+=_v.z;P.vel.y=Math.max(0,_v.y);}P.vel.y+=JUMP_V;P.onGround=false;P.ground=null;P.jumpLatch=true;P.jpReady=false;}
   else if(depth>.55)P.vel.y=Math.max(P.vel.y,7.5);}
  else P.jumpLatch=false;
+ jetStep(h,depth);
  if(P.vel.y<-60)P.vel.y=-60;
  P.pos.addScaledVector(P.vel,h);
  resolvePlayer();
@@ -1392,6 +1452,43 @@ function playerStep(h){
  if(P.pos.y<-70){if(mode==='build')respawn();else hurtPlayer(999);}
  const hs=Math.hypot(P.vel.x,P.vel.z);P.speed=hs;P.state=P.inWater?'swim':!P.onGround?'air':hs>.8?'walk':'idle';
 }
+// 🧎 crouching: hold C, or it happens by itself when your head would hit something (a 1-block-high gap)
+function blockedRange(x,z,y0,y1){const P=player;
+ gatherStatics(x-PR,z-PR,x+PR,z+PR,y0,y1,_near);
+ for(const s of _near){if(s.slope)continue;if(x+PR>s.min.x&&x-PR<s.max.x&&z+PR>s.min.z&&z-PR<s.max.z&&s.max.y>y0+.01&&s.min.y<y1-.01)return true;}
+ for(const s of structures){if(s.hidden||s.removed||!s.blocks.length)continue;if(s.pos.distanceToSquared(P.pos)>(s.radius+4)**2)continue;
+  _mv.set(x,P.pos.y,z);s.worldToLocal(_mv,_lp);const a=_lp.y+(y0-P.pos.y),c=_lp.y+(y1-P.pos.y);
+  for(const b of blocksNear(s,_lp,PR+1)){if(b.x&&b.x.nc)continue;if(_lp.x+PR>b.pos.x-b.half.x&&_lp.x-PR<b.pos.x+b.half.x&&_lp.z+PR>b.pos.z-b.half.z&&_lp.z-PR<b.pos.z+b.half.z&&b.pos.y+b.half.y>a+.01&&b.pos.y-b.half.y<c-.01)return true;}}
+ return false;}
+function crouchUpdate(mx,mz,ml,h){const P=player;let c=keys.has('KeyC');
+ if(P.onGround&&!P.inWater){
+  if(blockedRange(P.pos.x,P.pos.z,P.pos.y+CROUCH_H+.02,P.pos.y+STAND_H))c=true;
+  else if(ml>0&&!c){const ax=P.pos.x+mx*.8,az=P.pos.z+mz*.8;if(blockedRange(ax,az,P.pos.y+CROUCH_H+.02,P.pos.y+STAND_H)&&!blockedRange(ax,az,P.pos.y+STEP_UP+.05,P.pos.y+CROUCH_H))c=true;}}
+ P.crouch=c;PH=c?CROUCH_H:STAND_H;
+ const g=P.char.g;if(!P.cs0)P.cs0=g.scale.y||1;if(P.cs==null)P.cs=1;P.cs+=((c?CROUCH_H/STAND_H:1)-P.cs)*Math.min(1,h*16);g.scale.y=P.cs0*P.cs;}
+// 🚀 jetpack (bought in the shop): after a jump, hold Space to climb. Fuel lasts about 5 seconds and refills on the ground.
+let jetG=null,jetBar=null,jetT=0;
+function jetStep(h,depth){const P=player;
+ if(!profile.jet){if(jetG)jetG.visible=false;return;}
+ if(!keys.has('Space'))P.jpReady=true;if(P.fuel==null)P.fuel=1;
+ const on=keys.has('Space')&&P.jpReady&&!P.onGround&&depth<.55&&P.fuel>0&&!P.seat;
+ if(on){P.vel.y=Math.min(JET_MAX,P.vel.y+(G+JET_UP)*h);P.fuel=Math.max(0,P.fuel-h*JET_DRAIN);}
+ else if(P.onGround||depth>.55)P.fuel=Math.min(1,P.fuel+h*.6);
+ P.jetting=on;
+ const g=P.char.g;
+ if(!jetG){jetG=new THREE.Group();jetG.userData.fl=[];const mt=plainMat(0x6b7280,{metalness:.5,roughness:.4});
+  for(const sx of[-.17,.17]){jetG.add(part(SG.cyl,mt,.2,.62,.2,sx,0,0));const fl=part(DG.cone,new THREE.MeshBasicMaterial({color:0xffa53a,transparent:true,opacity:.9,depthWrite:false}),.2,.6,.2,sx,-.55,0,Math.PI,0,0);fl.castShadow=false;fl.visible=false;jetG.add(fl);jetG.userData.fl.push(fl);}
+  jetG.position.set(0,1.25,.3);}
+ if(jetG.parent!==g)g.add(jetG);jetG.visible=!P.seat;
+ for(const f of jetG.userData.fl){f.visible=on;if(on)f.scale.y=.45+Math.random()*.4;}
+ if(on&&(jetT+=h)>.045){jetT=0;particle(_c.copy(P.pos).add(_v.set((Math.random()-.5)*.4,.9,.3)),new V3((Math.random()-.5)*2,-7,(Math.random()-.5)*2),0xffa53a,.22,.35,.15);}
+ if(!jetBar){jetBar=document.createElement('div');jetBar.style.cssText='position:fixed;left:50%;bottom:128px;transform:translateX(-50%);width:170px;height:12px;border-radius:99px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.25);overflow:hidden;z-index:5;display:none;pointer-events:none';jetBar.innerHTML='<div style="height:100%;background:linear-gradient(90deg,#ffb020,#ff6a00)"></div>';(document.getElementById('bb')||document.body).appendChild(jetBar);}
+ jetBar.firstChild.style.width=(P.fuel*100)+'%';jetBar.style.display=(P.fuel<.999||on)&&!P.seat?'block':'none';}
+function renderGear(){const el=$('gearList');if(!el)return;el.innerHTML='';const r=document.createElement('div');r.className='shopRow';
+ r.innerHTML='<div class="sw" style="background:#9ca3af">🚀</div><div class="nm"><b>Jetpack · '+JET_PRICE+' 🪙</b><span class="m">For tall builds. Jump, then hold Space again to fly up (about 5 seconds of fuel, it refills on the ground).</span></div>';
+ const b=document.createElement('button');b.className='btn small primary';
+ if(profile.jet){b.textContent='Owned ✓';b.disabled=true;}else{b.textContent=JET_PRICE+' 🪙';b.disabled=profile.gold<JET_PRICE;b.onclick=()=>{if(profile.gold<JET_PRICE)return;profile.gold-=JET_PRICE;profile.jet=1;persist();refreshModeUI();renderShop();snd('coin');toast('🚀 Jetpack! Jump, then hold Space',2600);};}
+ r.appendChild(b);el.appendChild(r);}
 function resolvePlayer(){
  const P=player;P.onGround=false;let gnd=null;P.gndBlock=null;
  for(let it=0;it<4;it++){let moved=false;
@@ -1425,6 +1522,7 @@ function resolvePlayer(){
 }
 function respawn(){player.dead=false;player.hp=100;toWorld(PLOT_SPAWN,player.pos);player.vel.set(0,0,0);player.ground=null;const fy=SLOTS[mySlot].a+Math.PI;player.char.g.rotation.set(0,fy,0);player.face=fy;cam.yaw=fy;updateHP();}
 
+for(const k of['addBlock','removeBlock','refreshBlock','recompute','removeBlocks','clear'])if(typeof Structure.prototype[k]==='function'){const o=Structure.prototype[k];Structure.prototype[k]=function(...a){this._grid=null;return o.apply(this,a);};}
 // ================= BOTS =================
 const BOT_COLORS={head:0xd9a066,torso:0xb3261e,arms:0xd9a066,legs:0x2a2a2a,face:botFaceTex};
 function boatDesign(hull,rail,ox=.5,oy=0,oz=.5,flip=false){
@@ -1488,7 +1586,7 @@ else{
  if(ACC&&!ACCD.prof&&ACC.slots){const MAP={wood:'wood',plastic:'plastic',ice:'ice',stone:'stone',neon:'neon',metal:'metal',motor:'motor',gold:'gold',rubber:'rubber',balloon:'balloon',helm:'seat',turbo:'turbo',obsidian:'obsidian',spike:'spike',pontoon:'pontoon',diamond:'diamond'};
   const conv=boat=>{const ks=Object.keys(boat||{}).filter(k=>MAP[boat[k]]&&/^-?\d+_-?\d+_-?\d+$/.test(k));if(!ks.length)return null;const cs=ks.map(k=>k.split('_').map(Number));
    const mn=[0,1,2].map(a=>Math.min(...cs.map(c=>c[a]))),mx=[0,1,2].map(a=>Math.max(...cs.map(c=>c[a]))),cx=Math.floor((mn[0]+mx[0])/2),cz=Math.floor((mn[1]+mx[1])/2);
-   return ks.map((k,n)=>{const[i,j,l]=cs[n];return{t:MAP[boat[k]],s:'block',p:[i-cx+.5,l-mn[2]+1.5,j-cz+.5],z:[1,1,1],r:[0,2,0]};}).filter(d=>Math.abs(d.p[0])<24&&Math.abs(d.p[2])<50);};
+   return ks.map((k,n)=>{const[i,j,l]=cs[n];return{t:MAP[boat[k]],s:'block',p:[i-cx+.5,l-mn[2]+1.5,j-cz+.5],z:[1,1,1],r:[0,2,0]};}).filter(d=>Math.abs(d.p[0])<48&&Math.abs(d.p[2])<100);};
   const old=(Array.isArray(ACC.slots)?ACC.slots:Object.values(ACC.slots)).map(conv);ACCD.slots={};OLD_INV={};
   old.forEach((list,i)=>{if(!list)return;ACCD.slots['Old boat '+(i+1)]={blocks:list,t:Date.now()-i};if(i>0)for(const d of list)OLD_INV[d.t]=(OLD_INV[d.t]||0)+1;});
   const first=old.find(x=>x);if(first)ACCD.plot=first.map((d,n)=>({...d,bid:'ob'+n}));
@@ -1799,9 +1897,9 @@ function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode
   <label class="tpLine"><input type="checkbox" id="prAn" ${x.an?'checked':''}> Anchored <span>(stays put in the river instead of sailing: ramps, towers)</span></label>
   <label class="tpLine"><input type="checkbox" id="prNs" ${x.ns?'':'checked'}> Shadow</label>
   <label class="tpLine"><input type="checkbox" id="prGl" ${x.gl?'checked':''}> Glow</label>
-  <label class="tpLine"><input type="checkbox" id="prSk" ${x.sk?'checked':''}> Stands on water <span>(doesn't sink at all: the water is like solid ground for it)</span></label>
-  <label class="tpLine">Floatiness <input type="range" min="0" max="5" step="0.1" id="prBu" value="${x.bu!=null?(x.bu<.001?0:x.bu):1}"><b id="prBuV">${Math.round((x.bu!=null?(x.bu<.001?0:x.bu):1)*100)}%</b></label>
-  <div class="tpNote">Floatiness: 0% sinks like a rock, 100% is normal, 500% floats 5× as hard.</div>${extraProps(L)}`;
+  <label class="tpLine">Water <select id="prWm"><option value="0" ${!x.sk&&!x.nw?'selected':''}>Normal: floats and sinks</option><option value="1" ${x.sk?'selected':''}>Solid: water is like land, it can't go under</option><option value="2" ${x.nw?'selected':''}>Ignore: no floating, no drag, passes through</option></select></label>
+  <label class="tpLine">Floatiness <input type="range" min="0" max="10" step="0.1" id="prBu" value="${x.bu!=null?(x.bu<.001?0:x.bu):1}"><b id="prBuV">${Math.round((x.bu!=null?(x.bu<.001?0:x.bu):1)*100)}%</b></label>
+  <div class="tpNote">Floatiness (Normal water only): 0% sinks like a rock, 100% is normal, 1000% floats 10× as hard.</div>${extraProps(L)}`;
  if(tool==='trowel')h+=`<div class="tpRow"><button class="btn small${trowelMode==='move'?' primary':''}" data-a="tmMove">✥ Move</button><button class="btn small${trowelMode==='rotate'?' primary':''}" data-a="tmRot">⟳ Rotate</button></div>
   <div class="tpNote" style="margin:0 0 6px">${trowelMode==='move'?'Drag an arrow to move the blocks that way (or drag a selected block).':'Drag a ring to turn the blocks around that axis.'}</div>${snapUI}
   <div class="tpGrid"><button class="btn small" data-a="mx-">◀ Left</button><button class="btn small" data-a="my+">▲ Up</button><button class="btn small" data-a="mx+">Right ▶</button>
@@ -1845,7 +1943,7 @@ function renderToolPanel(){const el=$('toolPanel');if(!el)return;const show=mode
  if($('trRot'))$('trRot').onchange=e=>{const v=parseFloat(e.target.value);if(v>0)rotStep=Math.min(180,v);};
  if($('prTr')){$('prTr').oninput=e=>{$('prTrV').textContent=Math.round(e.target.value*100)+'%';};$('prTr').onchange=e=>setProp('tr',+e.target.value||0);
   $('prNc').onchange=e=>setProp('nc',e.target.checked?0:1);$('prAn').onchange=e=>setProp('an',e.target.checked?1:0);$('prNs').onchange=e=>setProp('ns',e.target.checked?0:1);$('prGl').onchange=e=>setProp('gl',e.target.checked?1:0);
-  $('prSk').onchange=e=>setProp('sk',e.target.checked?1:0);$('prBu').oninput=e=>{$('prBuV').textContent=Math.round(e.target.value*100)+'%';};$('prBu').onchange=e=>{const v=+e.target.value;setProp('bu',v===1?0:v===0?.0001:v);};wireExtraProps(el);}}
+  $('prWm').onchange=e=>{const v=+e.target.value;setProp('sk',v===1?1:0);setProp('nw',v===2?1:0);};$('prBu').oninput=e=>{$('prBuV').textContent=Math.round(e.target.value*100)+'%';};$('prBu').onchange=e=>{const v=+e.target.value;setProp('bu',v===1?0:v===0?.0001:v);};wireExtraProps(el);}}
 
 function clearPlot(){const upd={};for(const b of plot.blocks.slice()){if(inTeam()&&b.o!==PID)continue;if(b.o===PID){{const cst=costOf(b);profile.inv[b.type]+=cst;lend(b.type,-cst);}}plot.removeBlock(b);upd[b.bid]=null;}netBatch(upd);afterEdit();}
 function placeDesign(list){let miss=0,placed=0;const upd={};for(const d of list){if(!BLOCKS[d.t]){miss++;continue;}const size=new V3(...(d.z||[1,1,1]));if(BLOCKS[d.t].fixed&&!(BLOCKS[d.t].scal&&d.z)){const fs=BLOCKS[d.t].fsize||1;size.set(fs,fs,fs);}const half=rotHalf(size,d.r||[0,0,0]),c=new V3(...d.p);
@@ -2106,6 +2204,12 @@ const first=!keys.has(e.code);keys.add(e.code);if(!first||e.repeat)return;
  else if(e.code==='Space'&&player.seat){unseat();}
 });
 addEventListener('keyup',e=>keys.delete(e.code));
+// 🔒 Shift lock: the mouse hides and moves the camera without holding right click, and the camera sits over your shoulder.
+// On foot it turns you the way you look; in a seat (boat, plane or car) it never turns anything.
+let slOn=false,slTap=false;const _sr=new V3();
+function slSet(v){if(v===slOn)return;slOn=v;if(v){if(!locked)reqLock();toast('🔒 Shift lock on · Shift again to turn it off',1600);}else if(locked&&!cam.fp&&!rmb)document.exitPointerLock();}
+addEventListener('keydown',e=>{if(e.code!=='ShiftLeft'||e.repeat||e.ctrlKey||isTyping(e)||!started||cam.fp)return;slTap=true;slSet(!slOn);});
+canvas.addEventListener('mousedown',()=>{if(slTap&&keys.has('ShiftLeft')){slTap=false;slSet(!slOn);}},true);   // (Shift + click is a build shortcut: undo the toggle)
 addEventListener('blur',()=>{keys.clear();rmb=false;lcam=null;});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('mousedown',e=>{if(!started)return;canvas.focus();
@@ -2116,10 +2220,10 @@ canvas.addEventListener('mousedown',e=>{if(!started)return;canvas.focus();
  if(tool==='hand'&&!cam.fp&&!locked){lcam={x:e.clientX,y:e.clientY,shift:e.shiftKey,moved:false};canvas.style.cursor='grabbing';return;}
  altDown=e.altKey;useTool(e.shiftKey);altDown=false;}
  else if(e.button===2){rmb=true;if(!locked)reqLock();}});
-addEventListener('mouseup',e=>{if(e.button===0&&vdrag)vtxEnd();if(e.button===0&&pxStroke)pxUp();if(e.button===0&&lcam){const l=lcam;lcam=null;canvas.style.cursor='';if(!l.moved)useTool(l.shift);}if(e.button===0&&gdrag)gzEnd();if(e.button===0&&drag)dragEnd(e.clientX,e.clientY);if(e.button===2){rmb=false;if(locked&&!cam.fp)document.exitPointerLock();}});
+addEventListener('mouseup',e=>{if(e.button===0&&vdrag)vtxEnd();if(e.button===0&&pxStroke)pxUp();if(e.button===0&&lcam){const l=lcam;lcam=null;canvas.style.cursor='';if(!l.moved)useTool(l.shift);}if(e.button===0&&gdrag)gzEnd();if(e.button===0&&drag)dragEnd(e.clientX,e.clientY);if(e.button===2){rmb=false;if(locked&&!cam.fp&&!slOn)document.exitPointerLock();}});
 function setNDC(x,y){const r=canvas.getBoundingClientRect();mouseNDC.set((x-r.left)/r.width*2-1,-((y-r.top)/r.height)*2+1);}
 function reqLock(){try{const p=canvas.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(err){}}
-document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===canvas;if(!locked)rmb=false;});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===canvas;if(!locked){rmb=false;slOn=false;}});
 addEventListener('mousemove',e=>{if(vdrag&&!locked){setNDC(e.clientX,e.clientY);vtxMove();return;}if(pxStroke&&!locked){setNDC(e.clientX,e.clientY);pxMove();return;}if(lcam){if(Math.hypot(e.clientX-lcam.x,e.clientY-lcam.y)>4)lcam.moved=true;if(lcam.moved){cam.yaw-=e.movementX*.0045;cam.pitch=clamp(cam.pitch+e.movementY*.0045,-1.25,1.45);}}if(gdrag&&!locked){setNDC(e.clientX,e.clientY);gzMove();return;}if(drag&&!locked){setNDC(e.clientX,e.clientY);dragMove(e.clientX,e.clientY);}if(locked||rmb){cam.yaw-=e.movementX*.0045;cam.pitch=clamp(cam.pitch+e.movementY*.0045,-1.25,1.45);}
  if(!locked)setNDC(e.clientX,e.clientY);});
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(!started)return;setZoom(cam.fp?(e.deltaY>0?3:0):cam.dist*(e.deltaY>0?1.12:1/1.12));},{passive:false});
@@ -2135,9 +2239,9 @@ function updateCamera(dt){
  if(cam.fp){camera.position.copy(_tg);if(player.seat)camera.position.y+=.2;camera.lookAt(_c.copy(_tg).sub(_cd));}
  else{let d=cam.dist;raycaster.set(_tg,_cd);raycaster.far=d+.5;const objs=terrainMeshes.filter(m=>m.visible&&m.position.distanceToSquared(_tg)<(d+60)**2);for(const s of structures)if(s.remote&&!s.hidden&&s.pos.distanceTo(_tg)<s.radius+d)objs.push(s.group);
   const hits=raycaster.intersectObjects(objs,true);for(const h of hits){if(h.object.userData.isChar||!shown(h.object))continue;d=Math.max(.8,h.distance-.35);break;}raycaster.far=Infinity;
-  camera.position.copy(_tg).addScaledVector(_cd,d);camera.lookAt(_tg);}
+  camera.position.copy(_tg).addScaledVector(_cd,d);camera.lookAt(_tg);if(slOn){camera.updateMatrix();_sr.setFromMatrixColumn(camera.matrix,0);camera.position.addScaledVector(_sr,1.6);camera.lookAt(_c.copy(_tg).addScaledVector(_sr,1.6));}}
  player.char.g.visible=!cam.fp&&!GHOST;
- $('cross').style.display=cam.fp?'block':'none';$('fpTip').style.display=cam.fp&&!locked&&started?'block':'none';
+ $('cross').style.display=(cam.fp||slOn)?'block':'none';$('fpTip').style.display=cam.fp&&!locked&&started?'block':'none';
  sky.position.copy(camera.position);sun.position.copy(_tg).add(SUN_OFF);sun.target.position.copy(_tg);
  waterInfo(camera.position.x,camera.position.z,_w);const uw=camera.position.y<_w.level-.05;
  if(uw)scene.fog.color.copy(UW_COL);else{scene.fog.color.lerp(stageFog(camera.position),Math.min(1,dt*2));sky.material.uniforms.bot.value.copy(scene.fog.color);}scene.fog.near=uw?1:200;scene.fog.far=uw?45:850;
@@ -2197,7 +2301,7 @@ function showLoot(c,got){const m=$('lootModal'),box=$('lootItems');$('lootTitle'
  items.forEach(([k,n],i)=>{const d=BLOCKS[k],tier=LOOT.find(l=>l.t===k).tier;const el=document.createElement('div');el.className='loot t'+tier;el.style.animationDelay=(0.75+i*0.12)+'s';
   el.innerHTML=`<div class="sw" style="background:${hex(d.color)}">${d.icon||''}</div><b>+${n}</b><span></span>`;el.querySelector('span').textContent=d.name;box.appendChild(el);});
  setTimeout(()=>m.classList.add('revealed'),700);}
-function renderShop(){const l=$('shopList');l.innerHTML='';for(const c of CHESTS){const r=document.createElement('div');r.className='shopRow chestRow';
+function renderShop(){renderGear();const l=$('shopList');l.innerHTML='';for(const c of CHESTS){const r=document.createElement('div');r.className='shopRow chestRow';
  const pool=LOOT.filter(x=>x.tier<=c.id);
  r.innerHTML=`<div class="chestIc" style="--cc:${c.col};--cg:${c.glow}"></div><div class="nm"><b>${c.name}</b><br><span class="m">${c.rolls} loot rolls · ${c.desc}</span><div class="lootPrev">${pool.map(x=>`<i title="${BLOCKS[x.t].name}" style="background:${hex(BLOCKS[x.t].color)}">${BLOCKS[x.t].icon||''}</i>`).join('')}</div></div>`;
  const b=document.createElement('button');b.className='btn small primary';b.innerHTML=`${c.price} 🪙`;b.disabled=profile.gold<c.price;b.onclick=()=>buyChest(c);r.appendChild(b);l.appendChild(r);}
@@ -2236,13 +2340,34 @@ $('bHelp').onclick=()=>openModal('helpModal');$('bLootOk').onclick=()=>closeModa
 $('bLaunch').onclick=()=>openModal('launchModal');
 function renderIso(){const b=$('bIso');if(!b)return;b.textContent=profile.iso?'🔒 Isolated':'🔓 Open';b.classList.toggle('primary',!!profile.iso);b.style.display=mode==='build'?'':'none';}
 $('bIso').onclick=()=>{profile.iso=!profile.iso;persist();NET.lastSend=0;renderIso();
- toast(profile.iso?'🔒 Isolation on: nobody else can come onto your plot (your team still can).':'🔓 Isolation off: anyone can visit your plot.',2600);};
+ toast(profile.iso?'🔒 Isolation on: a wall keeps everyone else off your plot (your team can still come in). Anyone inside is moved just outside.':'🔓 Isolation off: anyone can visit your plot.',3200);};
 // am I standing on somebody's isolated plot? (their slot's build area plus a little border)
-let isoT=0;
-function isoCheck(dt){isoT-=dt;if(isoT>0||!NET.on)return;isoT=.25;if(player.dead||player.seat)return;const p=player.pos;if(p.y>80)return;
- for(const r of NET.remotes.values()){if(!r.iso||r.uid===NET.leader||r.tm===NET.leader||r.tm===NET.uid)continue;if(!(r.sl in SLOTS)||r.sl===mySlot)continue;
-  const S=SLOTS[r.sl],m=4,hw=(S.a===0?24:50)+m,hd=(S.a===0?50:24)+m;
-  if(Math.abs(p.x-S.x)<hw&&Math.abs(p.z-S.z)<hd){if(mode==='build')respawn();else{toWorld(PLOT_SPAWN,player.pos);player.vel.set(0,0,0);}toast(`🔒 ${r.name||'That player'}'s plot is isolated: you can't go there.`,2500);return;}}}
+// 🔒 Isolation is a WALL around a plot. Only its owner and their team can pass. Anyone else who ends up inside (on foot or in a boat)
+// is moved to just outside the wall, right then: the boat keeps its turn, its speed and everyone aboard, nobody is hurt or sent home.
+const isoWalls=new Map();let isoMsgT=0;
+function isoWallFor(i){let w=isoWalls.get(i);if(!w){const S=SLOTS[i],hw=S.a===0?48:100,hd=S.a===0?100:48;
+  w=new THREE.Mesh(new THREE.BoxGeometry(hw*2+6,70,hd*2+6),new THREE.MeshBasicMaterial({color:0x60a5fa,transparent:true,opacity:.12,side:THREE.DoubleSide,depthWrite:false}));
+  w.position.set(S.x,35,S.z);w.raycast=noop;w.visible=false;scene.add(w);isoWalls.set(i,w);}return w;}
+// where does a point inside slot S's wall (grown by pad) get pushed? the nearest way out, as [dx,dz]
+const isoLand=(x,z)=>z<56&&z>IZ0+2&&Math.abs(x)<IX-2&&!(Math.abs(x)<21&&z>LAGOON_Z0);   // (the island, not the lagoon or the sea)
+function isoPush(S,x,z,pad,land){const hw=(S.a===0?48:100)+3+pad,hd=(S.a===0?100:48)+3+pad,dx=x-S.x,dz=z-S.z;if(Math.abs(dx)>=hw||Math.abs(dz)>=hd)return null;
+ const c=[[hw-dx+.3,1,0],[hw+dx+.3,-1,0],[hd-dz+.3,0,1],[hd+dz+.3,0,-1]].sort((a,b)=>a[0]-b[0]);
+ if(land)for(const k of c){const mx=k[1]*k[0],mz=k[2]*k[0];if(isoLand(x+mx,z+mz))return[mx,mz];}   // (people on foot: the nearest way out that's dry land)
+ const k=c[0];return[k[1]*k[0],k[2]*k[0]];}
+function isoCheck(dt){isoMsgT-=dt;const shown=new Set(),blockers=[];
+ if(NET.on)for(const r of NET.remotes.values()){if(!r.iso||!(r.sl in SLOTS)||r.sl===mySlot)continue;shown.add(r.sl);if(r.uid===NET.leader||r.tm===NET.leader||r.tm===NET.uid)continue;blockers.push(r);}
+ if(profile.iso)shown.add(mySlot);
+ for(const i of shown)isoWallFor(i);for(const [i,w] of isoWalls)w.visible=shown.has(i);
+ if(!blockers.length)return;let by=null;
+ for(const s of structures){if(!s.dynamic||s.remote||s.removed||s.hidden||(s.fam&&s.fam!==s)||!s.blocks.length||s.pos.y>75)continue;
+  const fam=[s];if(s.subs)for(const k of s.subs)if(!k.removed)fam.push(k);
+  for(const r of blockers){const d=isoPush(SLOTS[r.sl],s.pos.x,s.pos.z,s.radius);if(!d)continue;
+   for(const m of fam){m.pos.x+=d[0];m.pos.z+=d[1];m.updateMat();if(d[0]&&m.vel.x*d[0]<0)m.vel.x=0;if(d[1]&&m.vel.z*d[1]<0)m.vel.z=0;}
+   if(player.ground&&fam.includes(player.ground)){player.pos.x+=d[0];player.pos.z+=d[1];}
+   by=r;}}
+ if(!player.dead&&!player.seat&&player.pos.y<75)for(const r of blockers){const d=isoPush(SLOTS[r.sl],player.pos.x,player.pos.z,0,true);if(!d)continue;
+  player.pos.x+=d[0];player.pos.z+=d[1];if(d[0]&&player.vel.x*d[0]<0)player.vel.x=0;if(d[1]&&player.vel.z*d[1]<0)player.vel.z=0;by=r;}
+ if(by&&isoMsgT<=0){isoMsgT=2.5;toast(`🔒 ${by.name||'That player'}'s plot is isolated: you were moved just outside.`,2500);}}
 $('bLb').onclick=()=>{const el=$('lbPanel'),o=!el.classList.contains('open');closePanels();el.classList.toggle('open',o);};$('bCancelLaunch').onclick=()=>closeModal('launchModal');
 document.querySelectorAll('.mcard').forEach(c=>c.onclick=()=>launch(c.dataset.mode));
 $('bReturn').onclick=()=>endRun();
@@ -2280,7 +2405,7 @@ async function netInit(){
   toast('Couldn\'t reach the other players. You can still build and sail on your own.',3500);}
 }
 function setPlotSlot(i){if(!(i in SLOTS))i=0;mySlot=i;PLOT_OFF.copy(slotPos(i));PLOT_Q.copy(slotQ(i));plot.setGroupPose(PLOT_OFF,PLOT_Q);plateMesh=plates[i]||plates[0];
- toWorld(new V3(0,21,0),plotBorder.position);plotBorder.quaternion.copy(PLOT_Q);plotBorder.visible=false;toWorld(new V3(-27,4,-40),plotSign.position);plotSign.rotation.y=SLOTS[i].a+HPI;if(mode==='build'&&!player.seat)respawn();}
+ toWorld(new V3(0,21,0),plotBorder.position);plotBorder.quaternion.copy(PLOT_Q);plotBorder.visible=false;toWorld(new V3(-51,4,-90),plotSign.position);plotSign.rotation.y=SLOTS[i].a+HPI;if(mode==='build'&&!player.seat)respawn();}
 function myState(){const P=player;const o={iso:profile.iso?1:0,n:myName,c:myShirt,m:mode,x:r2(P.pos.x),y:r2(P.pos.y),z:r2(P.pos.z),f:r2(P.face),a:P.dead?'dead':P.state,hp:Math.round(P.hp),s:-1,b:0,rb:'',in:[0,0],tm:NET.leader||NET.uid,sl:NET.slot,pid:PID};
  if(P.seat&&P.seat.nid!=null){const st=P.seat.struct;const host=(st.fam||st)===run.boat?NET.uid:st.rp?st.rp.uid:'';if(host){o.s=P.seat.nid;o.rb=host;o.in=P.inp||[0,0];}}
  if(P.seat&&o.s<0){const q=P.seat.struct.group.getWorldQuaternion(new Q()).multiply(P.seat.quat);o.sq=q.toArray().map(r4q);}
@@ -2438,7 +2563,7 @@ function buildRemotePlot(uid,v){if(uid===NET.leader)return;netPlotGone(uid);cons
  const st=new Structure({dynamic:false,owner:'remoteplot'});st.remote=true;st.setGroupPose(slotPos(slot),slotQ(slot));
  const list=Array.isArray(v.b)?v.b:Object.values(v.b||{});for(const d of list.slice(0,1500))if(d&&BLOCKS[d.t]&&Array.isArray(d.p))st.addBlock(d);
  if(st.blocks.length){st.recompute();st.dirty=false;}
- const sign=textPlane(String(v.n||'Player').slice(0,16),6,3,'#1d2a44','#7dd3fc');sign.position.copy(new V3(-27,4,-40).applyQuaternion(slotQ(slot)).add(slotPos(slot)));sign.rotation.y=SLOTS[slot].a+HPI;scene.add(sign);NET.plots.set(uid,{st,sign,slot});syncRemotePlot(uid);}
+ const sign=textPlane(String(v.n||'Player').slice(0,16),6,3,'#1d2a44','#7dd3fc');sign.position.copy(new V3(-51,4,-90).applyQuaternion(slotQ(slot)).add(slotPos(slot)));sign.rotation.y=SLOTS[slot].a+HPI;scene.add(sign);NET.plots.set(uid,{st,sign,slot});syncRemotePlot(uid);}
 function syncRemotePlot(uid){const p=NET.plots.get(uid);if(!p)return;const r=NET.remotes.get(uid);const w=!!r&&r.mode!=='build';p.st.setHidden(w);if(p.slot!==mySlot)setPlotWater(p.slot,w);}
 function netPlotGone(uid){clearTimeout(NET.plotRebuild.get(uid));const p=NET.plots.get(uid);if(!p)return;if(p.slot!==mySlot)setPlotWater(p.slot,false);destroyStructure(p.st);scene.remove(p.sign);p.sign.material.map.dispose();NET.plots.delete(uid);}
 function spawnRemoteShots(r,list){for(const a of list){if(!Array.isArray(a)||a.length<6)continue;const pos=new V3(+a[0],+a[1],+a[2]),vel=new V3(+a[3],+a[4],+a[5]);if(pos.distanceTo(camera.position)>600)continue;
