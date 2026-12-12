@@ -11,6 +11,14 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.83", date: "2026-12-12", title: "The White plot stays land",
+    changes: [
+      "🏝️ The plot at the far end of the river (White team, like the real game) no longer looks flooded when nobody has launched from it. It's grass until someone on that team launches.",
+      "🌿 The land around the White team's spawn pads never turns into water.",
+      "🤍 Joining a server puts you on the White team unless someone already has it.",
+    ],
+  },
+  {
     v: "3.82", date: "2026-12-12", title: "Solid water really is solid",
     changes: [
       "🧱 Blocks set to \"Solid\" water in the Screwdriver now sit right ON the water like it's land. They no longer sink a little way in, so boats, cars and anything built on top line up properly.",

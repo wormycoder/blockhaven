@@ -402,7 +402,7 @@ const LAG_HALF=40;   // the spawn river (lagoon): 80 wide
 const SLOTS=[{x:-LAG_HALF-100,z:-25,a:HPI},{x:LAG_HALF+100,z:-25,a:-HPI},{x:-LAG_HALF-100,z:-175,a:HPI},{x:LAG_HALF+100,z:-175,a:-HPI},{x:-LAG_HALF-100,z:-325,a:HPI},{x:LAG_HALF+100,z:-325,a:-HPI},{x:0,z:-473,a:0}];
 const SLOT_X=SLOTS;const LAGOON_Z0=-373,IX=302,IZ0=-650;
 const slotQ=i=>new Q().setFromAxisAngle(UP,SLOTS[i].a),slotPos=i=>new V3(SLOTS[i].x,0,SLOTS[i].z);
-const TEAM_COLS=[{n:'Blue',c:0x3a7bff},{n:'Red',c:0xff4d4d},{n:'Green',c:0x4ade80},{n:'Yellow',c:0xffd23f},{n:'Magenta',c:0xe040fb},{n:'White',c:0xf4f4f5},{n:'Black',c:0x3f3f46}];
+const TEAM_COLS=[{n:'Blue',c:0x3a7bff},{n:'Red',c:0xff4d4d},{n:'Green',c:0x4ade80},{n:'Yellow',c:0xffd23f},{n:'Magenta',c:0xe040fb},{n:'Black',c:0x3f3f46},{n:'White',c:0xf4f4f5}];   // (White is the plot at the far end, like the real game)
 const RIMS=[],WATERS=[];const PLOT_OFF=new V3(0,0,0),PLOT_Q=new Q(),_pqi=new Q();let mySlot=0;
 // plot directions <-> world: turn by the plot's turn, then move to the plot (and the other way round)
 const toWorld=(p,o=new V3())=>o.copy(p).applyQuaternion(PLOT_Q).add(PLOT_OFF);
@@ -823,7 +823,7 @@ function waterInfo(x,z,o){
   for(const k of FALLS){const zb=RIVER_START+k*STAGE_LEN;if(z<zb&&zb-z<14){o.fz=7;}}}
  else{o.level=-1e4;o.fx=0;o.fz=0;   // (no sea under the floating island: off the edge there's only sky)
   if(Math.abs(x)<IX+40&&z>IZ0&&z<RIVER_START-1){const ax=Math.abs(x);
-   if(ax<LAG_HALF||(ax<49&&z<LAGOON_Z0)){o.level=WL;o.fz=4.5;o.fx=-x*.08;}   // the lagoon (and the far plot once it's water): downstream, a little toward the middle
+   if((ax<LAG_HALF&&z>=LAGOON_Z0)||(ax<49&&z<LAGOON_Z0&&z>LAGOON_Z0-200)){o.level=WL;o.fz=4.5;o.fx=-x*.08;}   // the lagoon (and the far plot once it's water): downstream, a little toward the middle
    else if(ax<LAG_HALF+202)for(const S of SLOTS)if(S.a!==0&&Math.sign(S.x)===Math.sign(x)&&Math.abs(z-S.z)<50){o.level=WL;o.fx=-Math.sign(x)*5;o.fz=(S.z-z)*.12;break;}}
   else if(Math.abs(x-SANDBOX.x)<270&&Math.abs(z-SANDBOX.z)<270||Math.abs(x-BATTLE.x)<ARENA_R+45&&Math.abs(z-BATTLE.z)<ARENA_R+45)o.level=0;}
  return o;}
@@ -1004,7 +1004,7 @@ function buildWorld(){
   for(let i=0;i<xs.length-1;i++){const a=xs[i],b=xs[i+1],m=(a+b)/2,zs=holes.filter(h=>h[0]<m&&h[2]>m).map(h=>[h[1],h[3]]).sort((p,q)=>p[0]-q[0]);let z=z0;
    for(const[h0,h1]of zs){if(h0>z)addBox(a,-14,z,b,1,Math.min(h0,z1),GROUND,{tex:'grass'});z=Math.max(z,h1);}if(z<z1)addBox(a,-14,z,b,1,z1,GROUND,{tex:'grass'});}};
  fillGround(-IX,IX,IZ0,61);
- addWater(-LAG_HALF,IZ0+20,LAG_HALF,62,WL+.03,THEMES[1].wm);   // (the lagoon flows, like the river)
+ addWater(-LAG_HALF,LAGOON_Z0,LAG_HALF,62,WL+.03,THEMES[1].wm);   // (only the lagoon itself: the White plot has its own water that shows up when it launches)   // (the lagoon flows, like the river)
  // scenery that repeats a lot is drawn with instancing (one draw call per kind), so hundreds of trees cost almost nothing
  const IN={},put=(k,x,y,z,sx,sy,sz,ry=0)=>(IN[k]||(IN[k]=[])).push([x,y,z,sx,sy,sz,ry]);
  // a straight strip on the ground from a to b (world points), h high and w wide; axis-aligned ones are solid
@@ -2767,8 +2767,9 @@ async function netInit(){
   NET.F=D;NET.R=path=>D.ref(db,`bb2/${ROOM}/${path}`);const F=D,Rf=NET.R;
   const ps=(await withTimeout(F.get(Rf('players')),10000)).val()||{};
   let slot=-1;
-  for(let i=0;i<SLOT_X.length&&slot<0;i++){const res=await F.runTransaction(Rf('slots/'+i),cur=>{if(cur&&cur!==NET.uid&&ps[cur])return;return NET.uid;});if(res.committed&&res.snapshot.val()===NET.uid)slot=i;}
-  if(slot<0){slot=0;if(!GHOST)toast('This server is full (8 plots). Try a private server!',5000,true);}else F.onDisconnect(Rf('slots/'+slot)).remove();
+  const ORDER_J=[SLOT_X.length-1,...SLOT_X.map((_,k)=>k).slice(0,-1)];   // (White, the far plot, first)
+  for(const i of ORDER_J){if(slot>=0)break;const res=await F.runTransaction(Rf('slots/'+i),cur=>{if(cur&&cur!==NET.uid&&ps[cur])return;return NET.uid;});if(res.committed&&res.snapshot.val()===NET.uid)slot=i;}
+  if(slot<0){slot=0;if(!GHOST)toast('This server is full (all 7 plots are taken). Try a private server!',5000,true);}else F.onDisconnect(Rf('slots/'+slot)).remove();
   NET.slot=slot;setPlotSlot(slot);
   for(const p of['players/','boats/','plots/','invites/'])F.onDisconnect(Rf(p+NET.uid)).remove();NET.leader=NET.uid;
   await F.set(Rf('players/'+NET.uid),{...myState(),av:MY_AV});   // (your avatar goes in once; the 10-a-second updates leave it there)
