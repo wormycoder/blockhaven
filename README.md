@@ -593,6 +593,11 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
   - Divine (r 6) and Celestial (r 7) pets have tiny egg weights. Weights are out of about 100, so 0.01 = 1 in 10,000.
 - **Animation Editor**: each keyframe has an interpolation (`EASES` in `js/customanim.js`): how it blends into the next keyframe. Drag the blue handle at the end of the timeline to change the length (keyframes keep their times). The Length box still stretches everything.
 
+## v3.68: giant trees by the stage gates
+
+- Three trunks per side per gate (radius 5.5 to 7), from the cliff top to the roof, built with `sup()`: trunk, flared root cone, 10 bark stripes, 3 vines with leaves, 3 canopy clumps in the theme's `ROOF_LOOK` colors.
+- `database.rules.json` did not change.
+
 ## v3.67: stage gates fit in
 
 - The gate is `RIVER_HALF*2` wide (just the water). Six pines per side go through `sup()` with the theme's `ROOF_LOOK` canopy colors; `buildSup()` now runs after the stage loop so they're included.

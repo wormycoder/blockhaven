@@ -11,6 +11,12 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.68", date: "2026-12-11", title: "Giant trees by the stage gates",
+    changes: [
+      "🌳 The pines beside each stage gate are now huge, thick trees: striped bark, roots flaring at the bottom, vines with leaves, and big leaf clumps where they reach the roof.",
+    ],
+  },
+  {
     v: "3.67", date: "2026-12-11", title: "Stage gates fit in",
     changes: [
       "⬛ The dark stage gate only covers the water now, not the whole canyon.",

@@ -1017,11 +1017,17 @@ function buildWorld(){
   // the stage gate: a dark grey wall across the whole canyon, from the river bed up to the roof. You go straight through it
   // (no collision, and it isn't in terrainMeshes, so the camera doesn't bump into it either)
   {const g=part(SG.box,STAGE_GATE_MAT,RIVER_HALF*2,lv+ROOF_Y-(bed-8),1,0,(bed-8+lv+ROOF_Y)/2,z0+1);g.castShadow=false;g.receiveShadow=false;g.raycast=noop;scene.add(g);
-   // tall pines in this stage's colors on the cliff tops either side of the gate, so its edges blend in
-   const GL=ROOF_LOOK[T.deco]||ROOF_LOOK.trees,y0=lv+CLIFF_H+.8,gy=rng(4000+s*7);
-   for(const sx of[-1,1])for(const [dx,dz,h] of[[4,0,44],[12,-5,38],[11,5,40],[20,0,32],[27,-6,26],[26,6,28]]){const x=sx*(RIVER_HALF+dx+gy()*2),z=z0+1+dz+(gy()-.5)*2,hh=h*(.92+gy()*.16),th=hh*.25;
-    sup('cyl',0x5b3a21,null,x,y0+th/2,z,2,th,2);
-    for(let k=0;k<4;k++){const t=k/4,w=hh*(.5-.12*t),ch=hh*.38;sup('cone',GL.canopy[(k+(dx|0))%2],GL.glow?{emissive:GL.canopy[(k+(dx|0))%2],emissiveIntensity:.5}:null,x,y0+th+t*hh*.58+ch/2,z,w,ch,w,0,gy()*3,0);}}}}
+   // huge thick trees on the cliff tops either side of the gate, from the cliff up into the roof, so its edges blend in:
+   // striped bark, a flared base, vines with leaves, and big round leaf clumps (in this stage's colors) where they meet the roof
+   const GL=ROOF_LOOK[T.deco]||ROOF_LOOK.trees,y0=lv+CLIFF_H+.8,y1=lv+ROOF_Y,H=y1-y0+2,gy=rng(4000+s*7),bark=0x7a5545,barkD=0x5a3a30;
+   for(const sx of[-1,1])for(const [dx,dz,rr] of[[8,0,7],[24,-7,5.5],[38,4,6]]){const x=sx*(RIVER_HALF+dx),z=z0+1+dz,r=rr*(.9+gy()*.2);
+    sup('cyl',bark,null,x,y0+H/2,z,r*2,H,r*2);
+    sup('cone',bark,null,x,y0+3.5,z,r*3.2,7,r*3.2);   // (the roots flare out at the bottom)
+    for(let k=0;k<10;k++){const an=k/10*Math.PI*2;sup('box',barkD,null,x+Math.cos(an)*r*.97,y0+H/2,z+Math.sin(an)*r*.97,.7,H,.7,0,-an,0);}   // (bark stripes)
+    for(let v=0;v<3;v++){const an=gy()*6.28,vx=x+Math.cos(an)*(r+.3),vz=z+Math.sin(an)*(r+.3),top=y1,bot=y0+4+gy()*12;
+     sup('box',0x2f6a2c,null,vx,(top+bot)/2,vz,.45,top-bot,.45);
+     for(let y=bot+1;y<top;y+=2.6)sup('box',0x3f8a35,null,vx+Math.cos(an)*.5,y,vz+Math.sin(an)*.5,1.6,.9,1.6,0,an+(y%3),.3);}   // (vines with leaves)
+    for(let k=0;k<3;k++){const an=k/3*6.28+gy(),c=GL.canopy[k%2];sup('ico',c,GL.glow?{emissive:c,emissiveIntensity:.5}:null,x+Math.cos(an)*r*1.6,y1-2-gy()*4,z+Math.sin(an)*r*1.6,r*4,r*1.8,r*4,0,gy()*3,0);}}}}
  buildSup();   // (the roofs' supports and the trees by the stage gates, all instanced)
  // treasure beach
  const L=LAST_LEVEL;
