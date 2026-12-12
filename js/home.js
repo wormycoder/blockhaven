@@ -313,9 +313,10 @@ function renderHome(main) {
     </section>
     <section class="shelf-wrap suggest-box">
       <div class="section-head"><h2>💙 Support Blockhaven</h2></div>
-      <div class="suggest-card"><p>Blockhaven is free and made by one person. If you're having fun, a small tip on Ko-fi helps keep the updates coming. Thank you!</p>
-        <a class="btn btn-primary" href="https://ko-fi.com/blockhavendonations" target="_blank" rel="noopener noreferrer">Support on Ko-fi</a>
-        <button class="btn" data-act="claim">I bought something</button></div>
+      <div class="suggest-card"><p>Blockhaven is free and made by one person. If you're having fun, a small tip on Ko-fi helps keep the updates coming. You can also buy Bricks: pick a pack on Ko-fi, then press "I bought something" here so the team can add them. Thank you!</p>
+        <a class="btn btn-primary" href="https://ko-fi.com/s/5391a0c732" target="_blank" rel="noopener noreferrer">Buy Bricks</a>
+        <button class="btn" data-act="claim">I bought something</button>
+        <a class="btn" href="https://ko-fi.com/blockhavendonations" target="_blank" rel="noopener noreferrer">Just tip</a></div>
     </section>`;
 }
 // What's new: one line per update (the full notes open with "Full update log")
