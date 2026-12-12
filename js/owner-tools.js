@@ -8,6 +8,8 @@
 //                game chat itself is cleaned up after an hour) and their DMs with anyone (dms/{a_b}).
 //  📢 Announce   a message at the top of everyone's screen, on the home page and in games (announce.js).
 //  💡 Suggestions what players sent with the suggestion box on the home page (suggest.js); only you can read them
+//  🧾 Orders      Ko-fi shop orders (orders/{id}, saved by cloudflare/worker.js). Ones with a real username already got their
+//                pass; the rest wait here until you type the buyer's username and press Give pass.
 //  🏷️ Tags       give anyone a tag next to their name, with your own words and color (tags/{uid}, owner.js shows it)
 //  💰 Payouts    who gets the Bricks when someone buys something: the creator's % and the % for each person you add
 //                (saved in config/split; economy.js does the paying).
@@ -36,7 +38,7 @@ export function spectateUrl(uid, gameId, ps) {
   return u.href;
 }
 
-export const OWNER_CATS = [["online", "🟢", "Online"], ["logs", "📜", "Chat logs"], ["announce", "📢", "Announce"], ["suggest", "💡", "Suggestions"], ["tags", "🏷️", "Tags"], ["split", "💰", "Payouts"]];
+export const OWNER_CATS = [["online", "🟢", "Online"], ["logs", "📜", "Chat logs"], ["announce", "📢", "Announce"], ["suggest", "💡", "Suggestions"], ["orders", "🧾", "Orders"], ["tags", "🏷️", "Tags"], ["split", "💰", "Payouts"]];
 
 // ------------------------------------------------------------ 🟢 Online
 let online = {}, onlineOff = null, onlineFilter = "";
@@ -125,6 +127,37 @@ function announceTab() {
 
 // ------------------------------------------------------------ 💡 Suggestions
 let sugs = null, sugOff = null;
+// 🧾 Ko-fi orders
+let orders = null, ordersOff = null;
+function ordersTab() {
+  const list = Object.entries(orders || {}).sort((a, b) => (b[1].t || 0) - (a[1].t || 0)).slice(0, 60);
+  const wait = list.filter(([, o]) => o.s !== "done").length;
+  return `<p class="quiet">Ko-fi shop orders. When the buyer put a real Blockhaven username in their message, they got their pass by themselves. If not, type their username below and press Give pass.</p>
+    ${wait ? `<p class="quiet"><b>${wait}</b> waiting for you.</p>` : ""}
+    ${list.length ? list.map(([id, o]) => `<div class="ot-sug"><div class="ot-sug-top"><b>${esc(o.n || "Someone")}</b><small>${esc(o.a || "")} ${esc(o.cur || "")} · ${esc(sugWhen(o.t || 0))} · ${o.s === "done" ? `✅ ${esc(o.un || "given")}` : "⏳ waiting"}</small></div>
+      <p>${esc(o.m || "(no message)")}</p><small>${esc((o.p || []).join(", "))}</small>
+      ${o.s === "done" ? "" : `<form class="adm-row" data-ot="giveform" data-id="${esc(id)}"><input class="adm-in" name="u" placeholder="Blockhaven username" autocomplete="off"><button class="btn btn-sm btn-primary">Give pass</button></form>`}</div>`).join("")
+      : `<p class="quiet">No Ko-fi orders yet.</p>`}`;
+}
+function wireOrders(p, redraw) {
+  p.querySelectorAll('[data-ot="giveform"]').forEach(f => (f.onsubmit = async e => {
+    e.preventDefault();
+    const name = f.u.value.trim().toLowerCase(), id = f.dataset.id, o = orders?.[id];
+    if (!o) return;
+    if (!NAME_RE.test(name)) return toast(`"${esc(name || "(empty)")}" isn't a username (3-20 letters, numbers or _).`, "err");
+    try {
+      const uid = (await get(ref(db, `usernames/${name}`))).val();
+      if (!uid) return toast(`No account called ${esc(name)}. Check the spelling.`, "err");
+      const t = Date.now();
+      for (const pass of (o.p?.length ? o.p : ["supporter"])) {
+        await set(ref(db, `passes/${uid}/${pass}`), t);
+        if (pass === "supporter" && !(await get(ref(db, `tags/${uid}`))).exists()) await set(ref(db, `tags/${uid}`), { t: "💙 Supporter", c: "#60a5fa", n: name.slice(0, 40) });
+      }
+      await set(ref(db, `orders/${id}/u`), uid); await set(ref(db, `orders/${id}/un`), name); await set(ref(db, `orders/${id}/s`), "done");
+      toast(`💙 ${esc(name)} got their pass`);
+    } catch (err) { toast(/permission/i.test(err?.message || "") ? "Not allowed: the database rules need updating." : esc(err?.message || "Couldn't give the pass"), "err"); }
+  }));
+}
 const sugWhen = t => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : new Date(t).toLocaleDateString(); };
 function suggestTab() {
   if (!sugs) return `<p class="adm-note">Loading…</p>`;
@@ -261,6 +294,7 @@ export function ownerTab(tab, redraw) {
   if (tab === "logs") { watchOnline(() => {}); return logsTab(); }
   if (tab === "announce") { if (!annOff) annOff = onValue(ref(db, "announce"), s => { current = s.val(); redraw(); }, () => {}); return announceTab(); }
   if (tab === "suggest") { if (!sugOff) sugOff = onValue(ref(db, "suggestions"), s => { sugs = s.val() || {}; redraw(); }, () => { sugs = {}; redraw(); }); return suggestTab(); }
+  if (tab === "orders") { if (!ordersOff) ordersOff = onValue(ref(db, "orders"), s => { orders = s.val() || {}; redraw(); }, () => { orders = {}; redraw(); }); return ordersTab(); }
   if (tab === "tags") { if (!tagsOff) tagsOff = onTags(() => redraw()); return tagsTab(); }
   if (tab === "split") { if (!splitOff) splitOff = onSplit(() => { if (!draft) redraw(); }); return splitTab(); }
   return null;
@@ -293,6 +327,7 @@ export function wireOwner(p, { redraw, go, myName, searchUsers }) {
   wireSplit(p, redraw);
   wireTags(p, redraw, searchUsers);
   wireSuggest(p, redraw);
+  wireOrders(p, redraw);
   const un = p.querySelector('[data-ot="unannounce"]');
   if (un) un.onclick = () => remove(ref(db, "announce")).then(() => toast("Taken down")).catch(() => toast("Couldn't take it down", "err"));
 }

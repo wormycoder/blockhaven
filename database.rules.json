@@ -1014,6 +1014,16 @@
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.isNumber() && newData.val() <= now + 60000 && newData.val() >= now - 60000"
       }
+    },
+    "orders": {
+      ".read": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'",
+      ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'"
+    },
+    "passes": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'))",
+        ".write": "auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com'"
+      }
     }
   }
 }
