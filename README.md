@@ -595,7 +595,7 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 
 ## v3.74: round portals
 
-- The portal is a 3-block ring (`fsize: 3`, a TorusGeometry frame plus a spinning disc), still `ghost`. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
+- The portal is 3 blocks across (`fsize: 3`), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
 ## v3.73: real blocks, portals and the Bind tool

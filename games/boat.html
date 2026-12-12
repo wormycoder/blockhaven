@@ -463,7 +463,7 @@ const BLOCKS={
  servo:{name:'Servo',color:0x6b7280,dens:0.7,hp:5,price:80,fixed:1,special:1,joint:1,pin:1,servo:1,icon:'⚙️',desc:'Blocks on its black plate turn with A / D from any seat, up to its max turn. Put wheels on it to steer!'},
  susp:{name:'Suspension',color:0x374151,dens:0.6,hp:4,price:50,fixed:1,fsize:.5,special:1,joint:1,susp:1,icon:'🌀',desc:'A spring. Place the bottom end, then click again to place the top end. The spring pushes the two sides apart.'},
  suspTop:{name:'Suspension top',color:0x374151,dens:0.6,hp:4,price:0,fixed:1,fsize:.5,special:1,joint:1,susp:1,hide:1,icon:'🌀',desc:'The top end of a suspension.'},
- portal:{name:'Portal',color:0x7c3aed,dens:0.6,hp:10,price:150,fixed:1,fsize:3,special:1,ghost:1,icon:'🌀',desc:'Walk or sail through the ring and you come out of the other portal of the SAME color. Use the Paint tool to choose which portal goes to which. Anchor them (Screwdriver) so they stay put in the river.'},
+ portal:{name:'Portal',color:0xf1f1f1,dens:0.6,hp:10,price:150,fixed:1,fsize:3,special:1,ghost:1,icon:'🌀',desc:'Walk or sail through the ring and you come out of the other portal of the SAME color. Use the Paint tool to choose which portal goes to which. Anchor them (Screwdriver) so they stay put in the river.'},
  button:{name:'Button',color:0xdc2626,dens:0.5,hp:3,price:75,fixed:1,special:1,input:1,btn:1,icon:'🔴',desc:'Click it (Hand tool, or from a seat) to fire the blocks linked to it with the 🔗 Bind tool, for as long as you hold it.'},
  switch:{name:'Switch',color:0x374151,dens:0.5,hp:3,price:75,fixed:1,special:1,input:1,sw:1,icon:'🎚️',desc:'Click it to turn the blocks linked to it on, and again to turn them off (🔗 Bind tool).'},
  lamp:{name:'Lamp',color:0xfde68a,dens:0.4,hp:2,price:30,fixed:1,special:1,lamp:1,icon:'💡',desc:'A glowing lamp. Click to turn it on or off, or bind it to a key, Button or Switch.'},
@@ -620,13 +620,16 @@ function makeSpecial(type,color){return mergeSpecial(makeSpecialRaw(type,color),
 let _portalTex=null;
 function makeSpecialRaw(type,color){
  const g=new THREE.Group();
- if(type==='portal'){   // a round ring 3 blocks across (1.5x a player's height), a swirling disc inside, standing on a little base
-  const fm=blockMat('metal',color),ring=new THREE.Mesh(new THREE.TorusGeometry(1.32,.17,12,48),fm);ring.castShadow=true;g.add(ring);
-  g.add(part(SG.box,plainMat(0x374151),1.1,.22,.7,0,-1.39,0),part(SG.box,fm,.3,.2,.3,0,-1.22,0));
-  if(!_portalTex)_portalTex=canvasTex(256,256,c=>{c.translate(128,128);for(let i=0;i<6;i++){c.rotate(Math.PI/3);c.beginPath();for(let t=0;t<1;t+=.01){const a=t*Math.PI*2.4,rr=t*124;c.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=10;c.stroke();}});
-  const col=new THREE.Color(color).lerp(new THREE.Color(0xffffff),.25),disc=new THREE.Mesh(new THREE.CircleGeometry(1.2,48),new THREE.MeshBasicMaterial({map:_portalTex,color:col,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false}));
-  const glow=new THREE.Mesh(new THREE.CircleGeometry(1.2,48),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false}));glow.position.z=-.02;
-  disc.raycast=noop;g.add(glow,disc);g.userData.spin=disc;return g;}
+ if(type==='portal'){   // like the real one: a thick octagon frame (painted color, white by default), 4 dark corner brackets with two yellow lights each, a clear middle with one glowing dot
+  const fm=plainMat(color,{roughness:.45,emissive:color,emissiveIntensity:.22}),R=1.28,side=2*R*Math.tan(Math.PI/8)+.04;
+  for(let k=0;k<8;k++){const a=k/8*Math.PI*2;g.add(part(SG.box,fm,side,.5,.5,Math.sin(a)*R,Math.cos(a)*R,0,0,0,-a));}
+  const dk=plainMat(0x4b5563,{roughness:.6}),yl=plainMat(0xfacc15,{emissive:0xfacc15,emissiveIntensity:.6});
+  for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,cx=Math.sin(a)*(R+.02),cy=Math.cos(a)*(R+.02);g.add(part(SG.box,dk,.72,.72,.58,cx,cy,0,0,0,-a));
+   for(const d of[-.15,.15])for(const zz of[-.3,.3])g.add(part(SG.cyl,yl,.17,.06,.17,cx+Math.cos(a)*d,cy-Math.sin(a)*d,zz,Math.PI/2,0,0));}
+  const tint=new THREE.Mesh(new THREE.CircleGeometry(R-.1,8),new THREE.MeshBasicMaterial({color:0xd9f99d,transparent:true,opacity:.08,side:THREE.DoubleSide,depthWrite:false}));tint.rotation.z=Math.PI/8;tint.raycast=noop;
+  const dot=new THREE.Mesh(new THREE.SphereGeometry(.09,12,8),new THREE.MeshBasicMaterial({color:0xd9f99d}));dot.raycast=noop;
+  const halo=new THREE.Mesh(new THREE.CircleGeometry(.28,20),new THREE.MeshBasicMaterial({color:0xd9f99d,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false}));halo.raycast=noop;
+  g.add(tint,dot,halo);g.userData.spin=halo;return g;}
  if(type==='button'){g.add(part(SG.box,plainMat(0x4b5563),1,.3,1,0,-.35,0));const cap=part(SG.cyl,plainMat(color,{emissive:color,emissiveIntensity:.25}),.62,.3,.62,0,-.05,0);g.add(cap);g.userData.cap=cap;return g;}
  if(type==='switch'){g.add(part(SG.box,plainMat(color),1,.3,1,0,-.35,0));const lt=part(SG.box,plainMat(0xdc2626,{emissive:0xdc2626,emissiveIntensity:.6}),.6,.06,.6,0,-.18,0);lt.material=lt.material.clone();g.add(lt);
   const lv=new THREE.Group();lv.position.y=-.2;lv.add(part(SG.box,plainMat(0xd1d5db),.12,.6,.12,0,.3,0),part(SG.sph,plainMat(0x111111),.24,.24,.24,0,.6,0));lv.rotation.x=-.5;g.add(lv);g.userData.lever=lv;g.userData.light=lt;return g;}
