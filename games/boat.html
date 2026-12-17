@@ -451,10 +451,10 @@ const BLOCKS={
  rusted:{name:'Rusted Metal',color:0x8a4b2a,dens:0.85,hp:3,price:5,metal:1,grip:1,desc:'Old metal with lots of grip.'},
  toy:{name:'Toy Block',color:0xe53935,dens:0.25,hp:1,price:3,toy:1,desc:'A bright plastic toy brick.'},
  // ---- the Roblox Build a Boat vehicle blocks ----
- jet:{name:'Jet Engine',color:0x9ca3af,dens:0.8,hp:5,price:200,fixed:1,special:1,eng:1,pow:4,icon:'✈️',desc:'Pushes harder than any motor. Press F in a seat (or its own key), click it, or flip a linked Switch to turn it on — it stays on until you turn it off.'},
- superjet:{name:'Super Jet Engine',color:0x1f2937,dens:0.85,hp:6,price:500,fixed:1,special:1,eng:1,pow:7,icon:'🛩️',desc:'A jet engine with almost twice the push.'},
- thruster:{name:'Thruster',color:0xef4444,dens:0.7,hp:4,price:300,fixed:1,special:1,eng:1,pow:9,wob:.32,icon:'🔥',desc:'The fastest thing there is, but it wobbles all over the place. Turn it on with F (stays on). A Pilot Seat overrides the wobble while you steer.'},
- superthruster:{name:'Super Thruster',color:0x7c3aed,dens:0.75,hp:5,price:800,fixed:1,special:1,eng:1,pow:15,wob:.42,icon:'☄️',desc:'An even faster, even wilder thruster.'},
+ jet:{name:'Jet Engine',color:0x9ca3af,dens:0.8,hp:5,price:200,fixed:1,special:1,eng:1,pow:12,icon:'✈️',desc:'Flies dead straight the way it points, much faster than any motor. Press F in a seat (or its own key), click it, or flip a linked Switch to turn it on — it stays on until you turn it off.'},
+ superjet:{name:'Super Jet Engine',color:0x1f2937,dens:0.85,hp:6,price:500,fixed:1,special:1,eng:1,pow:20,icon:'🛩️',desc:'A jet engine with almost twice the push.'},
+ thruster:{name:'Thruster',color:0xef4444,dens:0.7,hp:4,price:300,fixed:1,special:1,eng:1,pow:28,wob:.32,icon:'🔥',desc:'The fastest thing there is. It pushes straight the way it points. Turn it on with F (stays on). In a Pilot Seat, W/A/S/D steer it.'},
+ superthruster:{name:'Super Thruster',color:0x7c3aed,dens:0.75,hp:5,price:800,fixed:1,special:1,eng:1,pow:45,wob:.42,icon:'☄️',desc:'An even faster thruster.'},
  carseat:{name:'Car Seat',color:0x2563eb,dens:0.5,hp:3,price:40,fixed:1,special:1,seat:1,car:1,icon:'🚗',desc:'A seat with a steering wheel: W/S drive the wheels, A/D steer Wheels, Monster Wheels and Servos.'},
  wheelc:{name:'Classic Wheel',color:0xfacc15,dens:0.6,hp:4,price:30,fixed:1,special:1,wheel:1,icon:'⚪',desc:'Rolls the way it points when it touches the ground (W/S). It never steers.'},
  wheel:{name:'Wheel',color:0x9ca3af,dens:0.6,hp:5,price:60,fixed:1,special:1,wheel:1,steer:1,icon:'🛞',desc:'Rolls the way it points (W/S). Front Wheels turn the way you steer (A/D from a Car Seat), Back Wheels turn the other way.'},
@@ -1224,7 +1224,7 @@ class Structure{
  forces(h){
   const F=this.F.set(0,-G*this.mass,0),T=this.T.set(0,0,0),q=this.quat;const e=_m4.makeRotationFromQuaternion(q).elements;
   const a10=Math.abs(e[1]),a11=Math.abs(e[5]),a12=Math.abs(e[9]);
-  const FD=this.fam||this,drive=!!FD.driver,thr=drive?FD.throttle:0;let sub=0,motors=0,wetM=0,engines=0,wg=0,engF=0;
+  const FD=this.fam||this,drive=!!FD.driver,thr=drive?FD.throttle:0;let sub=0,motors=0,wetM=0,engines=0,wg=0,engF=0;const engDir=_ed.set(0,0,0);
   const DSb=drive?FD.driverSeat:null,pil=!!(DSb&&BLOCKS[DSb.type]&&BLOCKS[DSb.type].pilot&&DSb.struct&&!DSb.struct.removed),DSs=pil?DSb.struct:null,pOv=pil&&((DSs.steer||0)!==0||(DSs.pitch||0)!==0);   // (pOv: steering a Pilot Seat right now)const tNow=performance.now()/1000;
   const nb=this.nOn||0,balOn=nb>0;let balF=0;   // (nb = balloons that are out)
   if(balOn){waterInfo(this.pos.x,this.pos.z,_w);const alt=this.pos.y-_w.level,pw=this.lift||nb,cap=pw*BALLOON_CAP,ratio=cap/this.mass;
@@ -1237,32 +1237,36 @@ class Structure{
    if(f>0){_f.y+=b.vol*f*G*(bx&&bx.bu!=null?(bx.bu<.001?0:bx.bu):1);_v.crossVectors(this.angVel,_r).add(this.vel);_v.x-=_w.fx;_v.z-=_w.fz;const A=b.area*f,sp=Math.hypot(_v.x,_v.z);
     _f.x-=A*(.35*_v.x+.035*_v.x*sp);_f.z-=A*(.35*_v.z+.035*_v.z*sp);_f.y-=A*(2.2*Math.sqrt(Math.max(1,bx&&bx.bu||1))*_v.y+.12*_v.y*Math.abs(_v.y));sub+=f*b.vol;}
    if(balF&&b.type==='balloon'&&b.on)_f.y+=balF*balPow(b);/* (a bigger balloon pulls harder) */
-   const md=BLOCKS[b.type],bnd=!!(bx&&(bx.key||bx.src||bx.st)),bt=md.eng?(b.eon||(this.owner==='bot'&&thr>0)?1:0):md.motor?(bnd||pil?(b.eon?1:0):(thr!==0?thr:b.eon?1:0)):bx&&(bx.key||bx.src)?(b.act?1:0):thr;if(bt>0&&md.eng){let wx=0,wy=0;if(md.wob){const sd=((b.nid||0)%97)*1.37;wx=(Math.sin(tNow*2.3+sd)+.6*Math.sin(tNow*5.7+sd*2.1))*md.wob;wy=(Math.sin(tNow*1.9+sd*3.3)+.6*Math.sin(tNow*4.9+sd*.7))*md.wob;}
-    if(pOv)engF+=MOTOR_F*md.pow*bt;else{_d.set(wx,wy,-1).normalize().applyQuaternion(b.quat).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*bt);F.add(_d);_t.crossVectors(_r,_d);T.addScaledVector(_t,.35);}engines++;}   /* (an engine off-centre only turns the boat a little, so it stays drivable) */
+   const md=BLOCKS[b.type],bnd=!!(bx&&(bx.key||bx.src||bx.st)),bt=md.eng?(b.eon||(this.owner==='bot'&&thr>0)?1:0):md.motor?(bnd||pil?(b.eon?1:0):(thr!==0?thr:b.eon?1:0)):bx&&(bx.key||bx.src)?(b.act?1:0):thr;if(bt>0&&md.eng){
+    if(pOv)engF+=MOTOR_F*md.pow*bt;else{_d.set(0,0,-1).applyQuaternion(b.quat).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*bt);F.add(_d);engDir.add(_d);}engines++;}   /* (🚀 jets and thrusters push dead straight along the way they point: no wobble, no spin from being off-centre) */
    if(md.wheel){wheelForce(this,b,md,_r,q,_f);if(b.wGr)wg++;}
    if(md.motor){motors++;if(bt!==0){const pr=md.prop||[0,0,0];_e3.set(pr[0],pr[1],pr[2]).applyQuaternion(b.quat).applyQuaternion(q).add(_r).add(this.pos);waterInfo(_e3.x,_e3.z,_w2);   // (where the propeller is)
-    if(_e3.y<_w2.level+.25){_d.copy(b.fwd).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*bt);_f.add(_d);wetM++;}}}
+    if(_e3.y<_w2.level+.25||balOn){_d.copy(b.fwd).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*bt);_f.add(_d);wetM++;}}}
    if(_f.x||_f.y||_f.z){F.add(_f);_t.crossVectors(_r,_f);T.add(_t);}
   }
   if(drive&&this.driverSeat){const inW=sub>.001;_d.copy(this.driverSeat.fwd).applyQuaternion(q);
    if(motors===0&&engines===0&&inW&&thr!==0){_d.y=0;if(_d.lengthSq()>1e-4){_d.normalize().multiplyScalar(this.mass*1.2*thr);F.add(_d);}}   // (a slow paddle: add motors to really move)
    const pilot=!!BLOCKS[this.driverSeat.type].pilot;
-   if(inW||wetM>0||balOn||pilot){_up.set(0,1,0);if(pilot)_up.applyQuaternion(this.driverSeat.quat);_up.applyQuaternion(q);const yr=this.angVel.dot(_up),target=-this.steer*(pilot?1.5:1.4),Iy=pilot?Math.max(this.Iloc.x,this.Iloc.y,this.Iloc.z):this.Iloc.y;T.addScaledVector(_up,clamp(Iy*(target-yr)*(pilot?6:3),-Iy*(pilot?26:8),Iy*(pilot?26:8)));}
+   if(inW||wetM>0||balOn||pilot){_up.set(0,1,0);if(pilot)_up.applyQuaternion(this.driverSeat.quat);_up.applyQuaternion(q);const yr=this.angVel.dot(_up),target=-this.steer*(pilot?1.5:1.4),Iy=pilot?Math.max(this.Iloc.x,this.Iloc.y,this.Iloc.z):this.Iloc.y;T.addScaledVector(_up,clamp(Iy*(target-yr)*(pilot?10:3),-Iy*(pilot?70:8),Iy*(pilot?70:8)));}
    if(pilot){   // 🕹️ nose up / down around the seat's sideways axis, and keep the wings level
     _e2.set(1,0,0).applyQuaternion(this.driverSeat.quat).applyQuaternion(q);const pr=this.angVel.dot(_e2),Ip=(this.Iloc.x+this.Iloc.z)/2;
-    T.addScaledVector(_e2,clamp(Ip*((this.pitch||0)*1.3-pr)*6,-Ip*26,Ip*26));
+    T.addScaledVector(_e2,clamp(Ip*((this.pitch||0)*1.3-pr)*10,-Ip*70,Ip*70));
     if(!this.pitch){_up.set(0,1,0).applyQuaternion(q);_d.crossVectors(_up,UP);const fw=_e3.set(0,0,-1).applyQuaternion(this.driverSeat.quat).applyQuaternion(q);T.addScaledVector(fw,fw.dot(_d)*Ip*10);}}}   // (keep the wings level, unless you're tipping it on purpose)
   if(drive&&this.driverSeat&&BLOCKS[this.driverSeat.type].car){let n=wg;if(this.subs)for(const k of this.subs)if(!k.removed)n+=k._wg||0;
    if(n>=2){const fm=this.fam?this.fam._fm:this.mass,K=fm*G*12,Ih=(this.Iloc.x+this.Iloc.z)/2;_up.set(0,1,0).applyQuaternion(q);_d.crossVectors(_up,UP);T.addScaledVector(_d,K);   /* (lean back up: as strong as the car is heavy) */
     _e2.copy(this.angVel).addScaledVector(_up,-this.angVel.dot(_up));T.addScaledVector(_e2,-1.4*Math.sqrt(K*Ih));}}   /* (and stop rocking) */
   if(pOv&&engF>0){_e2.copy(DSb.fwd).applyQuaternion(DSs.quat).normalize();F.addScaledVector(_e2,engF);   // 🕹️ steering a Pilot Seat: all the engine push goes where the seat faces
    const sp=this.vel.length();_v.copy(_e2).multiplyScalar(sp).sub(this.vel);F.addScaledVector(_v,this.mass*5);F.y+=G*this.mass*(1-Math.min(1,this.subRatio*3));}   // (turn the speed you have toward the front, and don't sag)
-  if(engines>0&&sub<.001){const sp=this.vel.length();F.addScaledVector(this.vel,-this.mass*.004*sp);}   // (air drag: engines get a top speed)
-  if(balOn&&sub<.001){F.x-=this.vel.x*this.mass*.6;F.z-=this.vel.z*this.mass*.6;}
+  if((engines>0||wetM>0)&&sub<.001){const sp=this.vel.length();F.addScaledVector(this.vel,-this.mass*.0016*sp);}   // (air drag: engines and motors get a top speed)
+  if(balOn&&sub<.001&&engines===0&&wetM===0){F.x-=this.vel.x*this.mass*.6;F.z-=this.vel.z*this.mass*.6;}   // (balloons float you to a stop, unless something is pushing you)
+  if(engines>0&&!pOv&&engDir.lengthSq()>1e-6){   // 🚀 fly straight: swing the speed you have round to the way the engines point, and don't sag or spin
+   engDir.normalize();const sp=this.vel.length();if(sp>.5){_v.copy(engDir).multiplyScalar(sp).sub(this.vel);F.addScaledVector(_v,this.mass*(sub<.001?4:1.5));}
+   if(sub<.001&&wg===0&&sp>2)F.y+=G*this.mass*Math.min(1,sp/12);
+   this.angVel.multiplyScalar(1/(1+h*((this.steer||this.pitch)?0:5)));}
   if(balOn){_up.set(0,1,0).applyQuaternion(q);_d.crossVectors(_up,UP);const Ih=(this.Iloc.x+this.Iloc.z)/2;T.addScaledVector(_d,Ih*14);}
   this._wg=wg;this.vel.addScaledVector(F,h/this.mass);this.invIW(T,_t);this.angVel.addScaledVector(_t,h);
   const sr=this.totalVol>0?sub/this.totalVol:0;this.subRatio=sr;
-  this.angVel.multiplyScalar(1/(1+h*((balOn?2.5:.25)+3*Math.min(1,sr*3))));this.vel.multiplyScalar(1/(1+h*.03));
+  this.angVel.multiplyScalar(1/(1+h*((balOn?2.5:.25)+3*Math.min(1,sr*3)*(pOv?.15:1))));this.vel.multiplyScalar(1/(1+h*.03));
  }
  staticContacts(){
   if(this.nSk)for(const b of this.blocks){if(!(b.x&&b.x.sk)||BLOCKS[b.type].ghost)continue;   // 🧱 solid water: the surface is a floor for these blocks, exactly like land
@@ -1280,7 +1284,7 @@ class Structure{
   this.pos.addScaledVector(this.vel,h);const w=this.angVel;_qa.set(w.x*h*.5,w.y*h*.5,w.z*h*.5,0).multiply(this.quat);
   this.quat.set(this.quat.x+_qa.x,this.quat.y+_qa.y,this.quat.z+_qa.z,this.quat.w+_qa.w).normalize();this.updateMat();}
 }
-const _w2={level:0,fx:0,fz:0},_ra=new V3(),_rb=new V3(),_va=new V3(),_vb=new V3(),_k1=new V3(),_k2=new V3(),_tn=new V3(),_J=new V3();
+const _ed=new V3(),_w2={level:0,fx:0,fz:0},_ra=new V3(),_rb=new V3(),_va=new V3(),_vb=new V3(),_k1=new V3(),_k2=new V3(),_tn=new V3(),_J=new V3();
 function effMass(S,r,n){if(!S||!S.dynamic)return 0;_k1.crossVectors(r,n);S.invIW(_k1,_k2);_k1.crossVectors(_k2,r);return 1/S.mass+n.dot(_k1);}
 // 🛞 one wheel's push and grip (see PART 26). r = from the boat's centre to the wheel (world), f = this block's force.
 const _wc=new V3(),_wp=new V3(),_wf=new V3(),_wl=new V3(),_wv=new V3(),_wq=new Q(),_wsq=new Q(),_wn=[],_wres={n:new V3(),d:0},_ww={level:0,fx:0,fz:0};

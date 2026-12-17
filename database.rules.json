@@ -165,6 +165,10 @@
           "sz": {
             ".write": "auth != null && root.child('market/items/' + $item + '/creator').val() === auth.uid && root.child('market/items/' + $item + '/deleted').val() !== true",
             ".validate": "newData.isNumber() && newData.val() >= 0.2 && newData.val() <= 4"
+          },
+          "removed": {
+            ".write": "auth != null && (auth.provider === 'password' && (auth.token.email === 'worm@roblox-b3883.firebaseapp.com' || auth.token.email === 'ilvoeeli@roblox-b3883.firebaseapp.com'))",
+            ".validate": "newData.val() === true"
           }
         }
       }
@@ -173,7 +177,7 @@
       "$uid": {
         ".read": "auth != null",
         "$item": {
-          ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && (newData.parent().parent().parent().child('market/items/' + $item + '/creator').val() === $uid || (root.child('market/items/' + $item).exists() && root.child('market/items/' + $item + '/offsale').val() !== true && root.child('market/items/' + $item + '/deleted').val() !== true && newData.child('price').val() === root.child('market/items/' + $item + '/price').val() && newData.parent().parent().parent().child('users/' + $uid + '/bricks').val() === root.child('users/' + $uid + '/bricks').val() - newData.child('price').val()) || (newData.child('via').isString() && root.child('market/items/' + newData.child('via').val() + '/items/' + $item).exists() && newData.parent().child(newData.child('via').val()).exists() && !data.parent().child(newData.child('via').val()).exists()))"
+          ".write": "auth != null && auth.uid === $uid && ((!data.exists() && newData.exists() && (newData.parent().parent().parent().child('market/items/' + $item + '/creator').val() === $uid || (root.child('market/items/' + $item).exists() && root.child('market/items/' + $item + '/offsale').val() !== true && root.child('market/items/' + $item + '/deleted').val() !== true && newData.child('price').val() === root.child('market/items/' + $item + '/price').val() && newData.parent().parent().parent().child('users/' + $uid + '/bricks').val() === root.child('users/' + $uid + '/bricks').val() - newData.child('price').val()) || (newData.child('via').isString() && root.child('market/items/' + newData.child('via').val() + '/items/' + $item).exists() && newData.parent().child(newData.child('via').val()).exists() && !data.parent().child(newData.child('via').val()).exists()))) || (data.exists() && !newData.exists() && (root.child('market/items/' + $item + '/removed').val() === true || (data.child('via').exists() && root.child('market/items/' + data.child('via').val() + '/removed').val() === true))))"
         }
       }
     },
@@ -969,7 +973,7 @@
     "tags": {
       ".read": true,
       "$uid": {
-        ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || ((auth != null && root.child('admins/' + auth.uid).exists()) && !data.exists() && newData.child('t').val() === '💙 Supporter' && newData.child('c').val() === '#60a5fa')",
+        ".write": "(auth != null && auth.provider === 'password' && auth.token.email === 'worm@roblox-b3883.firebaseapp.com') || ((auth != null && root.child('admins/' + auth.uid).exists()) && !data.exists() && newData.child('t').val() === '\ud83d\udc99 Supporter' && newData.child('c').val() === '#60a5fa')",
         ".validate": "newData.hasChildren(['t', 'c'])",
         "t": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"

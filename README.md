@@ -598,6 +598,15 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.88: Straight jets, air motors, admin marketplace removal
+
+- **Engines** (`forces()` in `games/boat.html`): jets and thrusters push along their own facing with no wobble and no spin from being off-centre, and the boat's velocity is swung round to that direction so it flies straight. Power raised (`pow` 12 / 20 / 28 / 45; `MOTOR_F` is 75). Air drag is quadratic (top speed). Turning engines on in a Pilot Seat while steering still sends all the push along the seat's front.
+- **Motors** push when their propeller is in water **or** balloons are out. The balloon air brake only works when nothing is pushing.
+- **Pilot Seat** rotation torque is stronger and water damping is reduced while you steer, so W/A/S/D rotate in any situation.
+- **Marketplace removal** (`js/market.js`): the admin button on an item sets `removed`, `deleted`, `offsale`. Each owner's browser then (`takeBackRemoved`) deletes its own inventory entry, adds back the price paid (items that came inside a bundle are refunded with the bundle), and takes the item off the avatar. Creators keep what they already earned.
+- **`database.rules.json` CHANGED:** new `market/items/$item/removed` (only worm / ilvoeeli), and an owner may delete their own `inventory` entry when the item is `removed`. Re-deploy the rules (the GitHub deploy does it; if you paste by hand, paste the whole file).
+- Packed game limit raised from 25 MB to 40 MB (`MAX_CHARS` in `js/filegame.js`, and in `cloudflare-publisher/worker.js`).
+
 ## v3.87: Publisher Worker (set up, not live yet), bigger uploads, Tycoon floor batches
 
 Worm's own changes, brought in from his upload:

@@ -73,7 +73,7 @@ async function stage(body, uid, env) {
   if (body.creatorUid !== uid) throw new Error("You can only save your own game.");
   const html = body.html;
   if (typeof html !== "string" || !html.trim()) throw new Error("The HTML game file is empty.");
-  if (html.length > 25_000_000) throw new Error("This game is too large for the publisher. Keep it under 25 MB.");
+  if (html.length > 40_000_000) throw new Error("This game is too large for the publisher. Keep it under 40 MB.");
   const base = String(env.NEOCITIES_SITE_URL || "").replace(/\/$/, "");
   if (!/^https:\/\//.test(base)) throw new Error("Set NEOCITIES_SITE_URL to your https Neocities site URL.");
   const path = `games/drafts/${uid}/${id}.html`;
@@ -86,7 +86,7 @@ async function publish(body, uid, env) {
   if (body.creatorUid !== uid) throw new Error("You can only publish your own game.");
   const html = body.html;
   if (typeof html !== "string" || !html.trim()) throw new Error("The HTML game file is empty.");
-  if (html.length > 25_000_000) throw new Error("This game is too large for the publisher. Keep it under 25 MB.");
+  if (html.length > 40_000_000) throw new Error("This game is too large for the publisher. Keep it under 40 MB.");
   const title = String(body.title || "Untitled game").replace(/[<>\u0000-\u001f]/g, "").slice(0, 50);
   const desc = String(body.desc || "").replace(/[<>\u0000-\u001f]/g, "").slice(0, 400);
   const creatorName = String(body.creatorName || "Player").replace(/[<>\u0000-\u001f]/g, "").slice(0, 20);

@@ -35,7 +35,7 @@ export const M = { items: {}, inv: {}, tab: "all", sort: "new", tryOn: true, q: 
 
 export function initMarket(hooks) {
   H = hooks;
-  onValue(ref(db, "market/items"), s => { M.items = s.val() || {}; copyIndex = null; H.refresh(); if (H.state.modal?.type === "create") refreshPreview(); endOldSales(); }, H.dbProblem);
+  onValue(ref(db, "market/items"), s => { M.items = s.val() || {}; copyIndex = null; H.refresh(); takeBackRemoved(); if (H.state.modal?.type === "create") refreshPreview(); endOldSales(); }, H.dbProblem);
   document.addEventListener("click", onClick);
   // clicking anywhere else closes the Filter box
   document.addEventListener("click", e => { if (M.filterOpen && !e.target.closest(".mk-filter-wrap")) { M.filterOpen = false; H.refresh(); } });
@@ -66,7 +66,7 @@ export function watchInventory(user, profile) {
   M.inv = {};
   watchEarnings(user, profile);
   if (!user) return;
-  invUnsub = onValue(ref(db, `inventory/${user.uid}`), s => { M.inv = s.val() || {}; H.refresh(); }, H.dbProblem);
+  invUnsub = onValue(ref(db, `inventory/${user.uid}`), s => { M.inv = s.val() || {}; H.refresh(); takeBackRemoved(); }, H.dbProblem);
 }
 
 // ---------- helpers ----------
@@ -393,7 +393,7 @@ function drawItem() {
       ? `<button class="play-btn" data-mk-wear="${esc(id)}">Wear this look</button>`
       : wearing ? `<button class="play-btn mk-gray" data-mk-unwear="${ACC(it.type) ? "acc:" + esc(id) : it.type}">Take off</button>`
         : `<button class="play-btn" data-mk-wear="${esc(id)}">Wear</button>`;
-  } else if (it.deleted) action = `<button class="play-btn mk-gray" disabled>Removed by creator</button>`;
+  } else if (it.deleted) action = `<button class="play-btn mk-gray" disabled>${it.removed ? "Removed from the Marketplace" : "Removed by creator"}</button>`;
   else if (it.offsale) action = `<button class="play-btn mk-gray" disabled>Off sale</button>`;
   else action = `<button class="play-btn mk-buy" data-mk-buy="${esc(id)}">${salePrice(it) > 0 ? `Buy for ${ICON.brick} ${fmtNum(salePrice(it))}` : "Get for free"}</button>`;
   const disc = discountOf(it);
@@ -419,6 +419,8 @@ function drawItem() {
         <div class="stat"><b>${it.t ? new Date(it.t).toLocaleDateString() : "--"}</b><span>Created</span></div>
       </div>
       ${isDiscounter() && !it.deleted && (it.price || 0) > 0 ? discountForm(id, it, disc) : ""}
+      ${isDiscounter() && !it.deleted ? `<div class="mk-owner-btns"><button class="btn btn-sm mk-del ${adminRmArm === id ? "armed" : ""}" data-mk-adminrm="${esc(id)}">${adminRmArm === id ? "Click again: remove it and refund owners" : "Admin: remove from Marketplace"}</button></div>
+        ${adminRmArm === id ? `<p class="mk-note">${(it.sales || 0) > 0 ? `${fmtNum(it.sales)} ${it.sales === 1 ? "person owns" : "people own"} this. It's taken away from them and each gets back what they paid.` : "Nobody owns this, so it just disappears."}</p>` : ""}` : ""}
       ${mine && !it.deleted ? `<form class="mk-price-edit" data-price-form="${esc(id)}">
         <label for="mk-new-price">Price</label>
         <span class="mk-price-input">${ICON.brick}<input id="mk-new-price" name="price" type="number" min="0" step="1" value="${it.price || 0}" required></span>
@@ -565,6 +567,55 @@ async function deleteItem(id) {
     const av = fixA(H.state.profile.avatar);
     if (av[it.type]?.id === id) { delete av[it.type]; saveAvatar(av); }
   } catch (e) { H.dbProblem(e); toast("Couldn't delete it.", "err"); }
+}
+
+// ---------- admin removal ----------
+// An admin can remove any item from the Marketplace for good. Everyone who owns it loses it and gets back what they paid.
+// (Each player's own browser does their part the next time they're online, because only you can change your own inventory and Bricks.)
+let adminRmArm = null;
+async function adminRemove(id) {
+  if (!isDiscounter()) return;
+  if (adminRmArm !== id) { adminRmArm = id; return drawItem(); }
+  adminRmArm = null;
+  const it = M.items[id];
+  if (!it) return;
+  try {
+    await update(ref(db, `market/items/${id}`), { removed: true, deleted: true, offsale: true });
+    H.closeModal();
+    toast(`Removed ${esc(it.name)}. Owners will be refunded.`);
+  } catch (e) { H.dbProblem(e); toast("Couldn't remove it. The new database rules may not be live yet.", "err"); }
+}
+const refunding = new Set();
+async function takeBackRemoved() {
+  const S = H.state, uid = S.user?.uid;
+  if (!uid || S.user.isAnonymous) return;
+  const gone = Object.entries(M.inv).filter(([id, e]) => !refunding.has(id) && (M.items[id]?.removed || (e && e.via && M.items[e.via]?.removed)));
+  if (!gone.length) return;
+  gone.forEach(([id]) => refunding.add(id));
+  try {
+    const up = {};
+    let refund = 0;
+    const names = [];
+    for (const [id, e] of gone) {
+      up[`inventory/${uid}/${id}`] = null;
+      if (!e.via) refund += Math.max(0, Number(e.price) || 0);   // (items that came free inside a bundle are refunded with the bundle)
+      names.push(M.items[id]?.name || M.items[e.via]?.name || "an item");
+    }
+    if (refund > 0) {
+      const bricks = (await get(ref(db, `users/${uid}/bricks`))).val() || 0;
+      up[`users/${uid}/bricks`] = bricks + refund;
+    }
+    await update(ref(db), up);
+    // take them off your avatar too
+    const av = fixA(S.profile?.avatar);
+    let changed = false;
+    for (const [id] of gone) {
+      for (const k of Object.keys(ITEM_TYPES)) if (av[k]?.id === id) { delete av[k]; changed = true; }
+      if ((av.gear || []).includes(accKey(id))) { av.gear = av.gear.filter(g => g !== accKey(id)); changed = true; }
+    }
+    if (changed) saveAvatar(av);
+    toast(`🛒 ${names.map(esc).join(", ")} ${names.length === 1 ? "was" : "were"} removed from the Marketplace.${refund > 0 ? ` You got ${fmtNum(refund)} ${SITE.currency} back.` : ""}`, "ok");
+  } catch (e) { H.dbProblem(e); gone.forEach(([id]) => refunding.delete(id)); }
 }
 
 // ---------- discounts (owner accounts only) ----------
@@ -916,7 +967,7 @@ async function saveEdit(id) {
 
 // ---------- clicks ----------
 function onClick(e) {
-  const tEl = e.target.closest("[data-item],[data-mk-unfilter],[data-mk],[data-mk-tab],[data-mk-buy],[data-mk-wear],[data-mk-unwear],[data-mk-sale],[data-mk-del],[data-mk-edit],[data-mk-undisc],[data-mk-off],[data-mk-offbuy],[data-mk-anim]");
+  const tEl = e.target.closest("[data-item],[data-mk-unfilter],[data-mk],[data-mk-tab],[data-mk-buy],[data-mk-wear],[data-mk-unwear],[data-mk-sale],[data-mk-del],[data-mk-adminrm],[data-mk-edit],[data-mk-undisc],[data-mk-off],[data-mk-offbuy],[data-mk-anim]");
   if (!tEl) return;
   const d = tEl.dataset;
   if (d.mkOff) return openOfficial(d.mkOff);
@@ -938,6 +989,7 @@ function onClick(e) {
   if (d.mkUnwear) return unwear(d.mkUnwear);
   if (d.mkSale) return toggleSale(d.mkSale);
   if (d.mkDel) return deleteItem(d.mkDel);
+  if (d.mkAdminrm) return adminRemove(d.mkAdminrm);
   if (d.mkEdit) return openCreate(d.mkEdit);
   if (d.mkUndisc) return endDiscount(d.mkUndisc);
   if (d.mk === "create") return openCreate();

@@ -16,7 +16,7 @@
 // Scratch projects play with TurboWarp's player (vendor/scaffolding-min.js, MPL-2.0).
 import { unzipSync } from "../vendor/fflate.js";
 
-export const MAX_CHARS = 25_000_000;         // Conservative Worker-memory cap; much larger than the old 9 MB limit
+export const MAX_CHARS = 40_000_000;         // Conservative Worker-memory cap; much larger than the old 9 MB limit
 const SCAFFOLD = new URL("../vendor/scaffolding-min.js", import.meta.url).href;
 export const KIND_LABEL = { html: "HTML game", sb3: "Scratch game" };
 

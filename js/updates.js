@@ -11,6 +11,16 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.88", date: "2026-12-17", title: "Boat: jets that fly straight, motors in the air, admin marketplace removal",
+    changes: [
+      "🚀 Jet Engines and Thrusters now push dead straight the way they point: no more wobbling or circling. They are also a lot faster (Jet 3x, Super Jet about 3x, Thruster 3x, Super Thruster 3x).",
+      "🎈 Motors keep pushing while balloons hold your boat in the air, and balloons no longer slow you down while something is pushing.",
+      "🕹️ Pilot Seat: W/A/S/D always rotate it, on land, in water and in the air, with or without engines, even sitting still. Rotation is stronger in water.",
+      "🛒 Admins can remove an item from the Marketplace. Everyone who owns it loses it and gets back what they paid (done the next time they are online). This needs the new database rules.",
+      "📤 Packed games can now be up to 40 MB (a 23 MB zip becomes about 31 MB once packed, which was over the old limit).",
+    ],
+  },
+  {
     v: "3.87", date: "2026-12-17", title: "Game publishing (getting ready) and bigger uploads",
     changes: [
       "📤 Studio can publish HTML and ZIP games straight onto the site (this turns on once the Publisher Worker is set up). Published games show on the home page.",
