@@ -11,6 +11,15 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.89", date: "2026-12-17", title: "Brick Tycoon and Orbit Idle: Brick glitches fixed, Orbit slowed down",
+    changes: [
+      "♻️ Brick Factory Tycoon: a rebirth used to pay 50 x your rebirth count in Bricks, with no end. It now pays 50, 100, 150, then 100 each up to rebirth 25, then 20.",
+      "♻️ Brick Factory Tycoon: the Crank counted your rebirth bonus twice, so it paid far too much after rebirths. Fixed. Rebirthing can't fire twice from one click any more, and the Bricks are paid after the save.",
+      "🪐 Orbit Idle is much slower now: planets are a bit slower, upgrades and unlocks cost more, Nova Stars give +10% (was +25%) and every Nova Star doubles what the next supernova needs. Solar Flare is x2 with a 25 second recharge, and offline earnings are a quarter speed for up to 4 hours.",
+      "🪐 Orbit Idle: the outer-ring bonus now slows down as laps pile up (it used to grow forever), and Bricks from supernovas and milestones are limited so they can't be farmed.",
+    ],
+  },
+  {
     v: "3.88", date: "2026-12-17", title: "Boat: jets that fly straight, motors in the air, admin marketplace removal",
     changes: [
       "🚀 Jet Engines and Thrusters now push dead straight the way they point: no more wobbling or circling. They are also a lot faster (Jet 3x, Super Jet about 3x, Thruster 3x, Super Thruster 3x).",

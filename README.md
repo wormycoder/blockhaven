@@ -598,6 +598,12 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.89: Brick glitches, slower Orbit Idle
+
+- **Brick Factory Tycoon** (`games/tycoon.html`): `rebirthBricks(n)` replaces `50 * rebirths` (50 / 100 / 150, then 100 up to rebirth 25, then 20). `crankValue()` no longer multiplies by the rebirth bonus again (`income()` already has it). A rebirth click is locked for 1.5 s, and the Bricks are paid after `save()`.
+- **Orbit Idle** (`games/orbit.html`): `baseSpeed` 0.4, `unlockCost` 120 x 45^(k-1), speed cost x1.8 per level, value cost x2.3, speed +15% per level, value x1.9, outer-ring bonus `1 + 0.1*log10(1+laps)`, `NOVA_BONUS` 0.1, `novaNeed()` doubles per Nova Star, flare x2 / 25 s recharge, offline 25% for 4 h. Supernova Bricks only for the first 25 Nova Stars (max 20 each); milestone Bricks up to 1e24. A perfect-play simulation: first supernova about 4 min before, about 22 min now.
+- `database.rules.json`: not changed.
+
 ## v3.88: Straight jets, air motors, admin marketplace removal
 
 - **Engines** (`forces()` in `games/boat.html`): jets and thrusters push along their own facing with no wobble and no spin from being off-centre, and the boat's velocity is swung round to that direction so it flies straight. Power raised (`pow` 12 / 20 / 28 / 45; `MOTOR_F` is 75). Air drag is quadratic (top speed). Turning engines on in a Pilot Seat while steering still sends all the push along the seat's front.

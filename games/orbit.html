@@ -58,11 +58,11 @@
 //    lap is worth far more.
 //  - REVOLUTION BONUS: every lap a ring finishes makes the ring INSIDE it 1% stronger (for this run). So
 //    unlocking outer rings speeds up everything inside them: that's the "revolution" part.
-//  - Upgrades per ring: Speed (+25% laps per second) and Value (×2 stardust per lap).
-//  - ☀️ Solar Flare: click the sun → every planet goes 3× faster for 4 seconds (then it recharges).
+//  - Upgrades per ring: Speed (+15% laps per second) and Value (×1.9 stardust per lap).
+//  - ☀️ Solar Flare: click the sun → every planet goes 2× faster for 4 seconds (25 second recharge) (then it recharges).
 //  - 💥 SUPERNOVA: once you've made 10 million stardust in a run, you can blow it all up for Nova Stars.
-//    Each Nova Star makes everything earn +25% forever. Then you start again, faster.
-//  - While you're away it keeps earning (half speed, up to 8 hours).
+//    Each Nova Star makes everything earn +10% forever, and the next supernova needs twice as much. Then you start again, faster.
+//  - While you're away it keeps earning (quarter speed, up to 4 hours).
 import { startGame, submitScore, reward, mountLeaderboard, toast, esc, G, hasPass, loadSave, writeSave } from "../js/game-common.js";
 import * as THREE from "three";
 import { tuneRenderer } from "../js/gfx.js";
@@ -75,6 +75,8 @@ const RINGS = [
   { n: "Pluto", c: "#e879f9" }, { n: "Nova Prime", c: "#ffffff" },
 ];
 const NOVA_AT = 1e7;
+const NOVA_BONUS = 0.1;   // each Nova Star: +10% forever (it was +25%)
+const novaNeed = () => NOVA_AT * Math.pow(2, Math.min(S?.novas || 0, 60));   // every Nova Star you own doubles what the next supernova needs
 // numbers: 1,234 → 1.23K → … → 1.23e45
 const SUF = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"];
 function fmt(n) {
@@ -85,18 +87,19 @@ function fmt(n) {
   return n.toExponential(2).replace("e+", "e");
 }
 // the numbers for ring k (0 = innermost)
-const baseSpeed = k => 0.55 / Math.pow(k + 1, 0.9);          // laps per second at level 0
+const baseSpeed = k => 0.4 / Math.pow(k + 1, 0.9);          // laps per second at level 0
 const baseValue = k => Math.pow(6, k) * (k + 1);              // stardust per lap at level 0
-const unlockCost = k => (k === 0 ? 0 : 40 * Math.pow(30, k - 1));
-const speedCost = (k, l) => 12 * Math.pow(5, k) * Math.pow(1.55, l);
-const valueCost = (k, l) => 20 * Math.pow(5, k) * Math.pow(1.85, l);
+const unlockCost = k => (k === 0 ? 0 : 120 * Math.pow(45, k - 1));
+const speedCost = (k, l) => 12 * Math.pow(5, k) * Math.pow(1.8, l);
+const valueCost = (k, l) => 20 * Math.pow(5, k) * Math.pow(2.3, l);
 
 let S = null;   // the save
 const fresh = () => ({ dust: 0, run: 0, all: 0, novas: 0, rings: RINGS.map((_, k) => ({ u: k === 0, sl: 0, vl: 0, laps: 0, rev: 0 })), t: Date.now(), best: 0 });
-const globalMul = () => (1 + S.novas * 0.25) * (hasPass("dust2x") ? 2 : 1);
-const ringSpeed = (k, flare) => baseSpeed(k) * (1 + 0.25 * S.rings[k].sl) * (hasPass("fast") ? 1.5 : 1) * (flare ? 3 : 1);
-const ringValue = k => baseValue(k) * Math.pow(2, S.rings[k].vl) * (1 + 0.01 * (S.rings[k + 1]?.laps || 0)) * globalMul();
+const globalMul = () => (1 + S.novas * NOVA_BONUS) * (hasPass("dust2x") ? 2 : 1);
+const ringSpeed = (k, flare) => baseSpeed(k) * (1 + 0.15 * S.rings[k].sl) * (hasPass("fast") ? 1.5 : 1) * (flare ? 2 : 1);
+const ringValue = k => baseValue(k) * Math.pow(1.9, S.rings[k].vl) * revBonus(k) * globalMul();
 const income = (flare = false) => S.rings.reduce((a, r, k) => a + (r.u ? ringSpeed(k, flare) * ringValue(k) : 0), 0);
+const revBonus = k => 1 + 0.1 * Math.log10(1 + (S.rings[k + 1]?.laps || 0));   // (the outer ring's laps help, but with a slowing curve; it used to be +1% per lap forever)
 let buyN = 1;   // buy ×1, ×10 or max
 
 // ---------------- 3D ----------------
@@ -142,7 +145,7 @@ canvas.addEventListener("pointerdown", e => {
   if (!S) return;
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 }, camera);
-  if (ray.intersectObjects([sun, glow]).length && flareCd <= 0) { flareT = 4; flareCd = 12; sfx("powerup", 0.4); }
+  if (ray.intersectObjects([sun, glow]).length && flareCd <= 0) { flareT = 4; flareCd = 25; sfx("powerup", 0.4); }
 });
 
 // ---------------- the panel ----------------
@@ -171,15 +174,15 @@ function drawPanel() {
     }
     const s = bulk("s", k), v = bulk("v", k);
     parts.push(`<div class="oi-ring"><h4><i style="background:${r.c};color:${r.c}"></i>${r.n}<small>${fmt(st.laps)} laps</small></h4>
-      <div class="oi-stats">${ringSpeed(k).toFixed(ringSpeed(k) < 1 ? 2 : 1)} laps/s · ${fmt(ringValue(k))} per lap${S.rings[k + 1]?.laps ? ` · +${fmt(S.rings[k + 1].laps)}% from ${RINGS[k + 1].n}` : ""}</div>
+      <div class="oi-stats">${ringSpeed(k).toFixed(ringSpeed(k) < 1 ? 2 : 1)} laps/s · ${fmt(ringValue(k))} per lap${S.rings[k + 1]?.laps ? ` · +${Math.round((revBonus(k) - 1) * 100)}% from ${RINGS[k + 1].n}` : ""}</div>
       <div class="oi-btns"><button data-up="s" data-k="${k}" ${canBuy(s.total) ? "" : "disabled"}>⚡ Speed ${st.sl}${s.n > 1 ? ` (+${s.n})` : ""}<small>✦ ${fmt(s.total)}</small></button>
       <button data-up="v" data-k="${k}" ${canBuy(v.total) ? "" : "disabled"}>💎 Value ${st.vl}${v.n > 1 ? ` (+${v.n})` : ""}<small>✦ ${fmt(v.total)}</small></button></div></div>`);
   });
   const gain = novaGain();
-  parts.push(`<button class="oi-nova" data-nova ${gain > 0 ? "" : "disabled"}>💥 Supernova${S.novas ? ` · ${S.novas} ⭐ (+${S.novas * 25}%)` : ""}<small>${gain > 0 ? `Reset this run for +${gain} Nova Star${gain === 1 ? "" : "s"} (+${gain * 25}% forever)` : `Make ${fmt(NOVA_AT)} stardust in one run (${fmt(S.run)} so far)`}</small></button>`);
+  parts.push(`<button class="oi-nova" data-nova ${gain > 0 ? "" : "disabled"}>💥 Supernova${S.novas ? ` · ${S.novas} ⭐ (+${Math.round(S.novas * NOVA_BONUS * 100)}%)` : ""}<small>${gain > 0 ? `Reset this run for +${gain} Nova Star${gain === 1 ? "" : "s"} (+${Math.round(gain * NOVA_BONUS * 100)}% forever)` : `Make ${fmt(novaNeed())} stardust in one run (${fmt(S.run)} so far)`}</small></button>`);
   $("panel").innerHTML = parts.join("");
 }
-const novaGain = () => (S.run >= NOVA_AT ? Math.floor(Math.sqrt(S.run / NOVA_AT)) : 0);
+const novaGain = () => (S.run >= novaNeed() ? Math.floor(Math.sqrt(S.run / novaNeed())) : 0);
 // (pointerdown, not click: the panel redraws 4 times a second, which could swallow a slow click)
 $("panel").addEventListener("pointerdown", e => {
   const b = e.target.closest("button"); if (!b || b.disabled) return;
@@ -204,8 +207,8 @@ $("panel").addEventListener("pointerdown", e => {
     const keep = { all: S.all, novas: S.novas + g, best: S.best };
     S = { ...fresh(), ...keep };
     sfx("explosion", 0.5); boom = 1;
-    toast(`💥 SUPERNOVA! +${g} Nova Star${g === 1 ? "" : "s"}. Everything earns +${S.novas * 25}% now.`);
-    reward(Math.min(40, 5 * g), "Supernova");
+    toast(`💥 SUPERNOVA! +${g} Nova Star${g === 1 ? "" : "s"}. Everything earns +${Math.round(S.novas * NOVA_BONUS * 100)}% now.`);
+    if (S.novas <= 25) reward(Math.min(20, 5 * g), "Supernova");   // (Bricks only for your first 25 Nova Stars, so it can't be farmed)
     save(true);
   }
   drawPanel();
@@ -239,9 +242,9 @@ function loop(now) {
     });
     // milestones: every ×10 of all-time stardust from 1,000 gives Bricks
     const m = S.all >= 1000 ? Math.floor(Math.log10(S.all)) : 0;
-    if (m > S.best) { if (S.best) reward(Math.min(10, m), `${fmt(10 ** m)} stardust!`); S.best = m; }
+    if (m > S.best) { if (S.best && m <= 24) reward(Math.min(10, m), `${fmt(10 ** m)} stardust!`); S.best = m; }
     $("dust").textContent = "✦ " + fmt(S.dust);
-    $("rate").textContent = `${fmt(income(flare))} stardust / sec${flare ? " ☀️ FLARE ×3" : ""}`;
+    $("rate").textContent = `${fmt(income(flare))} stardust / sec${flare ? " ☀️ FLARE ×2" : ""}`;
     $("flare").textContent = flare ? `☀️ Solar Flare! ${flareT.toFixed(1)}s` : flareCd > 0 ? `☀️ Flare ready in ${Math.ceil(flareCd)}s` : "☀️ Click the sun for a Solar Flare!";
     if ((panelT -= dt) <= 0) { panelT = 0.25; drawPanel(); }
     if (now - lastSave > 10000) save();
@@ -278,10 +281,10 @@ startGame("orbit", async () => {
   const sv = await loadSave();
   S = { ...fresh(), ...(sv || {}) };
   S.rings = RINGS.map((_, k) => ({ ...fresh().rings[k], ...((sv?.rings || [])[k] || {}) }));
-  // away earnings: half speed, up to 8 hours
-  const away = Math.min(8 * 3600, Math.max(0, (Date.now() - (S.t || Date.now())) / 1000));
+  // away earnings: quarter speed, up to 4 hours
+  const away = Math.min(4 * 3600, Math.max(0, (Date.now() - (S.t || Date.now())) / 1000));
   if (away > 60 && income() > 0) {
-    const got = income() * away * 0.5;
+    const got = income() * away * 0.25;
     earn(got);
     toast(`🌙 While you were away (${away >= 3600 ? Math.floor(away / 3600) + "h " : ""}${Math.floor(away % 3600 / 60)}m) your planets made ✦ ${fmt(got)}!`);
   }
