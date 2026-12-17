@@ -1,0 +1,15 @@
+# Blockhaven Publisher Worker: publishes player-made HTML games to Neocities (see worker.js).
+# Deployed by .github/workflows/publisher-worker.yml. The Neocities key is a secret set by that workflow
+# from the GitHub secret "neoapi"; nothing secret lives in this file.
+name = "blockhaven-publisher"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+workers_dev = true
+
+[vars]
+# the public Firebase web key (the same one every visitor's browser already has, from js/firebase.js)
+FIREBASE_WEB_API_KEY = "AIzaSyBa82zX1Nngyyp1oKaly9m-SEpLzY64PlQ"
+# the Neocities site Blockhaven is on, and the folder inside it
+NEOCITIES_SITE_URL = "https://footfungus.neocities.org"
+ALLOWED_ORIGIN = "https://footfungus.neocities.org"
+SITE_PATH = "other/roblox"

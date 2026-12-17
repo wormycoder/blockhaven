@@ -598,6 +598,22 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.87: Publisher Worker (set up, not live yet), bigger uploads, Tycoon floor batches
+
+Worm's own changes, brought in from his upload:
+- **Publishing:** Studio's Save / Publish for HTML and ZIP games goes through the Publisher Worker (`PUBLISHER_WORKER_URL` in `js/studio-file.js`, `js/create.js`, `js/studio-files.js`; still the placeholder, so publishing stays off until it's set). Drafts go to `games/drafts/{uid}/{id}.html`, published games to `games/{id}.html`, listed in `games/catalog.json`, which `js/home.js` and `games/play.html` read (`setHostedGames` in `js/catalog.js`).
+- Size limits: uploads up to 80 MB (`studio-files.js`), packed games up to 25 MB (`MAX_CHARS` in `filegame.js`).
+- Tycoon: buy a batch of floors with the exact cost worked out first (`floorBatchPlan`).
+- Admin: reworded Economy reset card (his copy had been uploaded to the site root instead of `js/`).
+
+Fixed on the way in:
+- The Worker now lives in `cloudflare-publisher/` (kept out of the Neocities upload). Its files go inside `SITE_PATH` (`other/roblox`): before, it wrote `games/...` at the top of the Neocities site, where Blockhaven's pages never look.
+- 🔒 Published files are a wrapper page: the game is JSON text inside it and runs in a sandboxed frame without same-origin, so opening the link directly can't reach Blockhaven's logins (every page on the site shares one origin). `unwrapHosted` / `fetchHosted` in `js/filegame.js` take the game back out.
+- `play.html` (and Studio when reloading) now download a hosted game before playing it: the player needs the HTML itself, and before it only got the link, so published games wouldn't have loaded.
+- Thumbnails over 200 KB aren't put in `catalog.json` (every visitor downloads it).
+
+Deploying the Worker: Actions → "Deploy Publisher Worker" → Run workflow (uses the GitHub secrets `CLOUDFLARE_API_TOKEN` and `neoapi`; site settings are in `cloudflare-publisher/wrangler.toml`). Then put its `https://blockhaven-publisher.….workers.dev` address in the three `PUBLISHER_WORKER_URL` lines.
+
 ## v3.86: Round wheels and thin portals
 
 - Wheel blocks get contact samples on their tire (rings around the axle at three points across the tire width, `WHEEL_W`) instead of a box grid, so the ground holds them up along a line, like a real wheel. With one wheel left, a car tips onto its body.

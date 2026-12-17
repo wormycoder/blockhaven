@@ -7,7 +7,7 @@
 // You can also upload a game made somewhere else: an .html file, a .zip of an HTML game, or a Scratch .sb3.
 // Those become "file" projects ({ mode: "file", kind, file }) that open in studio-file.html (see filegame.js).
 // Each Studio cleans the data again when it opens a project, so a broken or edited file can't break the editor.
-import { db, ref, set, update, remove, push } from "./firebase.js";
+import { db, ref, set, update, remove, push, auth } from "./firebase.js";
 import { esc, toast } from "./ui.js";
 import { readUpload } from "./filegame.js";
 
@@ -23,7 +23,16 @@ async function fileProject(file) {
   return { mode: "file", kind: g.kind, title: file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 50) || "My game", desc: "", file: g, passes: [], t: Date.now() };
 }
 
-const MAX_FILE = 20 * 1024 * 1024;  // 20 MB: room for uploaded pictures and sounds
+const MAX_FILE = 80 * 1024 * 1024;  // Input ZIP/file size; packed HTML is separately capped in filegame.js.
+const PUBLISHER_WORKER_URL = "PASTE_BLOCKHAVEN_WORKER_URL_HERE";
+async function unpublishHosted(p, id, uid) {
+  if (p?.kind !== "html" || !p?.hostedUrl) return;
+  if (!PUBLISHER_WORKER_URL.startsWith("https://")) throw new Error("Set PUBLISHER_WORKER_URL in js/studio-files.js first.");
+  const token = await auth.currentUser?.getIdToken();
+  const r = await fetch(PUBLISHER_WORKER_URL.replace(/\/$/, "") + "/unpublish", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token }, body: JSON.stringify({ id, creatorUid: uid }) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data.ok) throw new Error(data.error || "Could not remove the hosted game.");
+}
 
 /** The list rows in "My Games": open, download and delete buttons for each project. */
 export function projectRows(list, describe) {
@@ -115,6 +124,7 @@ export async function projectClick(e, ctx) {
     if (!confirm(`Delete "${p.title || "Untitled game"}"?\n\n${p.pub ? "It will also be taken off the home page. " : ""}This can't be undone. Tip: download it first if you want a backup.`)) return true;
     try {
       if (p.pub) {
+        await unpublishHosted(p, id, ctx.uid);
         try { await update(ref(db), { [`ugc/games/${id}`]: null, [`ugc/maps/${id}`]: null, [`studio/${ctx.uid}/${id}`]: null }); }
         catch { await remove(ref(db, `studio/${ctx.uid}/${id}`)); }   // the public copy was already gone
       } else await remove(ref(db, `studio/${ctx.uid}/${id}`));

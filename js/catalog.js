@@ -621,6 +621,7 @@ export const GAMES = [
 
 // ---------- games made in the Studio ----------
 let userGames = [];
+let hostedGames = [];
 const placeholderThumb = svgImg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><rect width="300" height="300" fill="#2a2d35"/><rect x="90" y="120" width="120" height="70" rx="10" fill="#4f7cff"/><rect x="110" y="90" width="30" height="34" rx="6" fill="#7da2ff"/><rect x="160" y="90" width="30" height="34" rx="6" fill="#7da2ff"/></svg>`);
 const safeImg = (src, title, id) => (typeof src === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(src) ? `<img src="${src}" alt="" draggable="false">` : svgImg(gameArt("studio", { title, seed: id, square: true }), title));
 /** Turn a published Studio game (from ugc/games) into a game entry. */
@@ -644,5 +645,13 @@ export function userGame(id, m) {
 export function setUserGames(obj) {
   userGames = Object.entries(obj || {}).filter(([, m]) => m && !m.hidden).map(([id, m]) => userGame(id, m));
 }
-export const allGames = () => [...GAMES, ...userGames];
-export const gameById = id => GAMES.find(g => g.id === id) || userGames.find(g => g.id === id);
+/** Games published to Neocities by the Blockhaven Publisher Worker (games/catalog.json). */
+export function setHostedGames(list) {
+  hostedGames = (Array.isArray(list) ? list : []).filter(m => m && /^[A-Za-z0-9_-]+$/.test(m.id || "") && m.hostedUrl)
+    .map(m => userGame(m.id, { ...m, creator: m.creatorUid, t: m.added, kind: "html" }));
+}
+export const allGames = () => {
+  const ids = new Set(userGames.map(g => g.id));
+  return [...GAMES, ...userGames, ...hostedGames.filter(g => !ids.has(g.id))];
+};
+export const gameById = id => GAMES.find(g => g.id === id) || userGames.find(g => g.id === id) || hostedGames.find(g => g.id === id);

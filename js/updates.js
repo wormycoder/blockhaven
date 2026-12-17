@@ -11,6 +11,16 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.87", date: "2026-12-17", title: "Game publishing (getting ready) and bigger uploads",
+    changes: [
+      "📤 Studio can publish HTML and ZIP games straight onto the site (this turns on once the Publisher Worker is set up). Published games show on the home page.",
+      "🔒 Published games always run in a locked frame, even if someone opens their link directly, so a game can never touch anyone's account.",
+      "📦 Bigger uploads: up to 80 MB files, and games up to about 25 MB once packed.",
+      "🏭 Tycoon: buy several floors at once, with the exact cost shown first.",
+      "👑 Admin panel: clearer wording on the Economy reset card.",
+    ],
+  },
+  {
     v: "3.86", date: "2026-12-12", title: "Round wheels and thin portals",
     changes: [
       "🛞 Wheels touch the ground with their round tire now, not a flat invisible box. A car with only one wheel left tips over like it should.",

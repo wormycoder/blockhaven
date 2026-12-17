@@ -1,6 +1,6 @@
 // Creator Hub (create.html): all your experiences, the ones people invited you to build, and templates.
 // Click Edit to open one in Studio, or ⋯ to manage it (name, description, publishing, collaborators, files).
-import { db, ref, get, set, update, remove, push, onValue, watchUser, dbProblem } from "./firebase.js";
+import { db, ref, get, set, update, remove, push, onValue, watchUser, dbProblem, auth } from "./firebase.js";
 import { getMap } from "./maps.js";
 import { TEMPLATES } from "./studio-tree.js";
 import { cleanSettings } from "./engine.js";
@@ -15,6 +15,16 @@ import { initVoice } from "./voice.js";
 // 🧩 the owner (and full admins) can also edit the code of Blockhaven's own games (studio-code.html)
 let builtinOK = false, edited = {};
 
+const PUBLISHER_WORKER_URL = "PASTE_BLOCKHAVEN_WORKER_URL_HERE";
+async function unpublishHosted(p, id) {
+  if (p?.kind !== "html" || !p?.hostedUrl) return;
+  if (!PUBLISHER_WORKER_URL.startsWith("https://")) throw new Error("Set PUBLISHER_WORKER_URL in js/create.js first.");
+  const token = await auth.currentUser?.getIdToken();
+  const r = await fetch(PUBLISHER_WORKER_URL.replace(/\/$/, "") + "/unpublish", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token }, body: JSON.stringify({ id }) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data.ok) throw new Error(data.error || "Could not remove the hosted game.");
+  return data;
+}
 const $ = id => document.getElementById(id);
 $("logo").innerHTML = LOGO;
 let user = null, profile = null, tab = "mine";
@@ -160,7 +170,7 @@ async function manage(id, sec = mgSec) {
   if ($("mg-save")) $("mg-save").onclick = async () => { try { await update(ref(db, `studio/${user.uid}/${id}`), { title: $("mg-title").value.trim(), desc: $("mg-desc").value.trim() }); toast("Saved!"); } catch (e) { dbProblem(e); } };
   if ($("mg-unpub")) $("mg-unpub").onclick = async () => {
     if (!confirm("Make it private? It leaves the home page until you publish it again.")) return;
-    try { await update(ref(db), { [`ugc/games/${id}`]: null, [`ugc/maps/${id}`]: null, [`studio/${user.uid}/${id}/pub`]: null }); toast("It's private now."); } catch (e) { dbProblem(e); }
+    try { const hosted = await unpublishHosted(p, id); if (hosted?.draftUrl) await update(ref(db, `studio/${user.uid}/${id}`), { hostedUrl: hosted.draftUrl }); await update(ref(db), { [`ugc/games/${id}`]: null, [`ugc/maps/${id}`]: null, [`studio/${user.uid}/${id}/pub`]: null }); toast("It's private now."); } catch (e) { dbProblem(e); toast(e.message || "Couldn't unpublish the game.", "err"); }
   };
   if ($("mg-share")) $("mg-share").onclick = () => shareDialog({ showModal: h => showModal(h), owner: user.uid, id, me: user.uid, myName: profile?.username, title: () => p.title || "" });
   if ($("mg-dl")) $("mg-dl").onclick = () => downloadProject(p);
@@ -173,7 +183,7 @@ async function manage(id, sec = mgSec) {
   if ($("mg-del")) $("mg-del").onclick = async () => {
     if (!confirm(`Delete "${p.title || "Untitled game"}"?\n\n${p.pub ? "It also leaves the home page. " : ""}This can't be undone. Tip: download a copy first.`)) return;
     try {
-      if (p.pub) await update(ref(db), { [`ugc/games/${id}`]: null, [`ugc/maps/${id}`]: null }).catch(() => {});
+      if (p.pub) { await unpublishHosted(p, id); await update(ref(db), { [`ugc/games/${id}`]: null, [`ugc/maps/${id}`]: null }).catch(() => {}); }
       await remove(ref(db, `studio/${user.uid}/${id}`));
       hideModal(); toast("Deleted.");
     } catch (e) { dbProblem(e); toast("Couldn't delete it.", "err"); }

@@ -55,8 +55,13 @@ async function load() {
   if (!id || !/^[A-Za-z0-9_-]+$/.test(id)) return fail("That game doesn't exist.");
   try {
     const [meta, map] = await Promise.all([get(ref(db, `ugc/games/${id}`)), get(ref(db, `ugc/maps/${id}`))]);
-    if (!meta.exists() || !map.exists()) return fail("This game was removed or doesn't exist.");
-    return { game: userGame(id, meta.val()), map: map.val() };
+    if (meta.exists() && map.exists()) return { game: userGame(id, meta.val()), map: map.val() };
+    // Fallback to the Neocities manifest if the Firebase listing/map is unavailable.
+    const response = await fetch("catalog.json", { cache: "no-store" });
+    const catalog = response.ok ? await response.json() : [];
+    const entry = Array.isArray(catalog) ? catalog.find(x => x && x.id === id && x.hostedUrl) : null;
+    if (!entry) return fail("This game was removed or doesn't exist.");
+    return { game: userGame(id, { ...entry, creator: entry.creatorUid, t: entry.added, kind: "html" }), map: { kind: "html", name: `${id}.html`, hostedUrl: entry.hostedUrl } };
   } catch (e) { console.error(e); return fail("Couldn't load this game."); }
 }
 
@@ -65,7 +70,9 @@ if (loaded && (loaded.map.kind === "html" || loaded.map.kind === "sb3")) {
   // 📦 a game uploaded to Studio as an HTML page, a zip or a Scratch project: it plays in a locked frame (filegame.js)
   const { game, map } = loaded;
   startGame(game, async () => {
-    const { mountFileGame } = await import("../js/filegame.js");
+    const { mountFileGame, fetchHosted } = await import("../js/filegame.js");
+    // a game published to Neocities: download it (and take it out of its safe wrapper) so it plays in the locked frame below
+    if (map.kind === "html" && !map.html && map.hostedUrl) { map.html = await fetchHosted(map.hostedUrl); if (map.html == null) { $("loading").textContent = "Couldn't download this game. Try again in a moment."; return; } }
     document.body.classList.add("file-game");
     for (const id of ["hint", "timer", "stage", "coins", "lb", "toggle-lb"]) $(id).hidden = true;
     $("hint").style.display = "none";

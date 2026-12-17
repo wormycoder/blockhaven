@@ -16,7 +16,7 @@
 // Scratch projects play with TurboWarp's player (vendor/scaffolding-min.js, MPL-2.0).
 import { unzipSync } from "../vendor/fflate.js";
 
-export const MAX_CHARS = 9_000_000;          // biggest game we store (about 9 MB of text)
+export const MAX_CHARS = 25_000_000;         // Conservative Worker-memory cap; much larger than the old 9 MB limit
 const SCAFFOLD = new URL("../vendor/scaffolding-min.js", import.meta.url).href;
 export const KIND_LABEL = { html: "HTML game", sb3: "Scratch game" };
 
@@ -199,6 +199,18 @@ function scratchPage(b64) {
 }
 
 /** The whole page for a game (what goes into the iframe's srcdoc). */
+// A game published to Neocities by the Publisher Worker is saved as a small safe wrapper page with the real game
+// inside it as JSON text (see cloudflare-publisher/worker.js). This gets the real game back out. Older files are
+// plain HTML and come back as they are.
+export function unwrapHosted(text) {
+  const m = String(text || "").match(/<script type="application\/json" id="bh-game-src">([\s\S]*?)<\/script>/);
+  if (m) { try { const html = JSON.parse(m[1]); if (typeof html === "string") return html; } catch {} }
+  return String(text || "");
+}
+// download a published game and get its HTML (or null if it can't be fetched)
+export async function fetchHosted(url) {
+  try { const r = await fetch(url, { cache: "no-store" }); return r.ok ? unwrapHosted(await r.text()) : null; } catch { return null; }
+}
 export function gamePage(g, saved, studio = false) {
   if (g.kind === "sb3") return scratchPage(g.sb3).replace("<head>", "<head>" + helperScript(saved));
   const html = String(g.html || ""), helper = helperScript(saved);

@@ -64,6 +64,9 @@
   .ty-floor .bar { height: 8px; background: #0b0c10; border-radius: 4px; overflow: hidden; margin-top: 4px; }
   .ty-floor .bar i { display: block; height: 100%; }
   .fl-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+  .fl-buybox { background:#0f172a; border:2px solid #0891b2; border-radius:12px; padding:10px; margin:10px 0; }
+  .fl-buy-controls { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+  .fl-buy-controls input { min-width:90px; width:110px; padding:9px; border-radius:8px; border:2px solid #475569; background:#090d16; color:#fff; font-weight:800; }
   .fl-step { display: flex; gap: 8px; align-items: flex-start; background: #14151a; border: 2px solid #2a2d36; border-radius: 12px; padding: 7px 8px; opacity: .65; }
   .fl-step > b { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #334155; display: grid; place-items: center; font-size: 13px; }
   .fl-step span b { display: block; font-size: 13px; } .fl-step small { display: block; color: #cbd5e1; font-size: 11px; font-weight: 700; }
@@ -2345,7 +2348,64 @@ function vNextAt(N, D, U) {
   if (U < VFORGE.length) return { kind: "forge", n, k: U, cost: costOf({ cost: vCost.forge(n, U) }), name: `${VFORGE[U].n} (Floor ${n}, x${VFORGE[U].m})` };
   return { kind: "floor", n: n + 1, cost: costOf({ cost: vCost.floor(n + 1) }), name: `Floor ${n + 1}` };
 }
+
 const vNext = () => vNextAt(S.vfN, S.vfD, S.vfU);
+// Work out the exact cost of buying a number of complete floors, including the
+// droppers and forges that the normal pads require before the next floor.
+function floorBatchPlan(wanted) {
+  let N = S.vfN, D = S.vfD, U = S.vfU, cost = 0, builtFloors = 0, steps = 0;
+  while (builtFloors < wanted && steps++ < 2000000) {
+    const nx = vNextAt(N, D, U);
+    if (!nx) break;
+    cost = Math.min(CAP, cost + nx.cost);
+    if (nx.kind === "drop") D++;
+    else if (nx.kind === "forge") U++;
+    else { N++; D = 0; U = 0; builtFloors++; }
+  }
+  return { cost, floors: builtFloors };
+}
+function maxFloorBatch() {
+  let lo = 0, hi = 1;
+  while (hi < 100000 && floorBatchPlan(hi).floors === hi && floorBatchPlan(hi).cost <= S.cash) hi *= 2;
+  hi = Math.min(hi, 100000);
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2), p = floorBatchPlan(mid);
+    if (p.floors === mid && p.cost <= S.cash) lo = mid; else hi = mid - 1;
+  }
+  return lo;
+}
+function buyFloorBatch(wanted) {
+  const count = Math.max(1, Math.min(100000, Math.floor(+wanted || 0)));
+  const plan = floorBatchPlan(count);
+  if (plan.floors < count) { toast("Finish your first 4 floors to unlock tower buying.", "err"); return false; }
+  if (S.cash < plan.cost) { toast(`You need ${money(plan.cost - S.cash)} more to buy ${count} floors.`, "err"); return false; }
+  S.cash -= plan.cost;
+  for (let i = 0; i < count; i++) {
+    // Complete the current floor exactly as the normal pads do.
+    while (true) {
+      const nx = vNext();
+      if (!nx) break;
+      if (nx.kind === "drop") {
+        const k = rollDrop(vTop());
+        S.vfK.push(k); S.vfD = S.vfK.length; S.ldSeen[k] = 1;
+      } else if (nx.kind === "forge") {
+        S.vfU++;
+      } else {
+        if (S.vfN) {
+          S.vfM.push(mSum(S.vfK));
+          if (S.vfM.length > VF_KEEP) S.vfM.splice(0, S.vfM.length - VF_KEEP);
+        }
+        S.vfN++; S.vfD = 0; S.vfU = 0; S.vfK = [];
+        break;
+      }
+    }
+  }
+  dirty = true; rebuildMine(); goFloor(vTop()); hudT = 0;
+  checkGoals(); save();
+  toast(`🏢 Bought ${count} floor${count === 1 ? "" : "s"}!`);
+  sfx("buy");
+  return true;
+}
 const fmtTime = s => !isFinite(s) || s > 3e7 ? "a very long time" : s < 60 ? `${Math.ceil(s)} sec` : s < 3600 ? `${Math.ceil(s / 60)} min` : s < 86400 * 2 ? `${(s / 3600).toFixed(1)} hours` : `${Math.round(s / 86400)} days`;
 // Step on the pad on your top floor: buy the next thing up there.
 //   a dropper → roll a random one (luckier the higher the floor) and it appears in the next spot
@@ -2640,6 +2700,20 @@ function openPanel(which, arg) {
       rows.push(`<div class="fl-row"><span style="color:${vColor(n)}">■</span> <b>Floor ${n}</b> · droppers worth ${short(worth)} · <span style="color:#86efac">${money(floorIncome(n))}/s</span></div>`);
     }
     p.innerHTML = `<h2>🏢 Your tower ${close}</h2>
+      <div class="fl-buybox">
+        <b>🏗️ Buy floors instantly</b>
+        <p class="muted" style="margin:4px 0">Automatically buys the required droppers and forges too, using the same prices and floor income as buying everything on the pads.</p>
+        <div class="fl-buy-controls">
+          <input id="fl-buy-count" type="number" min="1" step="1" value="1" aria-label="Number of floors to buy">
+          <button class="btn btn-sm" data-fl-mult="1">1x</button>
+          <button class="btn btn-sm" data-fl-mult="2">2x</button>
+          <button class="btn btn-sm" data-fl-mult="5">5x</button>
+          <button class="btn btn-sm" data-fl-mult="25">25x</button>
+          <button class="btn btn-sm" id="fl-buy-max">Max</button>
+          <button class="btn btn-primary" id="fl-buy-go">Buy floors</button>
+        </div>
+        <small class="muted" id="fl-buy-info">Select how many new floors to build.</small>
+      </div>
       <p class="muted" style="font-weight:700;margin:0 0 8px">${S.vfN ? `<b>${T} floors</b>. ` : ""}From floor ${FIRST_VF} up you build with <b>pads on your top floor</b>, and it never ends:</p>
       <div class="fl-steps"><div class="fl-step"><b>1</b><span>🎲 <b>${VSLOTS} dropper pads</b><small>Each one gives you a random dropper. The higher the floor, the luckier you are.</small></span></div>
         <div class="fl-step"><b>2</b><span>🔥 <b>2 forge pads</b><small>The whole floor makes x${VFORGE[0].m}, then x${VFORGE[1].m}.</small></span></div>
@@ -2650,6 +2724,15 @@ function openPanel(which, arg) {
       ${S.b.floor2 ? `<h3 style="margin:10px 0 6px">🛗 Elevator</h3><div class="ty-elev">${elevatorFloors().map(k => `<button class="btn btn-sm" data-go="${k}" style="${k >= FIRST_VF ? `border:2px solid ${vColor(k)}` : ""}">${k}</button>`).join("")}</div>
         <p class="muted" style="font-weight:700;font-size:12px;margin:0">${S.vfN ? "Or step on a blue pad in your factory: it takes you straight to your top floor." : "Or step on a blue pad in your factory and press E."}</p>` : ""}`;
     p.querySelectorAll("[data-go]").forEach(b => (b.onclick = () => goFloor(+b.dataset.go)));
+    const floorCount = $("fl-buy-count"), floorInfo = $("fl-buy-info");
+    p.querySelectorAll("[data-fl-mult]").forEach(b => b.onclick = () => { floorCount.value = b.dataset.flMult; });
+    $("fl-buy-max").onclick = () => { const n = maxFloorBatch(); floorCount.value = n; floorInfo.textContent = n ? `${n} floor${n === 1 ? "" : "s"} affordable for ${money(floorBatchPlan(n).cost)}.` : "You cannot afford the next floor yet."; };
+    $("fl-buy-go").onclick = () => {
+      const n = Math.max(1, Math.min(100000, Math.floor(+floorCount.value || 1)));
+      const plan = floorBatchPlan(n);
+      floorInfo.textContent = `${n} floor${n === 1 ? "" : "s"} · total cost ${money(plan.cost)} · ${n <= maxFloorBatch() ? "Affordable" : "Not enough money"}`;
+      if (buyFloorBatch(n)) openPanel("floors");
+    };
   } else if (which === "lucky") {
     // 🎲 every random dropper, what it's worth, and your chance of getting it on your top floor
     const T = S.vfN ? vTop() : FIRST_VF, odds = dropOdds(T), tot = odds.reduce((t, [, w]) => t + w, 0);

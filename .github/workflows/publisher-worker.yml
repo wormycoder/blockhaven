@@ -1,0 +1,21 @@
+# Deploys the Blockhaven Publisher Worker (cloudflare-publisher/) to Cloudflare.
+# Uses the GitHub secrets CLOUDFLARE_API_TOKEN and neoapi (the Neocities key stays a Worker secret).
+# Manual for now: Actions tab → "Deploy Publisher Worker" → Run workflow. Once the site name in
+# cloudflare-publisher/wrangler.toml is confirmed, add a push trigger on "cloudflare-publisher/**".
+name: Deploy Publisher Worker
+on:
+  workflow_dispatch:
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: bd5262c2a5b736e9029ecf9e596931c4
+          workingDirectory: cloudflare-publisher
+          secrets: |
+            NEOCITIES_API_KEY
+        env:
+          NEOCITIES_API_KEY: ${{ secrets.neoapi }}

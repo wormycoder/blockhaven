@@ -1036,9 +1036,11 @@ function settingsTab() {
       <select data-a="hudside"><option value="left" ${S.hudSide !== "right" ? "selected" : ""}>Left</option><option value="right" ${S.hudSide === "right" ? "selected" : ""}>Right</option></select></div>
     <p class="adm-note">Key binds: click "+ key" next to any hack, then press a key. Esc or Backspace removes it. Number boxes take any number, even past the end of the slider.</p>
     <div class="adm-acts"><button class="btn btn-sm" data-a="alloff">⏹ Turn everything off</button><button class="btn btn-sm" data-a="resetvals">↺ Reset numbers</button><button class="btn btn-sm" data-a="resetbinds">↺ Clear key binds</button></div>
-    ${owner ? `<div class="adm-card" style="border-color:#7f1d1d;margin-top:14px"><b>⚠️ Reset everyone's Bricks</b>
-      <p class="adm-note">Sets every account's Bricks to this number (guests get 0). This can't be undone. Type RESET to confirm.</p>
-      <div class="adm-row"><input id="adm-rb-n" type="number" min="0" step="1" value="100" style="width:100px"><input id="adm-rb-ok" placeholder="Type RESET" style="width:110px"><button class="btn btn-sm adm-danger" data-a="resetbricks">Reset everyone</button></div></div>` : ""}`;
+    ${owner ? `<div class="adm-card" style="border-color:#7f1d1d;margin-top:14px">
+      <b>⚠️ Economy reset</b>
+      <p class="adm-note">Reset the site's Bricks balance for every account to the amount below. Guest accounts are set to 0. This is available to the owner at any time and cannot be undone. Player profiles, items, game saves, and other data are not changed. Type RESET to confirm.</p>
+      <div class="adm-row"><label for="adm-rb-n" class="adm-note">New Bricks balance</label><input id="adm-rb-n" type="number" min="0" step="1" value="100" style="width:110px"><input id="adm-rb-ok" placeholder="Type RESET" style="width:110px"><button class="btn btn-sm adm-danger" data-a="resetbricks">Reset economy</button></div>
+    </div>` : ""}`;
 }
 // 🔎 Find anyone on Blockhaven, wherever they are (not just in your server): by username (exact or how it starts),
 // by display name (how it starts), or by the name of anyone online right now.

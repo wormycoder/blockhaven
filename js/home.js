@@ -3,7 +3,7 @@ import {
   watchUser, startPresence, signUp, logIn, playAsGuest, upgradeGuest, logOut, friendlyError, dbProblem,
   setDisplayName, changeUsername, changePassword, nextNameChange,
 } from "./firebase.js";
-import { allGames, gameById, setUserGames } from "./catalog.js";
+import { allGames, gameById, setUserGames, setHostedGames } from "./catalog.js";
 import { F, watchFriends, isFriend, requestCount, lookup, searchPeople, sentTo, sendRequest, accept, decline, unfriend } from "./friends.js";
 import { avatarSVG, PALETTE, fixA, randomAvatar, ITEM_TYPES } from "./avatar.js";
 import { initMarket, watchInventory, renderMarket, updateItemModal, ownedOfType, previewSVG, saveAvatar, equipData, wearBlocked, M } from "./market.js";
@@ -45,6 +45,8 @@ onValue(ref(db, "stats"), s => { state.stats = s.val() || {}; refresh(); }, dbPr
 onValue(ref(db, "playing"), s => { state.playing = s.val() || {}; refresh(); }, dbProblem);
 onValue(ref(db, "online"), s => { state.online = s.val() || {}; refresh(); }, dbProblem);
 onValue(ref(db, "ugc/games"), s => { setUserGames(s.val()); refresh(); }, dbProblem);
+// Public manifest mirrored by the Neocities Publisher Worker. Firebase remains the live source for player-made metadata.
+fetch("games/catalog.json", { cache: "no-store" }).then(r => r.ok ? r.json() : []).then(list => { setHostedGames(list); refresh(); }).catch(() => {});
 onValue(ref(db, "promo"), s => { state.promo = s.val(); refresh(); }, () => {});   // the promoted game (promote.js)
 
 initMarket({ state, showModal, closeModal, openAuth, refresh, dbProblem });

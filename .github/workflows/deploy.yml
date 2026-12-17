@@ -16,7 +16,7 @@ jobs:
       - run: |
           # the site lives at other/roblox on Neocities, so build that path inside _site
           mkdir -p _site/other/roblox
-          rsync -a --exclude='.git' --exclude='.github' --exclude='_site' --exclude='cloudflare' ./ _site/other/roblox/
+          rsync -a --exclude='.git' --exclude='.github' --exclude='_site' --exclude='cloudflare' --exclude='cloudflare-publisher' ./ _site/other/roblox/
       - uses: bcomnes/deploy-to-neocities@v2
         with:
           api_token: ${{ secrets.neoapi }}
