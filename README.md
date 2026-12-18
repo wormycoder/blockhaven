@@ -598,6 +598,13 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.96 - Friends, richest players, Winter Brick Fest, welcome
+
+- `js/engage.js` (new): `ensureRichest` / `richestHTML` (top 10 by `users/*/bricks`, query `orderByChild("bricks")`), `EVENTS` + `activeEvent` + `eventBanner` + `claimEventGift` + `setSnow` (to add an event, copy an entry in `EVENTS`), and the welcome pop-up (`shouldWelcome`, `welcomeHTML`, `claimWelcome`; new accounts under 7 days old, 150 Bricks once, flag `users/{uid}/welcomed`; event gifts flag `users/{uid}/ev/{eventId}`).
+- `js/home.js`: "Friends playing now" row (Join keeps the friend's private server via `data-ps`), event banner and picks shelf, richest list, welcome trigger.
+- `js/game-settings.js`: People tab has Add friend (writes `friendRequests`) and Invite a friend (sends a DM with the game link via `sendDM` in `js/dms.js`; links to Blockhaven in DMs are clickable).
+- **`database.rules.json` changed**: `users` `.indexOn` now includes `"bricks"` (needed for the richest list). Re-paste the rules in Firebase (the GitHub workflow also deploys them).
+
 ## v3.95 - Build a Boat fixes, Crash odds
 
 - Boat: `HZ.turrets` and the falling-rock drops stop (and in-flight shots are cleared) once the boat passes `RIVER_END-4`, so the end island is safe.

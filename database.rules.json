@@ -4,7 +4,8 @@
       ".read": "auth != null",
       ".indexOn": [
         "displayName",
-        "username"
+        "username",
+        "bricks"
       ],
       "$uid": {
         ".read": "auth != null",

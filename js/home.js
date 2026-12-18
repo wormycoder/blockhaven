@@ -21,6 +21,8 @@ import { openPromote, minBid } from "./promote.js";   // 📣 pay Bricks to put 
 import { openBuddySettings } from "./rl-buddy.js";   // 🤖 the learning buddy
 import { initUpdates, openChangelog, VERSION, UPDATES } from "./updates.js";
 import { openClaim } from "./kofi-claim.js";   // 🧾 "I bought something" → alerts staff
+import { ensureRichest, richestHTML, activeEvent, eventBanner, claimEventGift, setSnow, shouldWelcome, welcomeHTML, claimWelcome, markWelcomeSeen } from "./engage.js";   // 💰 richest list, ❄️ events, 👋 welcome (engage.js)
+import { withServer } from "./servers.js";
 import { openSuggest } from "./suggest.js";   // 💡 the suggestion box (only the owner reads it)
 
 const $ = s => document.querySelector(s);
@@ -84,7 +86,12 @@ watchUser((user, profile) => {
   renderSidebar();
   render();
   updateGameModal();
+  if (user && profile && justLoggedIn !== undefined && !welcomed && shouldWelcome(user, profile)) {   // 👋 first minute: three games to try (+ a starter pack)
+    welcomed = true;
+    setTimeout(() => { if (!state.modal) { state.modal = { type: "welcome" }; showModal(welcomeHTML(state.profile, gameById)); } }, 900);
+  }
 });
+let welcomed = false;
 
 // ---------- helpers ----------
 function metrics(g) {
@@ -245,7 +252,7 @@ function statusOf(uid) {
   const o = state.online[uid];
   if (!o) return { online: false, text: "Offline" };
   const g = o.game && gameById(o.game);
-  return { online: true, game: g, text: g ? g.title : "Online", avatar: o.avatar, name: o.name };
+  return { online: true, game: g, ps: g && o.ps ? o.ps : null, text: g ? g.title : "Online", avatar: o.avatar, name: o.name };
 }
 function headButton(uid, name, avatar) {
   const st = statusOf(uid);
@@ -294,18 +301,28 @@ function renderHome(main) {
   // Popular: every game (built-in and made by players), the most played first, then the rest.
   // (byPopular: playing right now, then total visits. Games nobody has played yet end up at the end.)
   const popular = [...allGames()].sort(byPopular);
+  const ev = activeEvent();
+  setSnow(!!ev && ev.theme === "winter");
+  ensureRichest(state, uid => isOwnerUid(uid) || isCoOwnerUid(uid) || !!customTag(uid), () => refresh());
+  // 👥 friends who are in a game right now, with a one-tap Join (it takes you to their private server if they're in one)
+  const inGame = friends.filter(f => f.st.game);
+  const playingNow = inGame.length ? `<section class="shelf-wrap">${sectionHead("Friends playing now")}<div class="fplay">${inGame.slice(0, 8).map(f => `<div class="fp-card"><button class="fp-who" data-person="${esc(f.uid)}"><span class="circle">${avatarSVG(f.st.avatar || f.avatar, "head")}</span><span><b>${esc(f.name)}</b><small>${esc(f.st.game.title)}${f.st.ps ? " · 🔒 private server" : ""}</small></span></button><button class="btn btn-green btn-sm" data-join="${esc(f.st.game.id)}"${f.st.ps ? ` data-ps="${esc(f.st.ps)}"` : ""}>Join</button></div>`).join("")}</div></section>` : "";
   const shelf = (title, games, extra = "", cls = "") => `<section class="shelf-wrap">${sectionHead(title)}<div class="shelf ${cls}">${games.map(g => card(g)).join("")}${extra}</div></section>`;
   main.innerHTML = `
     ${p.guest ? `<p class="guest-bar">You're playing as a guest, so your progress isn't saved yet. <a href="#" data-act="upgrade">Save your account</a> and get 100 ${SITE.currency}.</p>` : ""}
+    ${eventBanner(ev, p)}
     ${featured()}
+    ${playingNow}
     <section class="shelf-wrap">
       ${sectionHead("Friends", friends.length ? "friends" : null, friends.length || null)}
       ${friends.length ? `<div class="friends">${friends.slice(0, 30).map(f => headButton(f.uid, f.name, f.avatar)).join("")}</div>`
         : `<p class="quiet">Add friends to see what they're playing and join them.${requestCount() ? ` You have ${requestCount()} friend request${requestCount() === 1 ? "" : "s"}.` : ""} <a class="link" href="#friends">${requestCount() ? "See requests" : "Find people"}</a></p>`}
     </section>
     ${others.length ? `<section class="shelf-wrap">${sectionHead("Online now", "friends", others.length)}<div class="friends">${others.slice(0, 20).map(([uid, o]) => headButton(uid, o.name, o.avatar)).join("")}</div></section>` : ""}
+    ${ev ? shelf(`${ev.emoji} ${ev.name} picks`, ev.games.map(gameById).filter(Boolean), "", "one-row") : ""}
     ${recent.length ? shelf("Continue playing", recent, "", "one-row") : ""}
     ${shelf("Popular", popular, createCard(), "all-games")}
+    ${richestHTML(state.rich, state.user.uid)}
     ${updateLog()}
     <section class="shelf-wrap suggest-box">
       <div class="section-head"><h2>💡 Suggestion box</h2></div>
@@ -704,7 +721,7 @@ async function vote(up) {
 
 // ---------- events ----------
 document.addEventListener("click", async e => {
-  const t = e.target.closest("[data-act],[data-game],[data-play],[data-nav],[data-soon],[data-tab],[data-vote],[data-pass],[data-person],[data-join],[data-ftab],[data-addfriend],[data-accept],[data-decline],[data-unfriend],[data-gptab],[data-fav],[data-gpshare],[data-pscreate],[data-psedit],[data-pssave],[data-psdel],[data-pscopy]");
+  const t = e.target.closest("[data-act],[data-game],[data-play],[data-nav],[data-soon],[data-tab],[data-vote],[data-pass],[data-person],[data-join],[data-evclaim],[data-wlclaim],[data-wlskip],[data-wl],[data-ftab],[data-addfriend],[data-accept],[data-decline],[data-unfriend],[data-gptab],[data-fav],[data-gpshare],[data-pscreate],[data-psedit],[data-pssave],[data-psdel],[data-pscopy]");
   if (!t) {
     if (!e.target.closest("#me-menu")) $("#me-menu").classList.remove("open");
     return;
@@ -713,6 +730,7 @@ document.addEventListener("click", async e => {
   if (!t.closest("#me-menu") && t.dataset.act !== "menu") $("#me-menu").classList.remove("open");
   const d = t.dataset;
 
+  if (d.wl) { markWelcomeSeen(state.user); closeModal(); }   // (a button inside the welcome pop-up: close it, then do what it says)
   if (d.game) { location.hash = "game/" + encodeURIComponent(d.game); return; }
   if (await gamePageClick(t)) return;
   if (d.play) {
@@ -722,7 +740,10 @@ document.addEventListener("click", async e => {
   }
   if (d.vote) return vote(d.vote === "1");
   if (d.person) return openPerson(d.person);
-  if (d.join) { const g = gameById(d.join); if (g) location.href = g.url; return; }
+  if (d.join) { const g = gameById(d.join); if (g) location.href = d.ps ? withServer(g.url, d.ps) : g.url; return; }
+  if (d.evclaim) { t.disabled = true; await claimEventGift(state.user, state.profile, activeEvent()); refresh(); return; }
+  if (d.wlclaim) { t.disabled = true; await claimWelcome(state.user, state.profile); markWelcomeSeen(state.user); closeModal(); return; }
+  if (d.wlskip) { markWelcomeSeen(state.user); closeModal(); return; }
   if (d.ftab) { state.friendTab = d.ftab; state.findDone = null; return render(); }
   if (d.addfriend) {
     t.disabled = true; await sendRequest(d.addfriend, d.name);

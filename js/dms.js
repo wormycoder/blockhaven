@@ -179,7 +179,7 @@ function openChat(uid) {
       const d = new Date(+m.t || Date.now()), day = d.toDateString();
       const sep = day !== lastDay ? `<div class="dm-day">${day === new Date().toDateString() ? "Today" : esc(d.toLocaleDateString())}</div>` : "";
       lastDay = day;
-      return `${sep}<div class="dm-msg ${m.u === me ? "me" : ""}"><span>${esc(m.m)}</span><small>${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</small></div>`;
+      return `${sep}<div class="dm-msg ${m.u === me ? "me" : ""}"><span>${linkify(esc(m.m))}</span><small>${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</small></div>`;
     }).join("") || `<p class="dm-empty">${iAmOwner && !friend ? `${esc(f.name)} isn't your friend, but you can message them because you run Blockhaven. They'll be able to reply.` : `Say hi to ${esc(f.name || "your friend")}! 👋`}</p>`;
     if (atBottom || box.dataset.first !== "0") { box.scrollTop = box.scrollHeight; box.dataset.first = "0"; }
     markRead(uid);
@@ -190,6 +190,10 @@ function markRead(uid) {
   if (+inbox[uid]?.c > 0) update(ref(db, `dmInbox/${me}/${uid}`), { c: 0 }).catch(() => {});
 }
 
+// links to Blockhaven itself (like "Join me!" invites) are clickable; every other link stays plain text
+const linkify = t => t.replace(new RegExp("(" + location.origin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "/[^\\s<]*)", "g"), '<a href="$1" style="color:#bfdbfe;font-weight:800;text-decoration:underline">Join me</a>');
+/** Sends a direct message to a friend (used by the in-game "Invite" button). */
+export const sendDM = (uid, text) => send(uid, text);
 async function send(uid, text) {
   text = String(text || "").trim().slice(0, 300);
   if (!text) return;

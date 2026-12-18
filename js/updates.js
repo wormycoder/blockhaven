@@ -10,6 +10,13 @@ import { db, ref, get, update } from "./firebase.js";
 import { esc } from "./ui.js";
 
 export const UPDATES = [
+  { v: "3.96", date: "2026-12-17", title: "Friends, richest players, Winter Brick Fest",
+    changes: [
+      "Friends playing now: friends who are in a game show up at the top of the home page with a Join button (it takes you to their private server if they're in one).",
+      "In-game menu, People tab: press Add friend on anyone you meet, and invite your online friends with one tap. They get a message with a link that takes them straight to you.",
+      "Richest players: a top 10 list by Bricks on the home page (guests and staff aren't on it).",
+      "Winter Brick Fest (Dec 17 to Jan 5): snow on the home page, a free 200 Brick gift you can claim once, and a shelf of picked games.",
+      "New players get a welcome pop-up with three games to try first and a free 150 Brick starter pack." ] },
   { v: "3.95", date: "2026-12-17", title: "Build a Boat fixes, a little better Crash odds",
     changes: [
       "Build a Boat: the cliff cannons and falling rocks kept shooting at you on the end island and blew your boat up before you could reach the chest. Once you make it to the island, it's safe now.",

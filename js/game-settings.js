@@ -5,7 +5,8 @@
 // and two buttons at the bottom: Leave (back to the site) and Resume (close the menu).
 // Other files add their own part of Settings with addSettingsSection, so a game only shows the settings it actually uses.
 // startGame (game-common.js) tells the menu about the game with setMenuInfo.
-import { db, ref, get, onValue } from "./firebase.js";
+import { db, ref, get, set, onValue } from "./firebase.js";
+import { sendDM } from "./dms.js";
 
 const sections = new Map(); // id -> { order, title, render(el, refresh) }
 let menu = null, tab = "people", onOpenCb = [], info = { gameId: null, title: "", desc: "", tutorial: null }, offPeople = null;
@@ -107,29 +108,60 @@ function drawHelp(body) {
 }
 
 // People: everyone in this game right now (each player writes playing/{game}/{uid}; their name is in online/{uid})
+// Each person you aren't friends with has an Add friend button, and below the list you can invite your friends who are online elsewhere.
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hex = c => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#c9a27a");
 function drawPeople(body) {
   const wrap = document.createElement("div");
-  wrap.innerHTML = `<div class="mn-count" id="mn-count">Players</div><div class="mn-list" id="mn-list"><p class="mn-empty">Loading…</p></div>`;
+  wrap.innerHTML = `<div class="mn-count" id="mn-count">Players</div><div class="mn-list" id="mn-list"><p class="mn-empty">Loading…</p></div><div class="mn-invite" id="mn-invite" hidden></div>`;
   body.appendChild(wrap);
-  if (!info.gameId) { wrap.querySelector("#mn-list").innerHTML = `<p class="mn-empty">Nobody else is here yet.</p>`; return; }
-  let live = true, seq = 0;
+  const mine = window.__bhUid || "";
+  let live = true, seq = 0, friends = {};
+  const list = wrap.querySelector("#mn-list");
+  list.addEventListener("click", async e => {
+    const b = e.target.closest("[data-addfr]"); if (!b || !mine) return;
+    b.disabled = true; b.textContent = "Sending…";
+    try {
+      const nm = (await get(ref(db, `online/${mine}`))).val()?.name || "Player";
+      await set(ref(db, `friendRequests/${b.dataset.addfr}/${mine}`), { name: String(nm).slice(0, 20), t: Date.now() });
+      b.textContent = "Requested";
+    } catch { b.textContent = "Already asked"; }
+  });
+  let lastRows = null, lastCount = 0;
+  if (mine) get(ref(db, `friends/${mine}`)).then(s => { friends = s.val() || {}; paint(); drawInvite(); }).catch(() => {});
+  // 📨 invite friends who are online but not in this game
+  async function drawInvite() {
+    const box = wrap.querySelector("#mn-invite"); if (!box || !live) return;
+    const ids = Object.keys(friends).slice(0, 40);
+    const rows = (await Promise.all(ids.map(async uid => { try { const o = (await get(ref(db, `online/${uid}`))).val(); return o && o.game !== info.gameId ? { uid, name: o.name || friends[uid]?.name || "Friend", head: o.avatar?.head, torso: o.avatar?.torso, at: o.game } : null; } catch { return null; } }))).filter(Boolean);
+    if (!live || !rows.length) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = `<h4>Invite a friend</h4><div class="mn-list">${rows.map(r => `<div class="mn-person"><i style="background:${hex(r.head)}"><b style="background:${hex(r.torso)}"></b></i><span>${esc(r.name)}<small>${r.at ? "Playing something else" : "On Blockhaven"}</small></span><button type="button" class="mn-add" data-inv="${esc(r.uid)}">Invite</button></div>`).join("")}</div>`;
+    box.querySelectorAll("[data-inv]").forEach(b => (b.onclick = async () => {
+      b.disabled = true; b.textContent = "Sending…";
+      const link = location.href.split("#")[0].replace(/([?&])(ghost)=[^&]*&?/g, "$1").replace(/[?&]$/, "");
+      await sendDM(b.dataset.inv, `🎮 Join me in ${info.title || "this game"}! ${link}`);
+      b.textContent = "Invited ✓";
+    }));
+  }
   const off = onValue(ref(db, `playing/${info.gameId}`), async snap => {
+    if (!info.gameId) return;
     const n = ++seq, uids = Object.keys(snap.val() || {});
     const rows = await Promise.all(uids.slice(0, 60).map(async uid => {
       try { const v = (await get(ref(db, `online/${uid}`))).val(); return { uid, name: v?.name || "Player", head: v?.avatar?.head || "#c9a27a", torso: v?.avatar?.torso || "#4f7cff" }; }
       catch { return { uid, name: "Player", head: "#c9a27a", torso: "#4f7cff" }; }
     }));
     if (!live || n !== seq) return;
-    const mine = (window.__bhUid || "");
-    const list = wrap.querySelector("#mn-list"), cnt = wrap.querySelector("#mn-count");
-    if (!list) return;
-    cnt.textContent = `${uids.length} ${uids.length === 1 ? "player" : "players"} in this game`;
-    const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    const hex = c => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#c9a27a");
-    list.innerHTML = rows.length ? rows.sort((a, b) => a.name.localeCompare(b.name)).map(r =>
-      `<div class="mn-person"><i style="background:${hex(r.head)}"><b style="background:${hex(r.torso)}"></b></i><span>${esc(r.name)}</span>${r.uid === mine ? `<em>you</em>` : ""}</div>`).join("")
-      : `<p class="mn-empty">Nobody else is here yet.</p>`;
+    lastRows = rows; lastCount = uids.length; paint();
   }, () => {});
+  function paint() {
+    const rows = lastRows, cnt = wrap.querySelector("#mn-count"); if (!rows || !cnt || !live) return;
+    cnt.textContent = `${lastCount} ${lastCount === 1 ? "player" : "players"} in this game`;
+    list.innerHTML = rows.length ? rows.sort((a, b) => a.name.localeCompare(b.name)).map(r =>
+      `<div class="mn-person"><i style="background:${hex(r.head)}"><b style="background:${hex(r.torso)}"></b></i><span>${esc(r.name)}</span>${r.uid === mine ? `<em>you</em>` : friends[r.uid] ? `<em class="fr">friend</em>` : `<button type="button" class="mn-add" data-addfr="${esc(r.uid)}">Add friend</button>`}</div>`).join("")
+      : `<p class="mn-empty">Nobody else is here yet.</p>`;
+  }
+  if (!info.gameId) list.innerHTML = `<p class="mn-empty">Nobody else is here yet.</p>`;
   offPeople = () => { live = false; try { off(); } catch { /* already gone */ } };
 }
 
