@@ -581,8 +581,7 @@ startGame("garden", g => {
   const name = String(g.profile.username || "Player");
   const handle = String(g.profile.handle || name), login = String(g.user.email || "").split("@")[0] || handle.toLowerCase();   // (your real @username, and the name the account was made with)
   me = { uid: g.user.uid, name, key: handle.toLowerCase(), admin: !g.user.isAnonymous && ADMIN_NAMES.includes(login) };
-  const back = document.querySelector(".gb-back");
-  if (back) back.addEventListener("click", e => { e.preventDefault(); goHome(); });
+  document.addEventListener("bh:leave", e => { e.preventDefault(); goHome(); });   // (the Menu's Leave button: go home the garden's own way)
   startGarden().catch(e => {
     console.error(e);
     $("#loading").classList.remove("hidden");

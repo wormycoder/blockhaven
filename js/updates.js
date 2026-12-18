@@ -10,6 +10,13 @@ import { db, ref, get, update } from "./firebase.js";
 import { esc } from "./ui.js";
 
 export const UPDATES = [
+  { v: "3.94", date: "2026-12-17", title: "A Menu button in every game",
+    changes: [
+      "The Leave button is now a ☰ Menu button at the top left of every game. Click it to open a pop-up with tabs.",
+      "People tab: see everyone who is in the game with you right now.",
+      "Settings tab: all the settings (graphics, shift lock and more) are in here now, so the separate gear button is gone.",
+      "Help tab: what the game is about, plus a button to see its walkthrough again.",
+      "Leave and Resume buttons at the bottom. Esc closes the menu, and L leaves." ] },
   {
     v: "3.93", date: "2026-12-17", title: "Build a Boat: custom wheels",
     changes: [

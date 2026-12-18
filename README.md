@@ -598,6 +598,14 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.94 - The in-game Menu
+
+The "Leave" link and the settings gear in the game bar are replaced by one **Menu** button at the top left.
+- `js/game-settings.js` now owns the pop-up (tabs People / Settings / Help, buttons Leave and Resume). Other files still add settings with `addSettingsSection`; `setMenuInfo` tells the menu the game's title, description and walkthrough.
+- People reads `playing/{game}` and each player's name from `online/{uid}`.
+- Leave fires a cancelable `bh:leave` event first, so a game (the garden) can go home its own way.
+- `database.rules.json` did not change.
+
 ## v3.93: Custom wheels in Build a Boat
 
 - **`games/boat.html`**: in `makeJoints`, a wheel with blocks on both sides gets a `wheelj` joint. The side joined to the seat's body is the mount; blocks on the other side (not part of the body) become their own body that the wheel turns like a motor (W / S, torque and speed from the Screwdriver). With no throttle it free-spins. The wheel's own ground push is switched off for that wheel (`b.wJ`).

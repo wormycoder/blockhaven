@@ -14,7 +14,7 @@ import { PS, canJoinServer } from "./servers.js";
 import { initAdmin, registerHacks, handleControl } from "./admin.js";
 import { initDMs } from "./dms.js";
 import { initVoice } from "./voice.js";
-import { addSettingsSection } from "./game-settings.js";
+import { addSettingsSection, setMenuInfo, closeMenu } from "./game-settings.js";
 import { initUpdates } from "./updates.js";
 import { maybeTutorial, showTutorial, tutorialFor } from "./tutorial.js";
 import { initAnnouncements } from "./announce.js";   // 📢 the owner's announcements
@@ -35,7 +35,7 @@ export function startGame(gameOrId, onReady) {
   document.title = `${game.title} | ${SITE.name}`;
   const bar = document.getElementById("gamebar");
   bar.className = "gamebar";
-  bar.innerHTML = `<a class="gb-back" href="../index.html">${ICON.back}Leave</a>
+  bar.innerHTML = `<button class="gb-menu" id="gb-menu" type="button" aria-label="Menu" title="Menu: people, settings and leaving"><svg viewBox="0 0 24 24" class="ic"><path fill="currentColor" d="M4 6h16v2.4H4zM4 10.8h16v2.4H4zM4 15.6h16V18H4z"/></svg><span>Menu</span></button>
     <div class="gb-title">${esc(game.title)}${PS ? ` <span class="gb-ps" title="You're in a private server">🔒 Private server</span>` : ""}</div>
     <div class="gb-right">${game.passes?.length ? `<button class="gb-store" id="gb-store">${ICON.store}<span>Store</span></button>` : ""}<span class="gb-players" title="Players in this game">${ICON.user}<b id="gb-count">1</b></span>
     <span class="bricks-pill" title="${SITE.currency}">${ICON.brick}<b id="gb-bricks">0</b></span></div>`;
@@ -78,6 +78,8 @@ export function startGame(gameOrId, onReady) {
     begin(user, profile);
   });
   function begin(user, profile) {
+    window.__bhUid = user.uid;
+    setMenuInfo({ gameId, title: game.title, desc: game.desc || "" });   // (what the Menu's People and Help tabs show)
     mountInGame(user, profile, gameId); // chat + emotes (ingame.js)
     initAdmin(user, profile, "#gamebar .gb-right");   // 👑 admin panel + ban screen (admin.js)
     registerHacks({ gameId: game.id, saveIO: { apply: data => applyAdminSave(data, null) } });   // (🧬 Game data in the admin panel)
@@ -101,10 +103,7 @@ export function startGame(gameOrId, onReady) {
     // 📘 a walkthrough the first time you play this game (tutorial.js), and a button to see it again
     const ugc = /play\.html$/.test(location.pathname) && !game.kind;   // (uploaded HTML / Scratch games have their own controls: no walkthrough)
     if (!GHOST) maybeTutorial(gameId, profile, { isUgc: ugc });
-    if (tutorialFor(gameId, ugc)) addSettingsSection("tutorial", 1, "📘 How to play", el => {
-      el.innerHTML = `<p style="margin:0 0 6px;font-size:12px;opacity:.8">See the walkthrough for this game again.</p><button class="btn btn-sm" type="button">📘 Show the tutorial</button>`;
-      el.querySelector("button").onclick = () => { document.querySelector(".gb-settings")?.click(); showTutorial(gameId, tutorialFor(gameId, ugc)); };
-    });
+    if (tutorialFor(gameId, ugc)) setMenuInfo({ tutorial: () => { closeMenu(); showTutorial(gameId, tutorialFor(gameId, ugc)); } });   // (the Menu's Help tab has a button for it)
     // opened from Studio's "🧊 Blockbench" button: export the world once it's built
     if (new URLSearchParams(location.search).get("bbexport") === "1") setTimeout(exportToBlockbench, 6000);
     if (/"three"/.test(document.querySelector('script[type="importmap"]')?.textContent || "")) addSettingsSection("bbexport", 90, "🧊 Blockbench", el => {   // (3D games only)
