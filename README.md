@@ -598,6 +598,12 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## Cheap anti-cheat fixes (rules + engage.js)
+
+- **Gift claims can't be repeated.** The Winter Fest gift and the welcome pack now write a mark to `claims/{uid}/{name}` in the same update as the Bricks. The rules only allow that mark to be created once and never erased, so a second claim is refused as a whole (the old marks in `users/{uid}` still count for gifts claimed earlier).
+- **Leaderboard times can't be 0 or negative.** Scores must be 0 or more; the time boards (obby, candy, spiral and player-made games) also need a minimum time (2 s built-in, 0.5 s player-made).
+- **Still true:** a player's own `users/{uid}` (Bricks, gamepasses) is writable by them, so Bricks can still be edited from browser dev tools. Only a server (or a rate limit in the rules) fixes that.
+
 ## SHUTDOWN (temporary)
 
 - `js/shutdown.js` has `SHUTDOWN = true`. `js/firebase.js` imports it first, so every page (home, games, Studio) shows a full-screen notice and stops before it can connect to Firebase.

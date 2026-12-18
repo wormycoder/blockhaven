@@ -88,6 +88,15 @@
         }
       }
     },
+    "claims": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$key": {
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists()",
+          ".validate": "newData.isNumber() && $key.matches(/^[a-z0-9_]{1,30}$/)"
+        }
+      }
+    },
     "scores": {
       ".read": true,
       "$game": {
@@ -96,7 +105,7 @@
         ],
         "$uid": {
           ".write": "auth != null && auth.uid === $uid",
-          ".validate": "newData.hasChildren(['name', 'score']) && newData.child('score').isNumber() && newData.child('name').isString() && newData.child('name').val().length <= 20"
+          ".validate": "newData.hasChildren(['name', 'score']) && newData.child('score').isNumber() && newData.child('name').isString() && newData.child('name').val().length <= 20 && newData.child('score').val() >= 0 && ($game.matches(/^(obby|candy|spiral)[0-9]*$/) ? newData.child('score').val() >= 2000 : ($game.beginsWith('-') ? newData.child('score').val() >= 500 : true))"
         }
       }
     },

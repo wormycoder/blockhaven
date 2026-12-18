@@ -3,7 +3,7 @@
 //   2. seasonal events (a banner, falling snow, a free gift, and a few picked games)
 //   3. a welcome for new players (3 games to try first, plus a small starter pack of Bricks)
 // Friends playing now / invite a friend live in home.js and game-settings.js.
-import { db, ref, get, update, increment, query, orderByChild, limitToLast } from "./firebase.js";
+import { db, ref, get, update, increment, serverTimestamp, query, orderByChild, limitToLast } from "./firebase.js";
 import { fixA, avatarSVG } from "./avatar.js";
 import { SITE, esc, fmtNum, toast } from "./ui.js";
 
@@ -51,9 +51,12 @@ export async function claimEventGift(user, profile, ev) {
   if (!user || !ev || profile?.guest) return false;
   if (profile?.ev && profile.ev[ev.id]) { toast("You already claimed this gift."); return false; }
   try {
-    const have = (await get(ref(db, `users/${user.uid}/ev/${ev.id}`))).val();
-    if (have) { toast("You already claimed this gift."); return false; }
-    await update(ref(db, `users/${user.uid}`), { bricks: increment(ev.gift), [`ev/${ev.id}`]: Date.now() });
+    // the "already claimed" mark lives in claims/{uid}/{event}: the rules only let it be written once and never erased,
+    // and it's written in the same update as the Bricks, so a second claim is refused as a whole. (The old mark in
+    // users/{uid}/ev still counts for gifts claimed before this.)
+    const [old, done] = await Promise.all([get(ref(db, `users/${user.uid}/ev/${ev.id}`)), get(ref(db, `claims/${user.uid}/${ev.id}`))]);
+    if (old.val() || done.exists()) { toast("You already claimed this gift."); return false; }
+    await update(ref(db), { [`users/${user.uid}/bricks`]: increment(ev.gift), [`users/${user.uid}/ev/${ev.id}`]: Date.now(), [`claims/${user.uid}/${ev.id}`]: serverTimestamp() });
     profile.ev = { ...(profile.ev || {}), [ev.id]: Date.now() };
     toast(`🎁 +${ev.gift} ${esc(SITE.currency)}! Happy ${esc(ev.name)}!`);
     return true;
@@ -100,8 +103,9 @@ export function welcomeHTML(profile, gameById, g2card) {
 export async function claimWelcome(user, profile) {
   if (!user || profile.guest || profile.welcomed) return false;
   try {
-    const have = (await get(ref(db, `users/${user.uid}/welcomed`))).val();
-    if (!have) await update(ref(db, `users/${user.uid}`), { bricks: increment(WELCOME_GIFT), welcomed: Date.now() });
+    const [old, done] = await Promise.all([get(ref(db, `users/${user.uid}/welcomed`)), get(ref(db, `claims/${user.uid}/welcome`))]);
+    const have = !!(old.val() || done.exists());
+    if (!have) await update(ref(db), { [`users/${user.uid}/bricks`]: increment(WELCOME_GIFT), [`users/${user.uid}/welcomed`]: Date.now(), [`claims/${user.uid}/welcome`]: serverTimestamp() });
     profile.welcomed = Date.now();
     if (!have) toast(`🎁 +${WELCOME_GIFT} ${esc(SITE.currency)}! Have fun!`);
     return !have;
