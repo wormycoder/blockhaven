@@ -15,8 +15,7 @@ if (SHUTDOWN) {
         <h1 style="margin:0 0 14px;font-size:clamp(28px,6vw,40px);font-weight:900;letter-spacing:-.5px">Blockhaven is taking a break</h1>
         <p style="margin:0 0 14px;font-size:clamp(16px,3.6vw,19px);line-height:1.55;color:#c9d1e6;font-weight:600">Blockhaven is made and paid for by one person: Worm (Eli). The service that keeps the games running has hit its free limit, and keeping it online costs about $30, which Worm can't cover right now. So the site is paused for the moment instead of breaking in the middle of your games.</p>
         <p style="margin:0 0 22px;font-size:clamp(15px,3.4vw,17px);line-height:1.55;color:#aab4cc;font-weight:600">Nothing is being deleted, so your accounts, Bricks and creations should still be here if Blockhaven comes back. Thank you for playing, building and being part of it. It truly means a lot.</p>
-        <a href="https://ko-fi.com/blockhavendonations" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#4f7cff;color:#fff;text-decoration:none;font-weight:900;font-size:16px;padding:13px 26px;border-radius:14px;box-shadow:0 8px 24px rgba(79,124,255,.35)">💙 Help bring it back</a>
-        <p style="margin:16px 0 0;font-size:13px;color:#7f8aa6;font-weight:700">Tips go to Worm through Ko-fi. Totally optional.</p>
+        <p style="margin:0;display:inline-block;background:rgba(79,124,255,.16);border:1px solid rgba(125,162,255,.45);color:#dbe5ff;font-weight:800;font-size:clamp(15px,3.4vw,17px);line-height:1.5;padding:14px 22px;border-radius:14px">💙 Worm needs about $30 to bring it back. Ko-fi isn't set up to his card yet, so there's no way to chip in for now.</p>
       </div>`;
     // nothing behind the notice can be reached with the keyboard either
     addEventListener("keydown", e => { if (!e.target.closest?.("#bh-shutdown")) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
