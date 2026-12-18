@@ -80,7 +80,7 @@ const novaNeed = () => NOVA_AT * Math.pow(2, Math.min(S?.novas || 0, 60));   // 
 // numbers: 1,234 → 1.23K → … → 1.23e45
 const SUF = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc"];
 function fmt(n) {
-  if (!Number.isFinite(n)) return "∞";
+  if (!Number.isFinite(n)) return "MAX";
   if (n < 1000) return n < 10 ? (Math.floor(n * 10) / 10).toString() : Math.floor(n).toString();
   const e = Math.floor(Math.log10(n) / 3);
   if (e < SUF.length) return (n / 10 ** (e * 3)).toFixed(2).replace(/\.?0+$/, "") + SUF[e];
@@ -90,15 +90,18 @@ function fmt(n) {
 const baseSpeed = k => 0.4 / Math.pow(k + 1, 0.9);          // laps per second at level 0
 const baseValue = k => Math.pow(6, k) * (k + 1);              // stardust per lap at level 0
 const unlockCost = k => (k === 0 ? 0 : 120 * Math.pow(45, k - 1));
-const speedCost = (k, l) => 12 * Math.pow(5, k) * Math.pow(1.8, l);
-const valueCost = (k, l) => 20 * Math.pow(5, k) * Math.pow(2.3, l);
+const speedCost = (k, l) => (l >= MAXL ? Infinity : 12 * Math.pow(5, k) * Math.pow(1.8, l));
+const valueCost = (k, l) => (l >= MAXL ? Infinity : 20 * Math.pow(5, k) * Math.pow(2.3, l));
 
+// 🛡️ numbers can't run away any more: stardust stops at CAP (so it never turns into ∞ and breaks the game), and each upgrade stops at MAXL levels
+const CAP = 1e300, MAXL = 600;
+const cl = n => (Number.isFinite(n) ? Math.min(CAP, Math.max(0, n)) : n > 0 ? CAP : 0);
 let S = null;   // the save
 const fresh = () => ({ dust: 0, run: 0, all: 0, novas: 0, rings: RINGS.map((_, k) => ({ u: k === 0, sl: 0, vl: 0, laps: 0, rev: 0 })), t: Date.now(), best: 0 });
 const globalMul = () => (1 + S.novas * NOVA_BONUS) * (hasPass("dust2x") ? 2 : 1);
 const ringSpeed = (k, flare) => baseSpeed(k) * (1 + 0.15 * S.rings[k].sl) * (hasPass("fast") ? 1.5 : 1) * (flare ? 2 : 1);
-const ringValue = k => baseValue(k) * Math.pow(1.9, S.rings[k].vl) * revBonus(k) * globalMul();
-const income = (flare = false) => S.rings.reduce((a, r, k) => a + (r.u ? ringSpeed(k, flare) * ringValue(k) : 0), 0);
+const ringValue = k => cl(baseValue(k) * Math.pow(1.9, Math.min(MAXL, S.rings[k].vl)) * revBonus(k) * globalMul());
+const income = (flare = false) => cl(S.rings.reduce((a, r, k) => a + (r.u ? ringSpeed(k, flare) * ringValue(k) : 0), 0));
 const revBonus = k => 1 + 0.1 * Math.log10(1 + (S.rings[k + 1]?.laps || 0));   // (the outer ring's laps help, but with a slowing curve; it used to be +1% per lap forever)
 let buyN = 1;   // buy ×1, ×10 or max
 
@@ -149,12 +152,12 @@ canvas.addEventListener("pointerdown", e => {
 });
 
 // ---------------- the panel ----------------
-function canBuy(cost) { return S.dust >= cost; }
+function canBuy(cost) { return Number.isFinite(cost) && S.dust >= cost; }
 function bulk(kind, k) {   // how many levels (and the total cost) for ×1, ×10 or Max
   const lvl = kind === "s" ? S.rings[k].sl : S.rings[k].vl, cf = kind === "s" ? speedCost : valueCost;
   if (buyN === "max") {
     let n = 0, total = 0;
-    while (n < 1000 && total + cf(k, lvl + n) <= S.dust) { total += cf(k, lvl + n); n++; }
+    while (n < 1000 && lvl + n < MAXL && total + cf(k, lvl + n) <= S.dust) { total += cf(k, lvl + n); n++; }
     return n ? { n, total } : { n: 1, total: cf(k, lvl) };
   }
   let total = 0;
@@ -197,7 +200,7 @@ $("panel").addEventListener("pointerdown", e => {
     let bought = 0;
     for (let i = 0; i < (buyN === "max" ? 1000 : buyN); i++) {
       const lvl = kind === "s" ? S.rings[k].sl : S.rings[k].vl, c = cf(k, lvl);
-      if (S.dust < c) break;
+      if (!Number.isFinite(c) || S.dust < c) break;
       S.dust -= c; if (kind === "s") S.rings[k].sl++; else S.rings[k].vl++; bought++;
     }
     if (bought) sfx("coin", 0.25);
@@ -222,7 +225,7 @@ function popAt(k, text) {
   el.style.left = r.left + (p.x + 1) / 2 * r.width + "px"; el.style.top = r.top + (1 - p.y) / 2 * r.height - 60 + "px";
   document.body.appendChild(el); setTimeout(() => el.remove(), 1100);
 }
-function earn(n) { S.dust += n; S.run += n; S.all += n; }
+function earn(n) { if (!(n > 0)) return; S.dust = cl(S.dust + n); S.run = cl(S.run + n); S.all = cl(S.all + n); }
 let last = performance.now(), t = 0;
 function loop(now) {
   requestAnimationFrame(loop);
@@ -273,7 +276,7 @@ async function save(force) {
   lastSave = performance.now();
   S.t = Date.now();
   await writeSave(S);
-  if (force || Math.random() < 0.3) submitScore(Math.floor(S.all)).catch(() => {});
+  if (force || Math.random() < 0.3) submitScore(Math.floor(Math.min(S.all, 9e15))).catch(() => {});
 }
 addEventListener("beforeunload", () => { if (S) { S.t = Date.now(); writeSave(S); } });
 
@@ -281,6 +284,10 @@ startGame("orbit", async () => {
   const sv = await loadSave();
   S = { ...fresh(), ...(sv || {}) };
   S.rings = RINGS.map((_, k) => ({ ...fresh().rings[k], ...((sv?.rings || [])[k] || {}) }));
+  // repair a save that already went to ∞ / NaN: everything becomes a big, working number again
+  for (const f of ["dust", "run", "all"]) S[f] = cl(Number(S[f]) || 0);
+  S.novas = Math.min(1e6, Math.max(0, Math.floor(Number(S.novas) || 0)));
+  for (const r of S.rings) { r.sl = Math.min(MAXL, Math.max(0, Math.floor(Number(r.sl) || 0))); r.vl = Math.min(MAXL, Math.max(0, Math.floor(Number(r.vl) || 0))); r.laps = cl(Number(r.laps) || 0); }
   // away earnings: quarter speed, up to 4 hours
   const away = Math.min(4 * 3600, Math.max(0, (Date.now() - (S.t || Date.now())) / 1000));
   if (away > 60 && income() > 0) {

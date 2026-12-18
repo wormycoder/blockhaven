@@ -5,6 +5,8 @@
 //   vector { style:"vector", shapes:[...] }    shapes: t (rect/ellipse/tri/star/heart/diamond/hex/plus), x, y, w, h,
 //                                             r (rotation), c (color), rd (corner %), o (opacity), cut (1 = invisible hole)
 //   voxel  { style:"voxel",  vox, pal }        hats and accessories: 12 x 12 x 12 blocks, same chars as pixel
+//   tex    { style:"tex", k, parts:{ part: "data:image/webp;base64,..." }, hide }  Studio: one picture per body part, drawn as a flat
+//                                             "net" (see netRect). k = picture pixels per paint pixel. Only png/webp data URLs are allowed.
 //   paint  { style:"paint",  pal, p, hide }    body paint: p[part][side] = a pixel string for that side of that body part,
 //                                             hide[part] = 1 makes the whole part invisible
 // Everything is drawn from integer-aligned canvases, so pixel art never shows gaps or seams.
@@ -24,13 +26,13 @@ export const ITEM_TYPES = {
   hat: { label: "Hat", plural: "Hats", styles: ["pixel", "vector", "voxel", "mesh"], pixel: [18, 12], box: [150, 100] },
   face: { label: "Face", plural: "Faces", styles: ["pixel", "vector"], pixel: [12, 12], box: [100, 100], cut: true },
   shirt: { label: "Shirt", plural: "Shirts", styles: ["pixel", "vector"], pixel: [12, 12], box: [100, 100], cut: true },
-  skin: { label: "Body Paint", plural: "Body Paints", styles: ["paint"] },
+  skin: { label: "Body Paint", plural: "Body Paints", styles: ["tex", "paint"] },
   // 🧊 Accessory: a 3D Blocks or 3D Mesh thing you wear on ANY part of the body (back, shoulders, chest, hands,
   // feet...). Not worn like the others (one per type): it goes in your avatar's 3D gear list as "m:{itemId}", so
   // you can wear several, and gear.js puts it on the spot the creator picked (item.slot) at their size (item.sz).
   acc: { label: "Accessory", plural: "Accessories", styles: ["voxel", "mesh"], box: [150, 150], gear: true },
 };
-export const STYLE_LABEL = { pixel: "Pixel", vector: "Vector", voxel: "3D Blocks", mesh: "3D Mesh", paint: "3D Paint" };
+export const STYLE_LABEL = { pixel: "Pixel", vector: "Vector", voxel: "3D Blocks", mesh: "3D Mesh", paint: "3D Paint", tex: "Studio" };
 export const SHAPES = ["rect", "ellipse", "tri", "star", "heart", "diamond", "hex", "plus"];
 export const SHAPE_LABEL = { rect: "Square", ellipse: "Circle", tri: "Triangle", star: "Star", heart: "Heart", diamond: "Diamond", hex: "Hexagon", plus: "Plus" };
 export const MAX_SHAPES = 200;
@@ -55,6 +57,20 @@ export const PAINT_PARTS = {
 // Body paint detail: how many pixels a body part uses, compared to normal (1 = a 12 x 12 head).
 // Lower = chunkier pixels, higher = finer pixels. Every body part can have its own detail
 // (art.pr = { head: 2, rleg: 0.5, ... }; older Body Paints have one art.res for the whole body).
+// ---------- Studio textures ("tex") ----------
+// A body part is a box, so its picture is a cross-shaped net:        [ top ]
+//                                                         [right][front][left][back]
+//                                                                    [bottom]
+// k = picture pixels per paint pixel (8 = sharp, 4 = light). netSize gives the whole picture's size, netRect one side's place in it.
+export const TEX_KS = [4, 6, 8, 12], TEX_K = 8;
+export const TEX_URL = /^data:image\/(png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+export const TEX_PART_MAX = 120000, TEX_TOTAL_MAX = 420000;   // (characters; the Studio compresses to fit)
+export const netSize = (part, k = TEX_K) => { const p = PAINT_PARTS[part]; return [(2 * p.d + 2 * p.w) * k, (2 * p.d + p.h) * k]; };
+export function netRect(part, side, k = TEX_K) {
+  const { w, h, d } = PAINT_PARTS[part];
+  const r = { r: [0, d, d, h], f: [d, d, w, h], l: [d + w, d, d, h], b: [d + w + d, d, w, h], t: [d, 0, w, d], d: [d, d + h, w, d] }[side];
+  return r.map(v => v * k);
+}
 export const PAINT_RES = [0.25, 0.5, 0.75, 1, 1.5, 2];
 export const DEFAULT_RES = 1;
 const validRes = v => (PAINT_RES.includes(Number(v)) ? Number(v) : null);
@@ -144,6 +160,19 @@ export function cleanArt(art, type) {
     return out;
   }
   if (art.style === "mesh" && (type === "hat" || type === "acc")) return cleanMeshArt(art, HAT_LIMIT);   // points + faces (see meshart.js)
+  if (art.style === "tex" && type === "skin") {
+    const parts = {}, hide = {};
+    let any = false, total = 0;
+    for (const part of Object.keys(PAINT_PARTS)) {
+      if (art.hide?.[part]) { hide[part] = 1; any = true; }
+      const u = art.parts?.[part];
+      if (typeof u === "string" && u.length <= TEX_PART_MAX && total + u.length <= TEX_TOTAL_MAX && TEX_URL.test(u)) { parts[part] = u; total += u.length; any = true; }
+    }
+    if (!any) return null;
+    const out = { style: "tex", k: TEX_KS.includes(Number(art.k)) ? Number(art.k) : TEX_K, parts };
+    if (Object.keys(hide).length) out.hide = hide;
+    return out;
+  }
   if (art.style === "paint" && type === "skin") {
     const P = pal || [], p = {}, hide = {};
     const pr = {};
@@ -590,6 +619,7 @@ function artText(art) {
   if (art.style === "voxel") return "x:" + expand(art, art.vox);
   if (art.style === "vector") return "v:" + JSON.stringify(art.shapes);
   if (art.style === "mesh") return `m:${art.s ? 1 : 0}:${art.pal.join(",")}:${art.v}:${art.f}`;
+  if (art.style === "tex") return "t:" + art.k + Object.keys(PAINT_PARTS).map(part => (art.hide?.[part] ? "H" : "") + (art.parts[part] || "")).join("|");
   if (art.style === "paint") {
     return "s:" + Object.keys(PAINT_PARTS).map(part => partRes(art, part) + (art.hide?.[part] ? "H" : "") + SIDES.map(side => expand(art, art.p[part]?.[side] || "")).join("/")).join("|");
   }

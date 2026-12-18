@@ -598,6 +598,15 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.91: The Studio, Orbit Idle overflow fix
+
+- **`js/skin-studio.js`** (new): the full-screen Body Paint editor. Each body part is a flat "net" (cross shape: top, then left/front/right/back, then bottom). Layers (picture, shape, text, drawing) are flattened per part, shrunk to the chosen quality and saved as a small webp/png. A part's layers live in a "session" that the Create window keeps while it is open.
+- **`js/assets.js`**: new art style `tex` (`{style:"tex", k, parts:{part:dataURL}, hide}`), `netSize`/`netRect`, and `cleanArt` checks (png/webp data URLs only, size caps) for it.
+- **`js/bodypaint.js`, `js/avatar3d.js`**: draw the slice of a part's net onto each side; textures decode asynchronously and repaint when ready (`bh:texready`).
+- **`js/market.js`**: "Studio" tab for Body Paint with a launcher that opens the Studio.
+- **`games/orbit.html`**: `CAP` (1e300) and `MAXL` (600 levels) stop stardust turning into Infinity; saves already at Infinity/NaN are repaired on load.
+- `database.rules.json` did not change.
+
 ## v3.90: Buddy in Tower of Lava, boat camera
 
 - **Tower of Lava** (`games/obby.html`): sets `window.__bhWorld = { THREE, scene, parts, lavaY: 0.1 }` so `js/rl-buddy.js` attaches. Platforms are the parts themselves (type from `PART_T`: spawn / checkpoint / finish / kill for lava / bounce / plat); each spinning bar is a row of small `spin` boxes moved by `moveSpinParts`.

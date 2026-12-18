@@ -11,6 +11,17 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.91", date: "2026-12-17", title: "The Studio: a full-screen item maker, Orbit Idle fix",
+    changes: [
+      "🎨 New Studio for Body Paint (Create → Body Paint → Studio): a full-screen editor with a live 3D preview of you.",
+      "🖼️ Upload any picture (png, jpg, gif, webp, svg, bmp...) by button, drag and drop, or paste. Put it on any body part: head, torso, arms, legs.",
+      "↔️ Move, resize, turn, flip, change opacity and blend mode of every picture. Type exact numbers or just drag the handles.",
+      "🖌️ Also: brush, eraser, color picker, shapes, text with fonts and outlines, as many layers as you want, undo and redo, zoom and pan.",
+      "🪞 Copy one arm or leg to the other side mirrored in one click, and pick the quality (Light to Ultra).",
+      "🪐 Orbit Idle: stardust can no longer reach ∞ and break the game. Numbers stop at a huge cap, upgrades stop at level 600, and a save that already hit ∞ is repaired.",
+    ],
+  },
+  {
     v: "3.90", date: "2026-12-17", title: "Tower of Lava gets the learning buddy, Build a Boat camera",
     changes: [
       "🤖 Tower of Lava Obby now has the learning buddy: click the 🤖 button. It sees the platforms, lava, bounce pads and spinning bars, and goes for the checkpoints in order, learning as it goes (everyone's lessons are shared).",

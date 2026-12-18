@@ -4,7 +4,7 @@ import { ANIM_PACKS, DEFAULT_ANIM, mixPose, addPose } from "./animpacks.js";
 import { fixA } from "./avatar.js";
 import { artCanvas, hatBoxes, shirtPanel, SIDES } from "./assets.js";
 import { decodeMesh, meshObject, HAT_LIMIT } from "./meshart.js";
-import { usesSides, hiddenParts, sideCanvas, drawSide, defaultFace } from "./bodypaint.js";
+import { usesSides, hiddenParts, sideCanvas, drawSide, defaultFace, texPending } from "./bodypaint.js";
 
 const HEAD = 0.6, HEAD_TOP = 2.35;
 
@@ -57,7 +57,7 @@ export function buildAvatar(THREE, a, opts = {}) {
   let material;
   if (sides) {
     // six pictures per part (one per side), made by bodypaint.js
-    const smooth = (part, side) => (part === "head" && side === "f" && a.face?.art.style === "vector") ||
+    const smooth = (part, side) => a.skin?.art?.style === "tex" || (part === "head" && side === "f" && a.face?.art.style === "vector") ||
       (part === "torso" && ((side === "f" && shirt?.art?.style === "vector") || (side === "b" && shirt?.back?.style === "vector")));
     material = part => SIDES.map(side => {
       if (opts.editor) {
@@ -132,6 +132,9 @@ export function buildAvatar(THREE, a, opts = {}) {
 
   let hat = null;
   if (a.hat) { hat = buildHat(THREE, a.hat.art); hat.position.sub(headPivot.position); headPivot.add(hat); }
+  // Studio body paint: its pictures decode after the first draw, so paint the sides again when they're ready
+  const waiting = sides && !opts.editor ? texPending(a) : null;
+  if (waiting) waiting.then(() => { for (const part of Object.keys(meshes)) meshes[part].material = material(part); });
   g.userData = { legL: pivots.rleg, legR: pivots.lleg, armL: pivots.rarm, armR: pivots.larm, head: meshes.head, meshes, hat, face: faceMesh, headPivot, rig, anim: a.anim || null };
   // 3D gear (backpacks, shoulder pets, uploaded Blockbench / OBJ models...), see gear.js
   if (a.gear?.length && !opts.noGear && !opts.editor) import("./gear.js").then(m => m.attachGear(THREE, g, a.gear)).catch(() => {});

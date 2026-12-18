@@ -6,6 +6,7 @@ import { SLOTS, ACC_SLOTS, ACC_SZ, MAX_GEAR, cleanGear, setTempGear } from "./ge
 import { pixelEditor, vectorEditor, voxelEditor } from "./editors.js";
 import { encodeMesh } from "./meshart.js";
 import { paintEditor } from "./paint3d.js";
+import { openStudio, newSession, sessionFromArt } from "./skin-studio.js";
 import { preview3D, animateAvatar } from "./avatar3d.js";
 import { ANIM_PACKS, SHOP_EMOTES, FREE_EMOTES, FREE_EMOTE_INFO, SHOP_GAME, animPassId, emotePassId, ownsAnim, ownsEmote } from "./animpacks.js";
 import { poseEmote, clearEmote, EMOTES } from "./emotes.js";
@@ -683,12 +684,16 @@ async function toggleSale(id) {
 // Switching style (pixel -> vector -> 3D blocks) carries your latest drawing over: every edit gets a
 // number from a counter, and when you open a style whose draft is older than another style's,
 // the newer drawing is converted into this style (see convertArt in assets.js).
-const C = { type: "hat", style: { hat: "pixel", face: "pixel", shirt: "pixel", skin: "paint", acc: "voxel" }, side: "front", art: {}, ver: {}, shirt: { base: "#ffffff", sleeves: "short" }, acc: { slot: "back", sz: 1 }, editing: null };
+const C = { type: "hat", style: { hat: "pixel", face: "pixel", shirt: "pixel", skin: "tex", acc: "voxel" }, side: "front", art: {}, ver: {}, shirt: { base: "#ffffff", sleeves: "short" }, acc: { slot: "back", sz: 1 }, editing: null };
 let editor = null, prev3d = null, raf = 0, verN = 0;
+// 🎨 The Studio keeps its layers here while the Create window is open, so you can close it, look at the result and go back in.
+const STU = { key: "", ver: -1, session: null, auto: true, studio: null };
+addEventListener("bh:texready", () => { if (H.state.modal?.type === "create") refreshPreview(); });
 const draftKey = (t, st, side = "") => `${t}:${st}${side ? ":" + side : ""}`;
 const sidesOf = t => (t === "shirt" ? ["front", "back"] : [""]);
 
 function cleanupCreate() {
+  STU.studio?.close(); STU.studio = null;
   editor?.then?.(e => e?.destroy()); editor = null;
   prev3d?.then(p => p?.destroy()); prev3d = null;
 }
@@ -699,7 +704,7 @@ export function openCreate(editId) {
   H.closeModal();
   if (editId) loadForEdit(editId);
   else C.editing = null;
-  H.state.modal = { type: "create", onClose: cleanupCreate };
+  H.state.modal = { type: "create", onClose: () => { cleanupCreate(); STU.session = null; STU.key = ""; STU.auto = true; } };
   drawCreate();
 }
 
@@ -833,7 +838,7 @@ function drawCreate() {
       <div>
         ${isItem ? `<div class="cr-previews">
           <div class="cr-prev"><span>2D games</span><div id="cr-2d"></div></div>
-          ${(st !== "voxel" && st !== "mesh" && st !== "paint") || ACC(t) ? `<div class="cr-prev"><span>${ACC(t) ? "On you in 3D games (drag to spin)" : "3D games (drag to spin)"}</span><div id="cr-3d" class="p3d"></div></div>` : ""}
+          ${(st !== "voxel" && st !== "mesh" && st !== "paint" && st !== "tex") || ACC(t) ? `<div class="cr-prev"><span>${ACC(t) ? "On you in 3D games (drag to spin)" : "3D games (drag to spin)"}</span><div id="cr-3d" class="p3d"></div></div>` : ""}
         </div>
         <div class="mk-copy-box" id="cr-copy" hidden></div>` : ""}
         <form id="create-form">
@@ -884,6 +889,7 @@ function drawCreate() {
     if (st === "pixel") editor = Promise.resolve(pixelEditor(host, C.art[key], t, onChange));
     else if (st === "vector") editor = Promise.resolve(vectorEditor(host, C.art[key], t, onChange));
     else if (st === "paint") editor = paintEditor(host, C.art[key], myAv, onChange).catch(no3D);
+    else if (st === "tex") editor = Promise.resolve(studioLauncher(host, key, myAv));
     else if (st === "mesh") editor = import("./meshedit.js").then(me => me.meshEditor(host, { art: C.art[key], hat: true, avatar: myAv, onChange: m => onChange(m ? encodeMesh(m) : null) })).catch(no3D);
     else editor = voxelEditor(host, C.art[key], myAv, onChange, { free: ACC(t) }).catch(no3D);   // (an accessory: no head in the middle)
     const p3 = m.querySelector("#cr-3d");
@@ -909,6 +915,39 @@ function drawCreate() {
       if (location.hash !== "#market") location.hash = "market"; else H.refresh();
     } catch (ex) { err.textContent = ex.message || "Couldn't publish."; btn.disabled = false; }
   });
+}
+
+/** The small box in the Create window for the Studio: a picture of what you made and a big button that opens the full-screen editor. */
+function studioLauncher(host, key, look) {
+  host.innerHTML = `<div class="mk-studio" style="text-align:center;padding:26px 14px;border:2px dashed #4f7cff66;border-radius:14px;background:#4f7cff12">
+      <div style="font-size:46px;line-height:1">🎨</div>
+      <h3 style="margin:8px 0 4px;font-size:20px;font-weight:900">The Studio</h3>
+      <p class="muted" style="font-weight:700;margin:0 0 14px">Upload any picture, then move, resize and turn it on any body part. Draw, add shapes and text, and use as many layers as you like.</p>
+      <button type="button" class="btn btn-green" id="stu-open" style="font-size:17px;padding:12px 26px">${C.art[key] ? "Keep editing" : "Open the Studio"}</button>
+      <p class="mk-note" id="stu-note" style="margin:12px 0 0">${C.art[key] ? "Your design is saved here. It shows on your avatar on the right." : "Nothing made yet."}</p>
+    </div>`;
+  const open = async () => {
+    if (STU.studio) return;
+    if (!STU.session || STU.key !== key || STU.ver !== (C.ver[key] || 0)) {
+      STU.session = await sessionFromArt(C.art[key]); STU.key = key; STU.ver = C.ver[key] || 0;
+    }
+    STU.auto = false;
+    STU.studio = openStudio({
+      session: STU.session, look,
+      onCancel: () => { STU.studio = null; },
+      onDone: art => {
+        STU.studio = null;
+        C.art[key] = art; C.ver[key] = ++verN; STU.ver = C.ver[key];
+        const b = document.getElementById("stu-open"), n = document.getElementById("stu-note");
+        if (b) b.textContent = art ? "Keep editing" : "Open the Studio";
+        if (n) n.textContent = art ? "Saved. It shows on your avatar on the right." : "Nothing made yet.";
+        refreshPreview();
+      },
+    });
+  };
+  host.querySelector("#stu-open").onclick = open;
+  if (STU.auto && !C.art[key] && !C.editing) { STU.auto = false; setTimeout(() => { if (H.state.modal?.type === "create" && document.getElementById("stu-open")) open(); }, 150); }
+  return { destroy() {} };
 }
 
 function checkDraft(t) {

@@ -5,7 +5,7 @@
 //   5. invisible bits are rubbed out (only in games that allow invisibility)
 // The 3D avatar puts these pictures on its boxes, and the 2D avatar uses the front ones,
 // so a pixel you paint shows up in the same spot everywhere.
-import { PAINT_PARTS, SIDES, sideSize, partRes, pxColor, drawArt, cutCanvas, hasCut, invisAllowed } from "./assets.js";
+import { PAINT_PARTS, SIDES, sideSize, partRes, pxColor, drawArt, cutCanvas, hasCut, invisAllowed, netRect, netSize } from "./assets.js";
 
 export const PARTS = Object.keys(PAINT_PARTS);
 export const PART_COLOR = { head: "head", torso: "torso", rarm: "arms", larm: "arms", rleg: "legs", lleg: "legs" };
@@ -14,6 +14,31 @@ const SCALE = { head: 16, torso: 12 }; // screen pixels per paint pixel (the fac
 export const scaleOf = (part, res = 1) => Math.max(2, Math.round((SCALE[part] || 8) / res));
 export const resOf = (a, part) => partRes(a.skin?.art, part);
 const sleeveFrac = s => (s === "long" ? 1 : s === "short" ? 0.42 : 0);
+
+// ---------- Studio pictures ("tex" body paint) ----------
+// A picture is a data URL. It has to be decoded before it can be drawn, so the first time it's asked for we start decoding
+// and draw nothing; when it's ready the caches are emptied and "bh:texready" fires so avatars draw themselves again.
+const texImgs = new Map();
+export function texImage(url) {
+  if (!url) return null;
+  let e = texImgs.get(url);
+  if (!e) {
+    const img = new Image(); e = { img, ok: false, wait: null };
+    e.wait = new Promise(res => { img.onload = () => { e.ok = true; sideCache.clear(); urlCache.clear(); dispatchEvent(new Event("bh:texready")); res(); }; img.onerror = () => res(); });
+    img.src = url; texImgs.set(url, e);
+    if (texImgs.size > 80) texImgs.delete(texImgs.keys().next().value);
+  }
+  return e.ok ? e.img : null;
+}
+/** Resolves when every Studio picture this avatar wears is decoded (right away if there are none). */
+export function texPending(a) {
+  const art = a.skin?.art;
+  if (art?.style !== "tex") return null;
+  texAll(art);
+  const waits = Object.values(art.parts).map(u => texImgs.get(u)).filter(e => e && !e.ok).map(e => e.wait);
+  return waits.length ? Promise.all(waits) : null;
+}
+const texAll = art => { for (const u of Object.values(art.parts)) texImage(u); };
 
 let defaultFaceCanvas = null;
 /** The smiley every avatar has when it isn't wearing a face. */
@@ -69,7 +94,11 @@ function invisPattern(ctx) {
  *       editor = show invisible pixels as a pink checkerboard, hover = [[x, y], ...] cells to outline, grid = pixel lines.
  */
 export function drawSide(canvas, a, part, side, opts = {}) {
-  const res = opts.res || resOf(a, part), [w, h] = sideSize(part, side, res), s = scaleOf(part, res);
+  const tart = a.skin?.art?.style === "tex" ? a.skin.art : null;
+  // the Studio's picture of this body part (if it's ready). The Studio editor hands over its own canvases in opts.texSrc.
+  const TS = opts.texSrc ? opts.texSrc[part] || null : tart?.parts[part] ? texImage(tart.parts[part]) : null;
+  const TK = opts.texK || tart?.k || 8;
+  const res = opts.res || resOf(a, part), [w, h] = sideSize(part, side, res), s = TS ? TK : scaleOf(part, res);
   const W = w * s, H = h * s;
   if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
   const x = canvas.getContext("2d");
@@ -79,10 +108,17 @@ export function drawSide(canvas, a, part, side, opts = {}) {
   // 1. body color
   x.fillStyle = a[PART_COLOR[part]];
   x.fillRect(0, 0, W, H);
-  // 2. paint
+  // 2. paint: a Studio picture (a slice of the part's net), then any pixel paint
+  if (TS) {
+    const [rx, ry, rw, rh] = netRect(part, side, TK), [nw, nh] = netSize(part, TK);
+    const sx = (TS.naturalWidth || TS.width) / nw, sy = (TS.naturalHeight || TS.height) / nh;
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+    x.drawImage(TS, rx * sx, ry * sy, rw * sx, rh * sy, 0, 0, W, H);
+    x.imageSmoothingEnabled = false;
+  }
   const cells = opts.cells || paintCells(a, part, side);
   const holes = [];
-  let paintedHere = false;
+  let paintedHere = !!TS;   // (a part with a Studio picture draws its own face, so the smiley stays out of it)
   if (cells) for (let i = 0; i < cells.length; i++) {
     const c = cells[i];
     if (c === ".") continue;
