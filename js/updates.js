@@ -11,6 +11,15 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.92", date: "2026-12-17", title: "Goober Grab 3D, new servo look",
+    changes: [
+      "🟣 New game: Goober Grab 3D! Goobers parade around a spinning belt in a round 3D plaza. Buy them, and they earn cash in your base.",
+      "🥷 Sneak into an unlocked rival base, grab a goober and run it home. Bonk thieves with F, and shield your door with L.",
+      "✨ Six rarities, upgrades (boots, hammer, stronger lock), and five rivals who buy, steal and chase.",
+      "⚙️ Build a Boat: the Servo now looks like a real hobby servo, with a case, mounting tabs, a label, a cable and a white cross horn that turns.",
+    ],
+  },
+  {
     v: "3.91", date: "2026-12-17", title: "The Studio: a full-screen item maker, Orbit Idle fix",
     changes: [
       "🎨 New Studio for Body Paint (Create → Body Paint → Studio): a full-screen editor with a live 3D preview of you.",

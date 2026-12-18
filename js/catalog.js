@@ -214,6 +214,14 @@ const T_BOAT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
 <g transform="translate(250 232)"><rect x="-18" y="-14" width="36" height="24" rx="3" fill="#a16207" stroke="#111827" stroke-width="4"/><rect x="-20" y="-20" width="40" height="10" rx="3" fill="#facc15" stroke="#111827" stroke-width="4"/></g>
 <text x="150" y="280" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="30" fill="#fde047" stroke="#1e3a8a" stroke-width="7" paint-order="stroke">BUILD A BOAT</text>
 </svg>`;
+const T_GOOBER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+<rect width="300" height="300" fill="#8fd3ff"/><ellipse cx="150" cy="250" rx="190" ry="90" fill="#65c15c"/>
+<ellipse cx="150" cy="215" rx="110" ry="34" fill="#4b5563"/><ellipse cx="150" cy="215" rx="70" ry="18" fill="#eadcb0"/>
+<ellipse cx="90" cy="150" rx="42" ry="38" fill="#7dd3fc" stroke="#0369a1" stroke-width="4"/><circle cx="78" cy="144" r="9" fill="#fff"/><circle cx="104" cy="144" r="9" fill="#fff"/><circle cx="80" cy="146" r="4" fill="#111"/><circle cx="106" cy="146" r="4" fill="#111"/>
+<rect x="190" y="118" width="62" height="62" rx="8" fill="#fcd34d" stroke="#b45309" stroke-width="4"/><circle cx="208" cy="144" r="8" fill="#fff"/><circle cx="234" cy="144" r="8" fill="#fff"/><circle cx="210" cy="146" r="4" fill="#111"/><circle cx="236" cy="146" r="4" fill="#111"/>
+<line x1="221" y1="118" x2="221" y2="96" stroke="#b45309" stroke-width="4"/><circle cx="221" cy="92" r="8" fill="#fde047"/>
+<text x="150" y="282" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="32" fill="#fff" stroke="#1e3a8a" stroke-width="7" paint-order="stroke">GOOBER GRAB</text>
+</svg>`;
 const T_ORBIT = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
 <defs><radialGradient id="oisun"><stop offset="0" stop-color="#fff7cc"/><stop offset=".5" stop-color="#ffd166"/><stop offset="1" stop-color="#ff9f1c" stop-opacity="0"/></radialGradient></defs>
 <rect width="300" height="300" fill="#070a1f"/>
@@ -471,6 +479,17 @@ export const GAMES = [
     desc: "Buy silly brainrots off the red carpet and they earn cash in your base. Sneak into other bases to steal theirs, slap thieves to get yours back, and lock your door before someone robs you. Rare brainrots, Gold/Diamond/Rainbow mutations, Lucky Hours, rebirths, and bots when the server is quiet.",
     scoreLabel: "Most cash earned", fmt: n => "$" + fmtNum(n),
     svg: T_BRAINROT,
+  },
+  {
+    id: "goober", title: "Goober Grab 3D", creator: "worm", genre: "Simulator",
+    url: "games/goober.html", added: "2026-12-17",
+    passes: [
+      { id: "cash2x", name: "2x Cash", desc: "Every goober in your base earns double.", price: 150, icon: PASS_ICON.cash, color: "#16a34a" },
+      { id: "speed", name: "Zoomy Shoes", desc: "Run 25% faster, even while carrying a goober.", price: 100, icon: PASS_ICON.speed, color: "#0ea5e9" },
+    ],
+    desc: "Goobers parade around a spinning belt in a round 3D plaza. Buy them and they earn cash in your base. Sneak into an unlocked rival base, grab a goober and run it home, bonk thieves, and shield your door with the lock. Six rarities, upgrades, and rivals who sneak around too.",
+    scoreLabel: "Most cash earned", fmt: n => "$" + fmtNum(n),
+    svg: T_GOOBER,
   },
   {
     id: "pets", title: "Pet Haven", creator: "worm", genre: "Roleplay",

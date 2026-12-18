@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Goober Grab 3D</title>
+<link rel="stylesheet" href="../css/style.css">
+<script src="../js/rescue.js"></script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<style>
+  .gstage { background: #8fd3ff; }
+  #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .gg-hud { position: absolute; left: 12px; top: 12px; z-index: 5; pointer-events: none; }
+  .gg-cash { font-size: clamp(26px, 4vw, 40px); font-weight: 900; color: #fef08a; text-shadow: 0 2px 0 #854d0e, 0 0 16px rgba(0,0,0,.35); }
+  .gg-sub { font-weight: 800; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.6); font-size: 14px; }
+  .gg-menu { position: absolute; right: 12px; top: 12px; z-index: 6; display: flex; flex-direction: column; gap: 6px; }
+  .gg-menu button, .gg-act button { border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 900; font-size: 14px; color: #fff; background: #1d4ed8; cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.3); }
+  .gg-menu button.lock { background: #16a34a; } .gg-menu button.lock.on { background: #b45309; }
+  .gg-menu button small { display: block; font-size: 11px; opacity: .9; font-weight: 800; }
+  .gg-prompt { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 5; background: rgba(15,23,42,.85); color: #fff; font-weight: 900; padding: 8px 16px; border-radius: 999px; display: none; white-space: nowrap; pointer-events: none; }
+  .gg-prompt kbd { background: #fde047; color: #422006; border-radius: 6px; padding: 1px 8px; margin-right: 8px; }
+  .gg-banner { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); z-index: 6; background: rgba(185,28,28,.92); color: #fff; font-weight: 900; padding: 8px 18px; border-radius: 12px; display: none; pointer-events: none; text-align: center; max-width: 80%; }
+  .gg-banner.good { background: rgba(21,128,61,.92); }
+  .gg-panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8; width: min(440px, 92vw); max-height: 82%; overflow: auto; background: #0f172a; color: #fff; border: 2px solid #334155; border-radius: 16px; padding: 14px; }
+  .gg-panel h3 { margin: 0 0 8px; font-size: 20px; font-weight: 900; }
+  .gg-panel p { margin: 6px 0; font-weight: 700; font-size: 14px; color: #cbd5e1; }
+  .gg-row { display: flex; align-items: center; gap: 10px; background: #1e293b; border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-weight: 800; }
+  .gg-row span { flex: 1; font-size: 14px; } .gg-row small { display: block; color: #94a3b8; font-size: 12px; }
+  .gg-row button, .gg-panel .x { border: 0; border-radius: 8px; padding: 7px 12px; font-weight: 900; background: #16a34a; color: #fff; cursor: pointer; }
+  .gg-row button:disabled { background: #334155; color: #64748b; cursor: default; }
+  .gg-panel .x { background: #475569; width: 100%; margin-top: 8px; }
+  .gg-act { position: absolute; right: 16px; bottom: 28px; z-index: 7; display: none; flex-direction: column; gap: 10px; }
+  .gg-act button { width: 84px; height: 84px; border-radius: 50%; font-size: 15px; }
+  #g-bonk { background: #dc2626; }
+  .gg-joy { position: absolute; left: 22px; bottom: 30px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.18); border: 2px solid rgba(255,255,255,.4); z-index: 7; display: none; touch-action: none; }
+  .gg-joy i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: rgba(255,255,255,.55); }
+  body.touch-ui .gg-act { display: flex; } body.touch-ui .gg-joy { display: block; }
+  .gg-keys { position: absolute; left: 12px; bottom: 10px; z-index: 4; color: #fff; font-weight: 800; font-size: 12px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  body.touch-ui .gg-keys { display: none; }
+</style>
+</head>
+<body class="game-page">
+<div id="gamebar"></div>
+<div class="gstage" id="stage">
+  <canvas id="gl"></canvas>
+  <div class="gg-hud"><div class="gg-cash" id="cash">$0</div><div class="gg-sub" id="rate">$0/s</div><div class="gg-sub" id="slots"></div></div>
+  <div class="gg-menu">
+    <button class="lock" id="b-lock">🔒 Lock base<small id="lockinfo">ready</small></button>
+    <button id="b-shop">🛒 Upgrades</button>
+    <button id="b-help">❓ How to play</button>
+  </div>
+  <div class="gg-banner" id="banner"></div>
+  <div class="gg-prompt" id="prompt"><kbd>E</kbd><span></span></div>
+  <div class="gg-keys">WASD move · right-drag look · wheel zoom · E grab/buy · F bonk · L lock</div>
+  <div class="gg-joy" id="joy"><i id="knob"></i></div>
+  <div class="gg-act"><button id="g-use">✋<br>Use</button><button id="g-bonk">🔨<br>Bonk</button></div>
+  <div class="gg-panel" id="panel" hidden></div>
+  <div class="loading-overlay" id="loading">Loading the plaza…</div>
+</div>
+
+<script type="module">
+// 🟣 Goober Grab 3D: a round plaza with a spinning parade belt in the middle and six bases around it (yours and five rivals).
+// Goobers parade past on the belt: walk up and buy one, it goes to a pad in your base and earns cash every second.
+// You can also sneak into an unlocked rival base, grab one of their goobers and run it home. Bonk thieves (and be bonked!).
+//
+// HOW IT'S BUILT (one file, no outside art, everything is made of three.js shapes):
+//  - Bases sit on a circle. Each has its own little coordinate system: local +X points at the plaza (the door side), local Z runs
+//    along the front. base.toLocal / base.toWorld convert between world and that system, so walls are simple boxes (AABBs) and
+//    collision works in local space.
+//  - A goober is a "kind" (name, rarity, cost, income, shape, colors) turned into a 3D group by makeGoober().
+//  - Rivals are bots: a small state machine (shop -> steal -> run home) plus "chase" when someone carries one of their goobers.
+//  - Your save: cash, slots, upgrades. Rivals are not saved, they start fresh every visit.
+import { startGame, submitScore, reward, toast, esc, G, hasPass, loadSave, writeSave, fmtNum } from "../js/game-common.js";
+import * as THREE from "three";
+import { tuneRenderer } from "../js/gfx.js";
+import { sfx } from "../js/fx.js";
+import { DEFAULT_AVATAR } from "../js/avatar.js";
+import { buildAvatar, animateAvatar } from "../js/avatar3d.js";
+
+const $ = id => document.getElementById(id);
+const money = n => "$" + (n >= 1e12 ? n.toExponential(2).replace("e+", "e") : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e8 ? 0 : 1).replace(/\.0$/, "") + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K" : String(Math.floor(n)));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+// ---------------- the goobers ----------------
+const RAR = [
+  { n: "Plain", c: "#d1d5db", w: 55 }, { n: "Zesty", c: "#4ade80", w: 25 }, { n: "Shiny", c: "#60a5fa", w: 12 },
+  { n: "Wild", c: "#c084fc", w: 5.5 }, { n: "Mythic", c: "#fb923c", w: 2 }, { n: "Cosmic", c: "#f472b6", w: 0.5 },
+];
+// [name, rarity, cost, income per second, body shape, color, second color, extra]
+const KINDS = [
+  ["Blobbo", 0, 25, 2, "blob", "#7dd3fc", "#0ea5e9", "feet"], ["Squish", 0, 60, 5, "blob", "#fda4af", "#e11d48", "ears"], ["Boxy", 0, 120, 10, "cube", "#fcd34d", "#d97706", "antenna"],
+  ["Noodlebop", 1, 350, 30, "tall", "#86efac", "#16a34a", "antenna"], ["Wobbit", 1, 700, 60, "blob", "#c4b5fd", "#7c3aed", "hat"], ["Gloopy", 1, 1200, 100, "spiky", "#5eead4", "#0f766e", "feet"],
+  ["Disco Dumpling", 2, 3000, 260, "donut", "#f0abfc", "#a21caf", "halo"], ["Pancakey", 2, 6000, 520, "cube", "#fde68a", "#b45309", "hat"], ["Moonmunch", 2, 10000, 900, "blob", "#e2e8f0", "#475569", "horns"],
+  ["Zorp", 3, 30000, 2800, "cone", "#a3e635", "#4d7c0f", "antenna"], ["Sir Fluffington", 3, 60000, 5800, "tall", "#fbcfe8", "#be185d", "crown"], ["Grumblecube", 3, 100000, 10000, "cube", "#94a3b8", "#1e293b", "horns"],
+  ["Captain Crumpet", 4, 400000, 40000, "tall", "#fdba74", "#c2410c", "hat"], ["Tickletron", 4, 900000, 95000, "spiky", "#fca5a5", "#b91c1c", "antenna"],
+  ["Galactic Gumdrop", 5, 5e6, 600000, "blob", "#818cf8", "#312e81", "halo"], ["Big Wobble", 5, 2e7, 2.5e6, "donut", "#f9a8d4", "#9d174d", "crown"],
+].map(([name, rar, cost, inc, shape, c1, c2, extra], id) => ({ id: id + 1, name, rar, cost, inc, shape, c1, c2, extra }));
+const KIND = Object.fromEntries(KINDS.map(k => [k.id, k]));
+function pickKind() {
+  let r = Math.random() * RAR.reduce((a, x) => a + x.w, 0), rar = 0;
+  for (; rar < RAR.length - 1; rar++) { r -= RAR[rar].w; if (r < 0) break; }
+  const list = KINDS.filter(k => k.rar === rar);
+  return list[(Math.random() * list.length) | 0];
+}
+const matCache = {};
+const lam = (c, emissive) => matCache[c + (emissive || "")] ||= new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.05, emissive: emissive || "#000000", emissiveIntensity: emissive ? 0.5 : 0 });
+const WHITE = lam("#ffffff"), BLACK = lam("#111827");
+function makeGoober(k) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const m = lam(k.c1, k.rar === 5 ? k.c1 : null), m2 = lam(k.c2);
+  let top = 1.5, eyeY = 1.0, eyeZ = 0.62;
+  const add = (geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); body.add(o); return o; };
+  if (k.shape === "blob") { const b = add(new THREE.SphereGeometry(0.8, 24, 16), m, 0, 0.75, 0); b.scale.y = 0.92; top = 1.5; eyeY = 0.95; eyeZ = 0.68; }
+  else if (k.shape === "cube") { add(new THREE.BoxGeometry(1.25, 1.25, 1.25), m, 0, 0.7, 0); top = 1.35; eyeY = 0.95; eyeZ = 0.63; }
+  else if (k.shape === "tall") { add(new THREE.CapsuleGeometry(0.5, 1.0, 6, 16), m, 0, 1.0, 0); top = 2.0; eyeY = 1.45; eyeZ = 0.46; }
+  else if (k.shape === "cone") { add(new THREE.ConeGeometry(0.85, 1.7, 20), m, 0, 0.85, 0); top = 1.7; eyeY = 0.75; eyeZ = 0.5; }
+  else if (k.shape === "spiky") { add(new THREE.IcosahedronGeometry(0.85, 0), m, 0, 0.85, 0); top = 1.65; eyeY = 0.95; eyeZ = 0.62; }
+  else if (k.shape === "donut") { const t = add(new THREE.TorusGeometry(0.62, 0.38, 14, 28), m, 0, 0.95, 0); t.rotation.x = 0; top = 1.65; eyeY = 0.95; eyeZ = 0.45; }
+  for (const s of [-1, 1]) {
+    add(new THREE.SphereGeometry(0.2, 14, 10), WHITE, s * 0.28, eyeY, eyeZ);
+    add(new THREE.SphereGeometry(0.1, 10, 8), BLACK, s * 0.28, eyeY, eyeZ + 0.16);
+  }
+  const mouth = add(new THREE.TorusGeometry(0.16, 0.035, 6, 14, Math.PI), BLACK, 0, eyeY - 0.34, eyeZ + 0.04); mouth.rotation.z = Math.PI;
+  const x = k.extra;
+  if (x === "antenna") { add(new THREE.CylinderGeometry(0.04, 0.04, 0.55, 6), m2, 0, top + 0.2, 0); add(new THREE.SphereGeometry(0.14, 12, 8), lam("#fde047", "#fde047"), 0, top + 0.5, 0); }
+  if (x === "ears") for (const s of [-1, 1]) add(new THREE.ConeGeometry(0.2, 0.55, 10), m2, s * 0.5, top - 0.05, 0);
+  if (x === "feet") for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.4, 0.18, 0.6), m2, s * 0.35, 0.09, 0.15);
+  if (x === "hat") { add(new THREE.CylinderGeometry(0.4, 0.4, 0.5, 14), m2, 0, top + 0.15, 0); add(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 18), m2, 0, top - 0.08, 0); }
+  if (x === "horns") for (const s of [-1, 1]) { const h = add(new THREE.ConeGeometry(0.16, 0.6, 8), WHITE, s * 0.42, top - 0.02, 0); h.rotation.z = -s * 0.35; }
+  if (x === "crown") { add(new THREE.CylinderGeometry(0.34, 0.4, 0.28, 5), lam("#facc15", "#ca8a04"), 0, top + 0.1, 0); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; add(new THREE.ConeGeometry(0.08, 0.22, 6), lam("#facc15", "#ca8a04"), Math.cos(a) * 0.34, top + 0.34, Math.sin(a) * 0.34); } }
+  if (x === "halo") { const h = add(new THREE.TorusGeometry(0.42, 0.06, 8, 24), lam("#fde047", "#fde047"), 0, top + 0.3, 0); h.rotation.x = Math.PI / 2; }
+  if (k.rar >= 4) { const r = add(new THREE.TorusGeometry(1.05, 0.04, 6, 36), lam(RAR[k.rar].c, RAR[k.rar].c), 0, 0.05, 0); r.rotation.x = Math.PI / 2; g.userData.ring = r; }
+  g.userData.body = body; g.userData.top = top;
+  return g;
+}
+// floating name + price signs
+const labelCache = new Map();
+function labelTex(lines, color) {
+  const key = lines.join("|") + color;
+  if (labelCache.has(key)) return labelCache.get(key);
+  const c = document.createElement("canvas"); c.width = 256; c.height = 40 + 36 * (lines.length - 1) + 4;
+  const x = c.getContext("2d"); x.textAlign = "center"; x.textBaseline = "middle"; x.lineJoin = "round";
+  lines.forEach((t, i) => { x.font = `900 ${i ? 28 : 32}px Nunito, Arial, sans-serif`; x.lineWidth = 7; x.strokeStyle = "#0f172a"; x.strokeText(t, 128, 22 + i * 34); x.fillStyle = i ? "#fef08a" : color; x.fillText(t, 128, 22 + i * 34); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData = { w: c.width, h: c.height };
+  if (labelCache.size > 300) labelCache.clear();
+  labelCache.set(key, t); return t;
+}
+function label(lines, color = "#ffffff", scale = 2.6) {
+  const t = labelTex(lines, color), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  s.scale.set(scale, scale * t.userData.h / t.userData.w, 1); s.renderOrder = 20; return s;
+}
+function setLabel(s, lines, color = "#ffffff") { const t = labelTex(lines, color); if (s.material.map !== t) { s.material.map = t; s.material.needsUpdate = true; s.scale.y = s.scale.x * t.userData.h / t.userData.w; } }
+
+// ---------------- the scene ----------------
+const canvas = $("gl"), stage = $("stage");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+tuneRenderer(renderer, { adaptive: true });
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#8fd3ff"); scene.fog = new THREE.Fog("#bfe6ff", 70, 190);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+scene.add(new THREE.HemisphereLight("#ffffff", "#7c9a6a", 1.5));
+const sunL = new THREE.DirectionalLight("#fff4d6", 1.6); sunL.position.set(30, 60, 20); scene.add(sunL);
+const box = (w, h, d, c, x, y, z, parent = scene) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), lam(c)); m.position.set(x, y, z); parent.add(m); return m; };
+{
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(90, 64), lam("#65c15c")); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(25, 64), lam("#eadcb0")); plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.02; scene.add(plaza);
+  const belt = new THREE.Mesh(new THREE.RingGeometry(11.6, 16.4, 80), lam("#4b5563")); belt.rotation.x = -Math.PI / 2; belt.position.y = 0.06; scene.add(belt);
+  for (const r of [11.6, 16.4]) { const rail = new THREE.Mesh(new THREE.TorusGeometry(r, 0.18, 8, 90), lam("#f43f5e")); rail.rotation.x = Math.PI / 2; rail.position.y = 0.2; scene.add(rail); }
+  // the centre: a jelly tower
+  const tower = new THREE.Group(); scene.add(tower);
+  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.6, 2, 24), lam("#fb7185")); cyl.position.y = 1; tower.add(cyl);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 5, 24), lam("#fde047")); cone.position.y = 4.5; tower.add(cone);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), lam("#38bdf8", "#38bdf8")); ball.position.y = 7.4; tower.add(ball);
+  scene.userData.tower = tower;
+  // belt dashes (they move so you can see it going round)
+  const dashes = [];
+  for (let i = 0; i < 28; i++) { const d = box(1.4, 0.04, 0.35, "#fde047", 0, 0.1, 0); dashes.push(d); }
+  scene.userData.dashes = dashes;
+  // trees and bushes outside the bases
+  for (let i = 0; i < 46; i++) {
+    const a = Math.random() * Math.PI * 2, r = 52 + Math.random() * 30, t = new THREE.Group();
+    box(0.7, 2.2, 0.7, "#92400e", 0, 1.1, 0, t);
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + Math.random(), 0), lam(["#16a34a", "#22c55e", "#84cc16"][i % 3])); crown.position.y = 3.6; t.add(crown);
+    t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); scene.add(t);
+  }
+}
+
+// ---------------- bases ----------------
+const NBASE = 6, BASE_R = 36, SLOTS = 8, BELT_R = 14, BELT_W = 0.22;
+const BASE_COL = ["#38bdf8", "#f472b6", "#facc15", "#a78bfa", "#fb923c", "#34d399"];
+const BASE_WALLS = [[-8.3, 0, 0.6, 18.6], [0, -9.3, 16.6, 0.6], [0, 9.3, 16.6, 0.6], [8, -5.9, 0.6, 6.8], [8, 5.9, 0.6, 6.8]];   // [cx, cz, w(x), d(z)] in local space
+const slotPos = i => ({ x: i < 4 ? -5.2 : -1.6, z: -6 + (i % 4) * 4 });
+const DOOR_Z = 2.5;
+const bases = [];
+for (let i = 0; i < NBASE; i++) {
+  const a = (i / NBASE) * Math.PI * 2 - Math.PI / 2 + Math.PI;   // base 0 (you) starts at the south
+  const P = new THREE.Vector3(Math.cos(a) * BASE_R, 0, Math.sin(a) * BASE_R);
+  const ex = { x: -Math.cos(a), z: -Math.sin(a) }, ez = { x: Math.sin(a), z: -Math.cos(a) };
+  const group = new THREE.Group(); group.position.copy(P); group.rotation.y = Math.PI - a; scene.add(group);
+  const col = BASE_COL[i];
+  const floor = box(16.6, 0.3, 18.6, "#f1f5f9", 0, 0.15, 0, group);
+  const stripe = box(14, 0.04, 16, col, 0, 0.33, 0, group); stripe.material = lam(col);
+  box(0.6, 3, 18.6, col, -8.3, 1.5, 0, group); box(16.6, 3, 0.6, col, 0, 1.5, -9.3, group); box(16.6, 3, 0.6, col, 0, 1.5, 9.3, group);
+  box(0.6, 3, 6.8, col, 8, 1.5, -5.9, group); box(0.6, 3, 6.8, col, 8, 1.5, 5.9, group);
+  box(0.9, 4, 0.9, "#ffffff", 8, 2, -DOOR_Z, group); box(0.9, 4, 0.9, "#ffffff", 8, 2, DOOR_Z, group);
+  const barrier = box(0.35, 3.6, DOOR_Z * 2, col, 8, 1.8, 0, group);
+  barrier.material = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45, depthWrite: false }); barrier.visible = false;
+  const padMesh = [];
+  for (let s = 0; s < SLOTS; s++) {
+    const sp = slotPos(s), pad = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.12, 24), lam("#cbd5e1")); pad.position.set(sp.x, 0.4, sp.z); group.add(pad); padMesh.push(pad);
+  }
+  const sign = label(["Base"], "#ffffff", 5); sign.position.set(-8, 4.6, 0); group.add(sign);
+  const b = {
+    i, a, P, ex, ez, group, col, barrier, sign, padMesh, name: i === 0 ? "You" : "", slots: Array(SLOTS).fill(0), meshes: Array(SLOTS).fill(null),
+    lockUntil: 0, lockShown: "", owner: null,
+    toLocal(x, z) { const dx = x - P.x, dz = z - P.z; return { x: dx * ex.x + dz * ex.z, z: dx * ez.x + dz * ez.z }; },
+    toWorld(lx, lz) { return { x: P.x + lx * ex.x + lz * ez.x, z: P.z + lx * ex.z + lz * ez.z }; },
+    locked() { return this.lockUntil > now(); },
+    income() { return this.slots.reduce((a, id) => a + (id ? KIND[id].inc : 0), 0); },
+    place(slot, id) {
+      this.slots[slot] = id;
+      if (this.meshes[slot]) { group.remove(this.meshes[slot]); this.meshes[slot] = null; }
+      if (id) { const m = makeGoober(KIND[id]); const sp = slotPos(slot); m.position.set(sp.x, 0.46, sp.z); m.rotation.y = Math.PI / 2; m.scale.setScalar(0.95); group.add(m); this.meshes[slot] = m; }
+    },
+    freeSlot() { return this.slots.findIndex(s => !s); },
+  };
+  bases.push(b);
+}
+const now = () => performance.now() / 1000;
+
+// ---------------- people ----------------
+const BOT_NAMES = ["Pip", "Moxie", "Dash", "Nova", "Biscuit"];
+function makeBody(av) { const g = buildAvatar(THREE, av); return g; }
+function person(i, av, name) {
+  const g = makeBody(av); scene.add(g);
+  const tag = label([name], "#ffffff", 3); tag.position.set(0, 4.1, 0); g.add(tag);
+  return { i, g, name, x: 0, z: 0, ry: 0, moving: false, stun: 0, carry: null, bonkCd: 0, base: bases[i], speed: 11 };
+}
+const me = person(0, G.profile?.avatar || DEFAULT_AVATAR, "You");
+const bots = [];
+for (let i = 1; i < NBASE; i++) {
+  const c = () => "#" + [rnd(80, 230), rnd(80, 230), rnd(80, 230)].map(v => Math.floor(v).toString(16).padStart(2, "0")).join("");
+  const b = person(i, { ...DEFAULT_AVATAR, head: c(), torso: BASE_COL[i], arms: c(), legs: c() }, BOT_NAMES[i - 1]);
+  b.bot = true; b.cash = 0; b.mode = "shop"; b.t = rnd(2, 6); b.wp = []; b.target = null; b.stealT = rnd(30, 60); b.lockCd = rnd(5, 20); b.speed = 10 + Math.random();
+  b.base.name = b.name; setLabel(b.base.sign, [b.name + "'s base"], "#ffffff");
+  bots.push(b);
+}
+setLabel(bases[0].sign, ["Your base"], "#fef08a");
+const all = [me, ...bots];
+function spawnAt(p) { const s = p.base.toWorld(4, 0); p.x = s.x; p.z = s.z; }
+all.forEach(spawnAt);
+
+// collision: circles against each base's wall boxes (in that base's local space)
+function collide(p, r) {
+  for (const b of bases) {
+    const l = b.toLocal(p.x, p.z);
+    if (Math.abs(l.x) > 14 || Math.abs(l.z) > 14) continue;
+    const boxes = BASE_WALLS.slice();
+    if (b.locked() && b.i !== p.i && l.x > 7.2) boxes.push([8, 0, 0.35, DOOR_Z * 2]);   // the shield only stops people coming IN
+    let lx = l.x, lz = l.z;
+    for (const [cx, cz, w, d] of boxes) {
+      const hx = w / 2, hz = d / 2, nx = clamp(lx, cx - hx, cx + hx), nz = clamp(lz, cz - hz, cz + hz);
+      let dx = lx - nx, dz = lz - nz, dist = Math.hypot(dx, dz);
+      if (dist < r) {
+        if (dist > 1e-4) { lx = nx + dx / dist * r; lz = nz + dz / dist * r; }
+        else { const px = hx + r - Math.abs(lx - cx), pz = hz + r - Math.abs(lz - cz); if (px < pz) lx += Math.sign(lx - cx || 1) * px; else lz += Math.sign(lz - cz || 1) * pz; }
+      }
+    }
+    const w = b.toWorld(lx, lz); p.x = w.x; p.z = w.z;
+  }
+  const d = Math.hypot(p.x, p.z); if (d > 80) { p.x *= 80 / d; p.z *= 80 / d; }
+}
+function inBase(p, b) { const l = b.toLocal(p.x, p.z); return l.x > -8 && l.x < 8 && Math.abs(l.z) < 9; }
+
+// ---------------- the belt ----------------
+const belt = [];   // { id, ang, mesh, tag }
+const BELT_W_ANG = 3.2 / BELT_R;
+let spawnT = 1, MAXBELT = 10;
+function beltPos(it) { return { x: Math.cos(it.ang) * BELT_R, z: Math.sin(it.ang) * BELT_R }; }
+function spawnBelt(id) {
+  const k = KIND[id || pickKind().id], mesh = makeGoober(k); mesh.scale.setScalar(0.9); scene.add(mesh);
+  const tag = label([k.name, money(k.cost)], RAR[k.rar].c, 3.2); tag.position.y = (mesh.userData.top || 1.6) + 1.4; mesh.add(tag);
+  const it = { id: k.id, ang: Math.random() * Math.PI * 2, mesh, tag };
+  belt.push(it); if (belt.length > MAXBELT) removeBelt(belt[0]);
+}
+function removeBelt(it) { scene.remove(it.mesh); belt.splice(belt.indexOf(it), 1); }
+
+// ---------------- the game state ----------------
+let S = null;
+const fresh = () => ({ cash: 120, all: 0, slots: Array(SLOTS).fill(0), boots: 0, bonk: 0, lock: 0, t: Date.now(), bought: 0 });
+const globalMul = () => (hasPass("cash2x") ? 2 : 1);
+const UPG = {
+  boots: { n: "Zoom boots", d: "Run 10% faster per level", max: 5, cost: l => [500, 3000, 15000, 80000, 400000][l] },
+  bonk: { n: "Big hammer", d: "Longer reach and a faster bonk", max: 5, cost: l => [800, 4000, 20000, 100000, 500000][l] },
+  lock: { n: "Strong lock", d: "+15 seconds every time you lock", max: 3, cost: l => [2500, 25000, 250000][l] },
+};
+const myLockTime = () => 45 + 15 * (S?.lock || 0);
+const mySpeed = () => 11 * (1 + 0.1 * (S?.boots || 0)) * (hasPass("speed") ? 1.25 : 1) * (me.carry ? 0.8 : 1);
+const bonkRange = () => 4 + 0.5 * (S?.bonk || 0), bonkCd = () => Math.max(0.35, 1 - 0.12 * (S?.bonk || 0));
+
+// ---------------- messages ----------------
+const bannerEl = $("banner"); let bannerT = 0;
+function banner(text, good) { bannerEl.textContent = text; bannerEl.className = "gg-banner" + (good ? " good" : ""); bannerEl.style.display = "block"; bannerT = 3.2; }
+
+// ---------------- actions ----------------
+function dropCarry(p, silent) {
+  const c = p.carry; if (!c) return;
+  p.carry = null; p.g.remove(c.mesh);
+  const b = bases[c.from]; let slot = b.slots[c.slot] ? b.freeSlot() : c.slot;
+  if (slot >= 0) { b.place(slot, c.id); if (b.i === 0) { S.slots[slot] = c.id; } }
+  if (!silent && b.i === 0) banner(`✅ ${KIND[c.id].name} is back in your base!`, true);
+}
+function takeFrom(p, b, slot) {
+  const id = b.slots[slot]; if (!id || p.carry) return;
+  b.place(slot, 0); if (b.i === 0) S.slots[slot] = 0;
+  const mesh = makeGoober(KIND[id]); mesh.scale.setScalar(0.8); mesh.position.y = 3.3; p.g.add(mesh);
+  p.carry = { id, from: b.i, slot, mesh };
+  if (b.i === 0) { banner(`🚨 ${p.name} grabbed your ${KIND[id].name}! Bonk them!`); sfx("explosion", 0.3); }
+  else if (p === me) { banner(`You grabbed ${KIND[id].name}! Run home!`, true); sfx("powerup", 0.4); }
+}
+function arriveHome(p) {
+  if (!p.carry || !inBase(p, p.base)) return;
+  const slot = p.base.freeSlot(); if (slot < 0) { if (p === me) banner("Your base is full! Sell one first (press E near it)."); return; }
+  const id = p.carry.id; p.g.remove(p.carry.mesh); p.carry = null;
+  p.base.place(slot, id); if (p === me) { S.slots[slot] = id; banner(`🎉 You stole ${KIND[id].name}!`, true); sfx("levelup", 0.5); }
+}
+function bonk(p) {
+  if (p.bonkCd > 0 || p.stun > 0) return;
+  p.bonkCd = p === me ? bonkCd() : 1.1;
+  const rng = p === me ? bonkRange() : 3.6, f = { x: -Math.sin(p.ry), z: -Math.cos(p.ry) };   // (the avatar faces -z at 0 turn; checked in the test)
+  p.swing = 0.25;
+  for (const o of all) {
+    if (o === p || o.stun > 0) continue;
+    const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz);
+    if (d > rng) continue;
+    if (d > 0.8 && (dx * f.x + dz * f.z) / d < -0.2) continue;   // roughly in front
+    o.stun = 1.8; o.kx = dx / (d || 1) * 14; o.kz = dz / (d || 1) * 14; dropCarry(o);
+    if (o === me) banner(`💥 ${p.name} bonked you!`); else if (p === me) banner(`💥 Bonk! ${o.name} is dizzy.`, true);
+  }
+  sfx("explosion", 0.25);
+}
+function buy(p, it) {
+  const k = KIND[it.id];
+  if (p === me) {
+    if (S.cash < k.cost) return banner(`You need ${money(k.cost)} for ${k.name}.`);
+    const slot = me.base.freeSlot(); if (slot < 0) return banner("Your base is full! Walk to one of your goobers and press E to sell it.");
+    S.cash -= k.cost; S.slots[slot] = k.id; me.base.place(slot, k.id); S.bought++; sfx("coin", 0.4);
+    banner(`Bought ${k.name}! +${money(k.inc)}/s`, true);
+  } else {
+    if (p.cash < k.cost) return; const slot = p.base.freeSlot(); if (slot < 0) return;
+    p.cash -= k.cost; p.base.place(slot, k.id);
+  }
+  removeBelt(it);
+}
+function lockBase(p) {
+  const b = p.base;
+  if (p === me) {
+    if (b.locked()) return banner("Your base is already locked.");
+    if (now() < lockReady) return banner("The lock is recharging.");
+    b.lockUntil = now() + myLockTime(); lockReady = now() + myLockTime() + 25; sfx("powerup", 0.4); banner(`🔒 Base locked for ${myLockTime()}s`, true);
+  } else { b.lockUntil = now() + 40; p.lockCd = 70 + rnd(0, 30); }
+}
+let lockReady = 0;
+
+// ---------------- input ----------------
+const keys = {};
+addEventListener("keydown", e => {
+  if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  keys[e.code] = true;
+  if (e.code === "KeyE") useAction(); if (e.code === "KeyF") bonk(me); if (e.code === "KeyL") lockBase(me);
+});
+addEventListener("keyup", e => { keys[e.code] = false; });
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
+let yaw = 0, pitch = 0.5, dist = 17, dragId = null, lx0 = 0, ly0 = 0;
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+canvas.addEventListener("pointerdown", e => { dragId = e.pointerId; lx0 = e.clientX; ly0 = e.clientY; try { canvas.setPointerCapture(e.pointerId); } catch { /* ok */ } });
+canvas.addEventListener("pointermove", e => {
+  if (e.pointerId !== dragId) return;
+  if (e.pointerType === "mouse" && !(e.buttons & 2) && !(e.buttons & 1)) return;
+  if (joyId !== null && e.clientX < innerWidth * 0.4) return;
+  yaw -= (e.clientX - lx0) * 0.006; pitch = clamp(pitch + (e.clientY - ly0) * 0.005, -0.1, 1.35); lx0 = e.clientX; ly0 = e.clientY;
+});
+canvas.addEventListener("pointerup", e => { if (e.pointerId === dragId) dragId = null; });
+canvas.addEventListener("wheel", e => { e.preventDefault(); dist = clamp(dist * (e.deltaY > 0 ? 1.1 : 0.9), 6, 40); }, { passive: false });
+// touch controls
+if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch-ui");
+let joyId = null, joy = { x: 0, y: 0 };
+const joyEl = $("joy"), knob = $("knob");
+joyEl.addEventListener("pointerdown", e => { joyId = e.pointerId; joyEl.setPointerCapture(e.pointerId); moveJoy(e); });
+joyEl.addEventListener("pointermove", e => { if (e.pointerId === joyId) moveJoy(e); });
+const endJoy = e => { if (e.pointerId === joyId) { joyId = null; joy = { x: 0, y: 0 }; knob.style.transform = ""; } };
+joyEl.addEventListener("pointerup", endJoy); joyEl.addEventListener("pointercancel", endJoy);
+function moveJoy(e) { const r = joyEl.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), m = Math.hypot(dx, dy), k = m > 50 ? 50 / m : 1; joy = { x: dx * k / 50, y: dy * k / 50 }; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; }
+$("g-use").onclick = () => useAction(); $("g-bonk").onclick = () => bonk(me);
+$("b-lock").onclick = () => lockBase(me);
+$("b-shop").onclick = () => openShop(); $("b-help").onclick = () => openHelp();
+
+// ---------------- panels ----------------
+const panel = $("panel");
+function closePanel() { panel.hidden = true; }
+function openHelp() {
+  panel.hidden = false;
+  panel.innerHTML = `<h3>🟣 How to play</h3>
+    <p><b>1. Buy:</b> goobers parade around the belt in the middle. Walk up to one and press <b>E</b> to buy it. It moves into your base and earns cash every second.</p>
+    <p><b>2. Steal:</b> rival bases open and close. If a base isn't locked, sneak in, press <b>E</b> next to one of their goobers, and run it back to your own base.</p>
+    <p><b>3. Defend:</b> press <b>L</b> to lock your base (a glowing shield covers your door). If someone grabs a goober of yours, chase them and press <b>F</b> to bonk them: they drop it and it flies home.</p>
+    <p><b>Tip:</b> rare goobers (green, blue, purple, orange, pink) pay a lot more. Spend on upgrades when you can.</p>
+    <p><b>Move:</b> WASD · <b>Look:</b> drag with the right mouse button · <b>Zoom:</b> mouse wheel.</p>
+    <button class="x" id="p-close">Got it</button>`;
+  $("p-close").onclick = closePanel;
+}
+function openShop() {
+  panel.hidden = false;
+  const rows = Object.entries(UPG).map(([id, u]) => {
+    const lv = S[id] || 0, maxed = lv >= u.max, c = maxed ? 0 : u.cost(lv);
+    return `<div class="gg-row"><span>${u.n} ${lv}/${u.max}<small>${u.d}</small></span><button data-up="${id}" ${maxed || S.cash < c ? "disabled" : ""}>${maxed ? "MAX" : money(c)}</button></div>`;
+  }).join("");
+  panel.innerHTML = `<h3>🛒 Upgrades</h3>${rows}<p>Your goobers earn ${money(me.base.income() * globalMul())}/s.</p><button class="x" id="p-close">Close</button>`;
+  $("p-close").onclick = closePanel;
+  panel.querySelectorAll("[data-up]").forEach(b => (b.onclick = () => {
+    const id = b.dataset.up, u = UPG[id], lv = S[id] || 0, c = u.cost(lv);
+    if (lv >= u.max || S.cash < c) return;
+    S.cash -= c; S[id] = lv + 1; sfx("levelup", 0.4); openShop();
+  }));
+}
+addEventListener("keydown", e => { if (e.code === "Escape") closePanel(); });
+
+// ---------------- what can I do here? ----------------
+let near = null;
+function findNear() {
+  near = null; let best = 1e9;
+  const consider = (d, o) => { if (d < best) { best = d; near = o; } };
+  if (me.stun > 0) return;
+  if (!me.carry) for (const it of belt) { const p = beltPos(it), d = Math.hypot(p.x - me.x, p.z - me.z); if (d < 3.6) consider(d, { kind: "buy", it, text: `Buy ${KIND[it.id].name} (${money(KIND[it.id].cost)})` }); }
+  for (const b of bases) for (let s = 0; s < SLOTS; s++) {
+    const id = b.slots[s]; if (!id) continue;
+    const sp = slotPos(s), w = b.toWorld(sp.x, sp.z), d = Math.hypot(w.x - me.x, w.z - me.z);
+    if (d > 3.2) continue;
+    if (b.i === 0) consider(d, { kind: "sell", b, s, text: `Sell ${KIND[id].name} for ${money(KIND[id].cost / 2)}` });
+    else if (!me.carry && inBase(me, b)) consider(d - 0.5, { kind: "steal", b, s, text: `Steal ${KIND[id].name}!` });
+  }
+}
+function useAction() {
+  if (!panel.hidden || !near || me.stun > 0) return;
+  if (near.kind === "buy") { if (belt.includes(near.it)) buy(me, near.it); }
+  else if (near.kind === "sell") { const id = near.b.slots[near.s]; if (id) { S.cash += KIND[id].cost / 2; near.b.place(near.s, 0); S.slots[near.s] = 0; sfx("coin", 0.3); banner(`Sold ${KIND[id].name} for ${money(KIND[id].cost / 2)}`, true); } }
+  else if (near.kind === "steal") { if (near.b.slots[near.s] && !near.b.locked() || inBase(me, near.b)) takeFrom(me, near.b, near.s); }
+}
+
+// ---------------- rivals ----------------
+function walkTo(p, x, z, dt, sp) {
+  const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+  if (d < 0.4) { p.moving = false; return true; }
+  const s = Math.min(d, sp * dt); p.x += dx / d * s; p.z += dz / d * s; p.ry = Math.atan2(-dx, -dz); p.moving = true; return false;
+}
+function botDoor(b, out) { return b.toWorld(out ? 12 : 5, 0); }
+function botThink(p, dt) {
+  const b = p.base;
+  // income
+  p.cash += b.income() * dt;
+  p.lockCd -= dt; p.stealT -= dt;
+  // chase anyone carrying one of my goobers
+  const thief = all.find(o => o.carry && o.carry.from === p.i && o !== p);
+  const sp = p.speed * (p.carry ? 0.85 : 1);
+  if (thief) {
+    p.mode = "chase";
+    const d = Math.hypot(thief.x - p.x, thief.z - p.z);
+    if (d < 3) bonk(p);
+    walkTo(p, thief.x, thief.z, dt, sp * 1.05); return;
+  }
+  if (p.mode === "chase") p.mode = "shop";
+  // lock up when rich or being scouted
+  if (p.lockCd <= 0 && !b.locked() && p.mode !== "steal" && p.mode !== "home" && (b.income() > 300 || Math.random() < 0.002)) lockBase(p);
+  if (p.mode === "home") {
+    if (!p.carry) { p.mode = "shop"; return; }
+    const w = b.toWorld(-2, 0);
+    if (!inBase(p, b)) { const door = botDoor(b, true); const l = b.toLocal(p.x, p.z); if (l.x > 8.6) walkTo(p, door.x, door.z, dt, sp); else walkTo(p, b.toWorld(7, 0).x, b.toWorld(7, 0).z, dt, sp); }
+    else walkTo(p, w.x, w.z, dt, sp);
+    if (inBase(p, b)) { const slot = b.freeSlot(); if (slot >= 0 && Math.hypot(w.x - p.x, w.z - p.z) < 4) { const id = p.carry.id; p.g.remove(p.carry.mesh); p.carry = null; b.place(slot, id); p.mode = "shop"; } }
+    return;
+  }
+  if (p.mode === "steal") {
+    const tb = bases[p.target?.b]; const l = tb.toLocal(p.x, p.z);
+    if (!tb || tb.locked() && l.x > 7.5) { p.mode = "shop"; p.stealT = rnd(15, 30); return; }
+    let slot = tb.slots.findIndex((s, i) => s && i === p.target.s); if (slot < 0) slot = tb.slots.findIndex(s => s);
+    if (slot < 0) { p.mode = "shop"; return; }
+    p.target.s = slot;
+    const sp2 = slotPos(slot), stand = { x: sp2.x + 2.6, z: sp2.z };
+    if (l.x > 7.5 || Math.abs(l.z) > 2) { if (l.x > 12.5 || Math.abs(l.z) > 6) { const o = tb.toWorld(12, 0); if (l.x < 8) walkTo(p, tb.toWorld(7, 0).x, tb.toWorld(7, 0).z, dt, sp); else walkTo(p, o.x, o.z, dt, sp); } else { const dd = tb.toWorld(5, 0); walkTo(p, dd.x, dd.z, dt, sp); } }
+    else { const w = tb.toWorld(stand.x, stand.z); walkTo(p, w.x, w.z, dt, sp); }
+    if (inBase(p, tb)) { const w = tb.toWorld(sp2.x, sp2.z); if (Math.hypot(w.x - p.x, w.z - p.z) < 3.4) { takeFrom(p, tb, slot); p.mode = "home"; } }
+    // give up
+    p.giveUp = (p.giveUp || 0) + dt; if (p.giveUp > 25) { p.mode = "shop"; p.giveUp = 0; p.stealT = 30; }
+    return;
+  }
+  // shop: walk the belt, buy the best thing I can afford
+  p.giveUp = 0;
+  if (p.stealT <= 0) {
+    const options = bases.filter(o => o.i !== p.i && !o.locked() && o.slots.some(s => s));
+    if (options.length) {
+      const mine = options.find(o => o.i === 0 && Math.random() < 0.6) || options[(Math.random() * options.length) | 0];
+      p.mode = "steal"; p.target = { b: mine.i, s: 0 }; p.stealT = rnd(35, 70); return;
+    }
+    p.stealT = 10;
+  }
+  const want = belt.filter(it => KIND[it.id].cost <= p.cash && b.freeSlot() >= 0).sort((a, c) => KIND[c.id].cost - KIND[a.id].cost)[0];
+  if (want) { const bp = beltPos(want); if (Math.hypot(bp.x - p.x, bp.z - p.z) < 3) buy(p, want); else walkTo(p, bp.x + 0.5, bp.z, dt, sp); }
+  else {
+    // wander back toward my door
+    const w = b.toWorld(14, 0); if (Math.hypot(w.x - p.x, w.z - p.z) > 6) walkTo(p, w.x, w.z, dt, sp * 0.5); else p.moving = false;
+  }
+}
+
+// ---------------- the loop ----------------
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize);
+let last = performance.now(), saveT = 0, t = 0;
+function lockText(b) { return b.locked() ? `🔒 ${Math.ceil(b.lockUntil - now())}s` : ""; }
+function step(p, dt) {
+  p.bonkCd = Math.max(0, p.bonkCd - dt);
+  if (p.stun > 0) { p.stun -= dt; p.x += (p.kx || 0) * dt; p.z += (p.kz || 0) * dt; p.kx *= 0.9; p.kz *= 0.9; p.moving = false; p.ry += dt * 12; }
+}
+function loop(tm) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (tm - last) / 1000); last = tm; t += dt;
+  if (!S) return;
+  if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) bannerEl.style.display = "none"; }
+  // belt
+  spawnT -= dt; if (spawnT <= 0) { spawnBelt(); spawnT = 2.2; }
+  for (const it of belt) { it.ang += BELT_W_ANG * dt; const p = beltPos(it); it.mesh.position.set(p.x, 0.1, p.z); it.mesh.rotation.y = -it.ang + Math.PI; it.mesh.userData.body.position.y = Math.sin(t * 4 + it.ang * 5) * 0.08; if (it.mesh.userData.ring) it.mesh.userData.ring.rotation.z = t * 2; }
+  scene.userData.dashes.forEach((d, i) => { const a = (i / 28) * Math.PI * 2 + t * BELT_W_ANG; d.position.set(Math.cos(a) * BELT_R, 0.1, Math.sin(a) * BELT_R); d.rotation.y = -a; });
+  scene.userData.tower.rotation.y = t * 0.5;
+  // me
+  const panelOpen = !panel.hidden;
+  if (me.stun <= 0 && !panelOpen) {
+    let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x, iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy.y;
+    const m = Math.hypot(ix, iz);
+    if (m > 0.1) {
+      ix /= Math.max(1, m); iz /= Math.max(1, m);
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;
+      const dx = rx * ix - fx * iz, dz = rz * ix - fz * iz, dl = Math.hypot(dx, dz);
+      me.x += dx * mySpeed() * dt * Math.min(1, m); me.z += dz * mySpeed() * dt * Math.min(1, m);
+      me.ry = Math.atan2(-dx / dl, -dz / dl); me.moving = true;
+    } else me.moving = false;
+  }
+  step(me, dt);
+  // income and saving
+  const inc = me.base.income() * globalMul();
+  S.cash += inc * dt; S.all += inc * dt;
+  for (const b of bots) { step(b, dt); botThink(b, dt); }
+  for (const p of all) { collide(p, 0.9); if (p.carry) arriveHome(p); }
+  // people on the scene
+  for (const p of all) {
+    p.g.position.set(p.x, 0, p.z); p.g.rotation.y = p.ry + Math.PI;
+    animateAvatar(p.g, t, p.moving, true, dt);
+    if (p.carry) p.carry.mesh.rotation.y = t * 3;
+  }
+  // locks
+  for (const b of bases) {
+    const lk = b.locked(); b.barrier.visible = lk; if (lk) b.barrier.material.opacity = 0.35 + Math.sin(t * 5) * 0.1;
+    const txt = lockText(b), nm = b.i === 0 ? "Your base" : b.name + "'s base";
+    if (txt !== b.lockShown) { b.lockShown = txt; setLabel(b.sign, txt ? [nm, txt] : [nm], b.i === 0 ? "#fef08a" : "#ffffff"); }
+  }
+  findNear();
+  const pr = $("prompt"); if (near && panel.hidden) { pr.style.display = "block"; pr.lastElementChild.textContent = near.text; } else pr.style.display = "none";
+  $("cash").textContent = money(S.cash); $("rate").textContent = `${money(inc)}/s`;
+  $("slots").textContent = `Base ${me.base.slots.filter(s => s).length}/${SLOTS}${me.carry ? " · carrying " + KIND[me.carry.id].name : ""}`;
+  const lk = me.base.locked(), rdy = lockReady - now();
+  $("lockinfo").textContent = lk ? `${Math.ceil(me.base.lockUntil - now())}s left` : rdy > 0 ? `ready in ${Math.ceil(rdy)}s` : `${myLockTime()}s shield`;
+  $("b-lock").classList.toggle("on", lk);
+  // camera
+  const fx = me.x, fz = me.z;
+  camera.position.set(fx + Math.sin(yaw) * Math.cos(pitch) * dist, 1.8 + Math.sin(pitch) * dist, fz + Math.cos(yaw) * Math.cos(pitch) * dist);
+  camera.lookAt(fx, 2.2, fz);
+  renderer.render(scene, camera);
+  saveT += dt; if (saveT > 15) { saveT = 0; save(); }
+}
+async function save(force) {
+  S.t = Date.now(); await writeSave(S);
+  if (force || Math.random() < 0.4) submitScore(Math.floor(Math.min(S.all, 9e15))).catch(() => {});
+}
+addEventListener("beforeunload", () => { if (S) { S.t = Date.now(); writeSave(S); } });
+
+startGame("goober", async () => {
+  const sv = await loadSave();
+  S = { ...fresh(), ...(sv || {}) };
+  S.slots = Array.from({ length: SLOTS }, (_, i) => (KIND[sv?.slots?.[i]] ? sv.slots[i] : 0));
+  S.cash = Number.isFinite(S.cash) ? S.cash : 120;
+  S.all = Number.isFinite(S.all) ? S.all : 0;
+  S.slots.forEach((id, i) => me.base.place(i, id));
+  const away = Math.min(2 * 3600, Math.max(0, (Date.now() - (S.t || Date.now())) / 1000));
+  if (away > 60 && me.base.income() > 0) { const got = me.base.income() * globalMul() * away * 0.2; S.cash += got; S.all += got; toast(`🌙 While you were away your goobers earned ${money(got)}!`); }
+  // everyone's base starts locked for a bit, like a spawn shield; rivals begin with a starter goober
+  const t0 = now(); bases.forEach(b => (b.lockUntil = t0 + 25));
+  for (const b of bots) { b.base.place(0, 1); b.cash = rnd(20, 80); }
+  for (let i = 0; i < 6; i++) spawnBelt();
+  resize(); $("loading").style.display = "none";
+  if (!sv) openHelp();
+});
+requestAnimationFrame(loop);
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__gg = { get S() { return S; }, me, bots, bases, belt, KIND, bonk, buy, takeFrom, scene, camera, set yaw(v) { yaw = v; }, get yaw() { return yaw; }, useAction, get near() { return near; }, lockBase };
+</script>
+</body>
+</html>

@@ -598,6 +598,13 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.92: Goober Grab 3D, servo look
+
+- **`games/goober.html`** (new, catalog id `goober`): a single-file Three.js game. Six bases sit on a circle around a belt; each base has its own local coordinate system (`toLocal` / `toWorld`) so walls are simple boxes. Goobers are built from three.js shapes by `makeGoober()`. Rivals are bots (shop -> steal -> run home, plus chase and bonk). Saves cash, slots and upgrades.
+- **`js/catalog.js`**: the Goober Grab entry, its passes and thumbnail.
+- **`games/boat.html`**: the Servo block's 3D model (case, tabs, label, cable, turning cross horn). Physics did not change.
+- `database.rules.json` did not change.
+
 ## v3.91: The Studio, Orbit Idle overflow fix
 
 - **`js/skin-studio.js`** (new): the full-screen Body Paint editor. Each body part is a flat "net" (cross shape: top, then left/front/right/back, then bottom). Layers (picture, shape, text, drawing) are flattened per part, shrunk to the chosen quality and saved as a small webp/png. A part's layers live in a "session" that the Create window keeps while it is open.
