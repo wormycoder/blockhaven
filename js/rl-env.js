@@ -24,6 +24,7 @@ const GROUND_ANG = [-70, -35, 0, 35, 70].map(d => d * Math.PI / 180), GROUND_DIS
 const WALL_ANG = GROUND_ANG, WALL_LEN = 5, HAZ_R = 7, MAX_EP = 1500;
 const clip = (v, lo = -1, hi = 1) => v < lo ? lo : v > hi ? hi : v;
 const KILL = new Set(["kill", "spin"]);
+const BOUNCE = 26;   // a part of type "bounce" (a bounce pad) throws whoever lands on it up at this speed
 
 export class BuddyEnv {
   /** world = { parts(): [part], lavaY(): number (or -Infinity) , rand?: () => number } */
@@ -58,7 +59,10 @@ export class BuddyEnv {
     const d = o => hd(o) + Math.abs((o.minY + o.maxY) / 2 - this.y);
     const best = list => { let b = null, bd = 1e9; for (const o of list) { const k = d(o); if (k < bd) { bd = k; b = o; } } return b; };
     this.tSince = 0;
-    this.target = best(this.finish) || best(this.checks.filter(o => !this.visited.has(o)));
+    // (a game can say `ordered`: a course that winds back and forth, where the finish is no help until the last stage.
+    //  Then the buddy goes for the next checkpoint in course order, and the finish only after all of them.)
+    if (this.world.ordered) this.target = this.checks.find(o => !this.visited.has(o)) || best(this.finish);
+    else this.target = best(this.finish) || best(this.checks.filter(o => !this.visited.has(o)));
     if (!this.target) {
       // "the next step up": the nearest platform a little above its feet that is within reach. Chosen each time it lands.
       let nb = null, nd = 1e9;
@@ -131,10 +135,10 @@ export class BuddyEnv {
     this.y += d; this.grounded = false;
     for (const o of this.nearS) {
       if (!this._ov(o)) continue;
-      if (d <= 0) { this.y = o.maxY + 1e-4; this.vy = 0; this.grounded = true; } else { this.y = o.minY - H - 1e-4; this.vy = 0; }
+      if (d <= 0) { this.y = o.maxY + 1e-4; if (o.t === "bounce") { this.vy = BOUNCE; this.grounded = false; } else { this.vy = 0; this.grounded = true; } } else { this.y = o.minY - H - 1e-4; this.vy = 0; }
     }
     if (!this.grounded && d <= 0) { // standing right on top counts as grounded
-      for (const o of this.nearS) if (this.y - o.maxY < 0.03 && this.y - o.maxY > -0.01 && o.maxX > this.x - HW && o.minX < this.x + HW && o.maxZ > this.z - HW && o.minZ < this.z + HW) { this.grounded = true; break; }
+      for (const o of this.nearS) if (o.t !== "bounce" && this.y - o.maxY < 0.03 && this.y - o.maxY > -0.01 && o.maxX > this.x - HW && o.minX < this.x + HW && o.maxZ > this.z - HW && o.minZ < this.z + HW) { this.grounded = true; break; }
     }
   }
   // -------- what it sees --------

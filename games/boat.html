@@ -2594,7 +2594,7 @@ canvas.addEventListener('mousedown',e=>{if(!started)return;canvas.focus();
  if(mode==='build'&&BOX_TOOLS.has(tool)&&!player.seat&&!locked){dragStart(e.clientX,e.clientY,e.shiftKey||e.ctrlKey||e.metaKey,e.altKey);return;}
  if(tool==='hand'&&!cam.fp&&!locked){lcam={x:e.clientX,y:e.clientY,shift:e.shiftKey||e.ctrlKey||e.metaKey,moved:false};canvas.style.cursor='grabbing';return;}
  altDown=e.altKey;useTool(e.shiftKey||e.ctrlKey||e.metaKey);altDown=false;}
- else if(e.button===2){rmb=true;if(!locked)reqLock();}});
+ else if(e.button===2){rmb=true;}});   // (right-drag turns the camera like every other game: the cursor stays where it is and visible, no pointer lock)
 addEventListener('mouseup',e=>{if(e.button===0&&vdrag)vtxEnd();if(e.button===0&&pxStroke)pxUp();if(e.button===0&&lcam){const l=lcam;lcam=null;canvas.style.cursor='';if(!l.moved)useTool(l.shift);}if(e.button===0&&gdrag)gzEnd();if(e.button===0&&drag)dragEnd(e.clientX,e.clientY);if(e.button===2){rmb=false;if(locked&&!cam.fp&&!slOn)document.exitPointerLock();}});
 function setNDC(x,y){const r=canvas.getBoundingClientRect();mouseNDC.set((x-r.left)/r.width*2-1,-((y-r.top)/r.height)*2+1);}
 function reqLock(){try{const p=canvas.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(err){}}

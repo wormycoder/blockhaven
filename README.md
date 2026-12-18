@@ -598,6 +598,13 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.90: Buddy in Tower of Lava, boat camera
+
+- **Tower of Lava** (`games/obby.html`): sets `window.__bhWorld = { THREE, scene, parts, lavaY: 0.1 }` so `js/rl-buddy.js` attaches. Platforms are the parts themselves (type from `PART_T`: spawn / checkpoint / finish / kill for lava / bounce / plat); each spinning bar is a row of small `spin` boxes moved by `moveSpinParts`.
+- **`js/rl-env.js`:** new part type `bounce` (landing throws you up at 26, like the game), and a world option `ordered: true`: the buddy goes for the checkpoints in course order and the finish last (the obby sets it). Without it the buddy heads for the finish first, which is a bad guide on a course that winds back and forth. In an offline training test it reached 2 checkpoints and climbed to y 10; the later stages need more shared learning.
+- **Boat camera** (`games/boat.html`): right-drag no longer requests pointer lock.
+- `database.rules.json`: not changed.
+
 ## v3.89: Brick glitches, slower Orbit Idle
 
 - **Brick Factory Tycoon** (`games/tycoon.html`): `rebirthBricks(n)` replaces `50 * rebirths` (50 / 100 / 150, then 100 up to rebirth 25, then 20). `crankValue()` no longer multiplies by the rebirth bonus again (`income()` already has it). A rebirth click is locked for 1.5 s, and the Bricks are paid after `save()`.

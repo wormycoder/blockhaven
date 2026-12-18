@@ -11,6 +11,13 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.90", date: "2026-12-17", title: "Tower of Lava gets the learning buddy, Build a Boat camera",
+    changes: [
+      "🤖 Tower of Lava Obby now has the learning buddy: click the 🤖 button. It sees the platforms, lava, bounce pads and spinning bars, and goes for the checkpoints in order, learning as it goes (everyone's lessons are shared).",
+      "🖱️ Build a Boat: right-click and drag turns the camera like every other game, and your cursor stays visible (no more mouse lock). Shift lock still works if you want it.",
+    ],
+  },
+  {
     v: "3.89", date: "2026-12-17", title: "Brick Tycoon and Orbit Idle: Brick glitches fixed, Orbit slowed down",
     changes: [
       "♻️ Brick Factory Tycoon: a rebirth used to pay 50 x your rebirth count in Bricks, with no end. It now pays 50, 100, 150, then 100 each up to rebirth 25, then 20.",
