@@ -1166,3 +1166,23 @@ body.touch .td-prompt kbd { display: none; }
 .mn-person em.fr { color: var(--green); }
 .mn-invite { margin-top: 18px; } .mn-invite h4 { font-size: 15px; font-weight: 900; margin-bottom: 8px; }
 .mn-invite .mn-person small { display: block; font-weight: 700; font-size: 12px; color: var(--muted); }
+
+/* 🎨 custom home background (background.js) */
+html.has-bg, html.has-bg body { background: transparent; }
+#bgcustom { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+#bgcustom .bgimg, #bgcustom .bgdim { position: absolute; inset: 0; }
+html.has-bg main h2, html.has-bg main .quiet { text-shadow: 0 1px 6px rgba(0,0,0,.75); }
+.bg-row { display: flex; justify-content: flex-end; margin: -4px 0 8px; }
+.bgp h2 { font-size: 22px; font-weight: 900; margin-bottom: 4px; }
+.bgp h4 { font-size: 14px; font-weight: 900; margin: 16px 0 8px; }
+.bgp-note { color: var(--muted); font-weight: 700; font-size: 14px; }
+.bgp-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .bgp-row.end { justify-content: flex-end; margin-top: 18px; }
+.bgp-file { cursor: pointer; }
+.bgp-sliders { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.bgp-sliders label { display: flex; flex-direction: column; gap: 4px; font-weight: 800; font-size: 13px; color: var(--muted); }
+.bgp-sliders input { width: 100%; accent-color: var(--accent); }
+.bgp-sws { display: flex; flex-wrap: wrap; gap: 8px; }
+.bg-sw { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--line); position: relative; cursor: pointer; display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 20px; }
+.bg-sw.wide { width: 84px; } .bg-sw:hover { border-color: #fff; } .bg-sw.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.bg-sw.custom { background: conic-gradient(#f43f5e, #f59e0b, #22c55e, #38bdf8, #8b5cf6, #f43f5e); text-shadow: 0 1px 3px rgba(0,0,0,.6); overflow: hidden; }
+.bg-sw.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }

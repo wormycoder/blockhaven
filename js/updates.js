@@ -10,6 +10,10 @@ import { db, ref, get, update } from "./firebase.js";
 import { esc } from "./ui.js";
 
 export const UPDATES = [
+  { v: "3.97", date: "2026-12-17", title: "Customize your home background",
+    changes: [
+      "New 🎨 Background button on the home page: pick a color, a gradient, or your own photo.",
+      "Photos can be darkened and blurred so the games stay easy to read. Your background is saved on the device you set it on." ] },
   { v: "3.96", date: "2026-12-17", title: "Friends, richest players, Winter Brick Fest",
     changes: [
       "Friends playing now: friends who are in a game show up at the top of the home page with a Join button (it takes you to their private server if they're in one).",

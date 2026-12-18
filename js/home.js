@@ -23,6 +23,8 @@ import { initUpdates, openChangelog, VERSION, UPDATES } from "./updates.js";
 import { openClaim } from "./kofi-claim.js";   // 🧾 "I bought something" → alerts staff
 import { ensureRichest, richestHTML, activeEvent, eventBanner, claimEventGift, setSnow, shouldWelcome, welcomeHTML, claimWelcome, markWelcomeSeen } from "./engage.js";   // 💰 richest list, ❄️ events, 👋 welcome (engage.js)
 import { withServer } from "./servers.js";
+import { applyBackground, openBackgroundPicker } from "./background.js";   // 🎨 custom home background (background.js)
+applyBackground();
 import { openSuggest } from "./suggest.js";   // 💡 the suggestion box (only the owner reads it)
 
 const $ = s => document.querySelector(s);
@@ -310,6 +312,7 @@ function renderHome(main) {
   const shelf = (title, games, extra = "", cls = "") => `<section class="shelf-wrap">${sectionHead(title)}<div class="shelf ${cls}">${games.map(g => card(g)).join("")}${extra}</div></section>`;
   main.innerHTML = `
     ${p.guest ? `<p class="guest-bar">You're playing as a guest, so your progress isn't saved yet. <a href="#" data-act="upgrade">Save your account</a> and get 100 ${SITE.currency}.</p>` : ""}
+    <div class="bg-row"><button class="btn btn-ghost btn-sm" data-act="bgcustom">🎨 Background</button></div>
     ${eventBanner(ev, p)}
     ${featured()}
     ${playingNow}
@@ -731,6 +734,7 @@ document.addEventListener("click", async e => {
   const d = t.dataset;
 
   if (d.wl) { markWelcomeSeen(state.user); closeModal(); }   // (a button inside the welcome pop-up: close it, then do what it says)
+  if (d.act === "bgcustom") return openBackgroundPicker({ showModal });
   if (d.game) { location.hash = "game/" + encodeURIComponent(d.game); return; }
   if (await gamePageClick(t)) return;
   if (d.play) {

@@ -598,6 +598,11 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.97 - Home background
+
+- `js/background.js` (new): saved in localStorage (`bh.bg` settings, `bh.bgphoto` the shrunk photo as a data URL, so it stays on that device). `applyBackground()` paints a fixed `#bgcustom` layer behind the page and makes `html`/`body` transparent (`html.has-bg`). The picker opens from the 🎨 Background button on the home page (`data-act="bgcustom"` in `js/home.js`).
+- `database.rules.json` did not change.
+
 ## v3.96 - Friends, richest players, Winter Brick Fest, welcome
 
 - `js/engage.js` (new): `ensureRichest` / `richestHTML` (top 10 by `users/*/bricks`, query `orderByChild("bricks")`), `EVENTS` + `activeEvent` + `eventBanner` + `claimEventGift` + `setSnow` (to add an event, copy an entry in `EVENTS`), and the welcome pop-up (`shouldWelcome`, `welcomeHTML`, `claimWelcome`; new accounts under 7 days old, 150 Bricks once, flag `users/{uid}/welcomed`; event gifts flag `users/{uid}/ev/{eventId}`).
