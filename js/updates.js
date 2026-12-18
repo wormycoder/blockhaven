@@ -10,6 +10,11 @@ import { db, ref, get, update } from "./firebase.js";
 import { esc } from "./ui.js";
 
 export const UPDATES = [
+  { v: "3.98", date: "2026-12-17", title: "Fewer connections (keeps Blockhaven online)",
+    changes: [
+      "Tabs nobody is looking at now disconnect after 90 seconds and reconnect on their own when you come back.",
+      "If you don't touch anything for 10 minutes, a bar says you went idle. Click it to jump back in.",
+      "This keeps more room free for people who are actually playing." ] },
   { v: "3.97", date: "2026-12-17", title: "Customize your home background",
     changes: [
       "New 🎨 Background button on the home page: pick a color, a gradient, or your own photo.",

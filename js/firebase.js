@@ -10,7 +10,7 @@ import {
   reauthenticateWithCredential, updatePassword,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getDatabase, ref, get, set as _set, update as _update, remove as _remove, push as _push, onValue, onDisconnect as _onDisconnect, onChildAdded,
+  getDatabase, goOffline, goOnline, ref, get, set as _set, update as _update, remove as _remove, push as _push, onValue, onDisconnect as _onDisconnect, onChildAdded,
   onChildChanged, onChildRemoved, serverTimestamp, increment, runTransaction as _runTransaction,
   query, orderByChild, orderByKey, startAt, endAt, limitToFirst, limitToLast,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -32,6 +32,43 @@ export const app = initializeApp(firebaseConfig);
 isSupported().then(ok => ok && getAnalytics(app)).catch(() => {});
 export const auth = getAuth(app);
 export const db = getDatabase(app);
+
+// 🔌 Fewer connections. The free Firebase plan allows only 100 open connections at once (one per open tab), so a tab that
+// nobody is looking at hangs up, and comes back by itself:
+//   - hidden for 90 seconds (another tab, minimized, phone locked)  -> disconnects, reconnects when you return
+//   - no mouse, keys or touches for 10 minutes while visible        -> disconnects, "Still there?" bar reconnects on click
+// While offline you show as offline to friends; coming back runs the normal reconnect (presence is put back by startPresence).
+const HIDE_MS = 90 * 1000, AFK_MS = 10 * 60 * 1000;
+let netOff = false, hideT = 0, afkT = 0, afkBar = null;
+const offline = why => {
+  if (netOff || GHOST) return; netOff = true;
+  try { goOffline(db); } catch { /* ignore */ }
+  if (why === "afk" && !afkBar && document.body) {
+    afkBar = document.createElement("button");
+    afkBar.textContent = "💤 You went idle, so Blockhaven paused your connection. Click here to jump back in.";
+    afkBar.style.cssText = "position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:99999;background:#1d4ed8;color:#fff;border:0;border-radius:12px;padding:12px 18px;font:800 14px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5);cursor:pointer;max-width:92vw";
+    afkBar.onclick = () => online();
+    document.body.appendChild(afkBar);
+  }
+};
+const online = () => {
+  clearTimeout(hideT); afkBar?.remove(); afkBar = null; armAfk();
+  if (!netOff) return; netOff = false;
+  try { goOnline(db); } catch { /* ignore */ }
+};
+const armAfk = () => { clearTimeout(afkT); afkT = setTimeout(() => offline("afk"), AFK_MS); };
+document.addEventListener("visibilitychange", () => {
+  clearTimeout(hideT);
+  if (document.hidden) hideT = setTimeout(() => offline("hidden"), HIDE_MS);
+  else online();
+});
+let lastAct = 0;
+for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) addEventListener(ev, () => {
+  const n = Date.now(); if (n - lastAct < 2000) return; lastAct = n;   // (don't re-arm the timer on every tiny movement)
+  if (netOff) { if (!afkBar) online(); return; }   // (a hidden-tab disconnect: any activity reconnects)
+  armAfk();
+}, { passive: true, capture: true });
+armAfk();
 
 export {
   ref, get, onValue, onChildAdded, onChildChanged,
