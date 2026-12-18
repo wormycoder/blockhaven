@@ -598,6 +598,14 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.95 - Build a Boat fixes, Crash odds
+
+- Boat: `HZ.turrets` and the falling-rock drops stop (and in-flight shots are cleared) once the boat passes `RIVER_END-4`, so the end island is safe.
+- Boat: `touchNcSeat()` seats you when you touch a seat whose Collision is off; launch finds the seat by `nid` (works with hinge/servo/wheel splits); Pilot Seat W/S swapped.
+- Casino Crash: crash point is `0.995 / (1 - r)` (was 0.99), about 99.5% return at any cash-out (simulated: 0.9957 at 2x, 0.9952 at 5x), 1.5% crash at 1.00x.
+- Menu: bigger pop-up, icon-only button, Settings restyled as cards/rows (`.mn .gs-section`, `.mn .sl-row` in css/style.css).
+- `database.rules.json` did not change.
+
 ## v3.94 - The in-game Menu
 
 The "Leave" link and the settings gear in the game bar are replaced by one **Menu** button at the top left.

@@ -314,7 +314,7 @@ export function mountSlots(el) {
 
 // ====================================================================== 🚀 CRASH
 // The rocket's multiplier climbs from 1.00× … cash out before it crashes to win your bet × the multiplier.
-// Wait too long and it's gone. Where it crashes is random: half the rounds reach 1.98×, 1 in 10 reach 9.9×.
+// Wait too long and it's gone. Where it crashes is random: just under half the rounds reach 2×, about 1 in 10 reach 10×.
 export function mountCrash(el) {
   let round = null, history = [];
   el.innerHTML = `<div class="hg-grid"><div class="cs-card"><h2>🚀 Crash</h2>${betBox("cr-bet")}
@@ -368,8 +368,9 @@ export function mountCrash(el) {
     if (round) return cashOut();
     let bet;
     try { bet = await pay(betOf("cr-bet")); } catch (e) { return oops(e); }
-    // where it crashes: 1% of rounds crash straight away; otherwise 0.99 / (1 − random), so 2× half the time
-    const r = rnd(), crash = Math.min(1000, Math.max(1, Math.floor((0.99 / (1 - r)) * 100) / 100));
+    // where it crashes: 0.995 / (1 − random), so about 1.5% of rounds crash right away and 2× happens just under half the time.
+    // Cashing out at ANY multiplier pays back 99.5% on average (a tiny house edge): fair enough that it doesn't feel rigged, but never a profit, so it can't be farmed.
+    const r = rnd(), crash = Math.min(1000, Math.max(1, Math.floor((0.995 / (1 - r)) * 100) / 100));
     const auto = parseFloat($("#cr-auto").value);
     round = { bet, crash, start: performance.now(), out: 0, auto: auto >= 1.01 ? auto : 0 };
     $("#cr-go").textContent = "Cash out";

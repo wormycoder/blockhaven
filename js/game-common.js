@@ -35,7 +35,7 @@ export function startGame(gameOrId, onReady) {
   document.title = `${game.title} | ${SITE.name}`;
   const bar = document.getElementById("gamebar");
   bar.className = "gamebar";
-  bar.innerHTML = `<button class="gb-menu" id="gb-menu" type="button" aria-label="Menu" title="Menu: people, settings and leaving"><svg viewBox="0 0 24 24" class="ic"><path fill="currentColor" d="M4 6h16v2.4H4zM4 10.8h16v2.4H4zM4 15.6h16V18H4z"/></svg><span>Menu</span></button>
+  bar.innerHTML = `<button class="gb-menu" id="gb-menu" type="button" aria-label="Menu" title="Menu: people, settings and leaving"><svg viewBox="0 0 24 24" class="ic"><path fill="currentColor" d="M4 6h16v2.4H4zM4 10.8h16v2.4H4zM4 15.6h16V18H4z"/></svg></button>
     <div class="gb-title">${esc(game.title)}${PS ? ` <span class="gb-ps" title="You're in a private server">🔒 Private server</span>` : ""}</div>
     <div class="gb-right">${game.passes?.length ? `<button class="gb-store" id="gb-store">${ICON.store}<span>Store</span></button>` : ""}<span class="gb-players" title="Players in this game">${ICON.user}<b id="gb-count">1</b></span>
     <span class="bricks-pill" title="${SITE.currency}">${ICON.brick}<b id="gb-bricks">0</b></span></div>`;

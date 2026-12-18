@@ -1674,6 +1674,12 @@ function hurtPlayer(n,src){if(player.dead||n<=0)return;if(src)player.lastHit={n:
 function seatTaken(seat){const s=seat.struct;if(s.driver&&s.driver!==player&&s.driver!==TEAM_DRIVER)return true;const host=s===run.boat?NET.uid:s.rp?s.rp.uid:null;if(!host)return false;
  for(const r of NET.remotes.values())if(r.rb===host&&r.seatId===seat.nid)return true;return false;}
 function canSit(seat){const s=seat.struct;if(s.owner==='bot'||s.owner==='remoteplot')return false;if(s.remote&&!(s.rp&&(s.rp.uid===NET.leader||s.rp.tm===NET.leader)))return false;return !seatTaken(seat);}
+function touchNcSeat(P){if(performance.now()<(P.seatCd||0)||P.seat)return null;
+ for(const s of structures){if(s.hidden||s.removed||!s.blocks.length||s.remote)continue;if(s.pos.distanceToSquared(P.pos)>(s.radius+3)**2)continue;
+  s.worldToLocal(P.pos,_lp);
+  for(const b of s.blocks){if(!(b.x&&b.x.nc)||!isSeat(b))continue;const m=.25;
+   if(_lp.x+PR>b.pos.x-b.half.x-m&&_lp.x-PR<b.pos.x+b.half.x+m&&_lp.z+PR>b.pos.z-b.half.z-m&&_lp.z-PR<b.pos.z+b.half.z+m&&_lp.y<b.pos.y+b.half.y+.1&&_lp.y+PH>b.pos.y-b.half.y&&canSit(b))return b;}}
+ return null;}
 function sit(seat){if(player.seat)unseat();if(!canSit(seat))return;const s=seat.struct;player.seat=seat;player.ground=null;if(!s.remote){s.driver=player;s.driverSeat=seat;}sitChar(player.char,seat);player.vel.set(0,0,0);updateHint();}
 function unseat(){const seat=player.seat;if(!seat)return;player.seatCd=performance.now()+2000;player.inp=[0,0,player.balT||0,0,player.engT||0,player.engK||''];const s=seat.struct;if(s.driver===player){s.driver=null;s.driverSeat=null;s.throttle=0;s.steer=0;}
  const wp=s.localToWorld(seat.pos,new V3());
@@ -1683,7 +1689,7 @@ const _mv=new V3(),_lp=new V3(),_lv=new V3();
 function playerStep(h){
  const P=player;
  if(P.dead){P.deadT-=h;if(P.deadT<=0){if(mode==='build'){respawn();}else endRun();}return;}
- if(P.seat){const s=P.seat.struct;const th=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0),stv=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const pil=!!BLOCKS[P.seat.type].pilot,pit=pil?-th:0;P.inp=[pil?0:th,stv,P.balT||0,pit,P.engT||0,P.engK||''];if(!s.remote){s.throttle=pil?0:th;s.steer=stv;s.pitch=pit;}s.localToWorld(P.seat.pos,P.pos);P.state='sit';return;}
+ if(P.seat){const s=P.seat.struct;const th=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0),stv=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);const pil=!!BLOCKS[P.seat.type].pilot,pit=pil?th:0;   /* (Pilot Seat: W and S are swapped, as asked: W = nose up, S = nose down) */P.inp=[pil?0:th,stv,P.balT||0,pit,P.engT||0,P.engK||''];if(!s.remote){s.throttle=pil?0:th;s.steer=stv;s.pitch=pit;}s.localToWorld(P.seat.pos,P.pos);P.state='sit';return;}
  const f=(keys.has('KeyW')?1:0)-(keys.has('KeyS')?1:0),r=(keys.has('KeyD')?1:0)-(keys.has('KeyA')?1:0);
  const y=cam.yaw;let mx=-Math.sin(y)*f+Math.cos(y)*r,mz=-Math.cos(y)*f-Math.sin(y)*r;const ml=Math.hypot(mx,mz);if(ml>0){mx/=ml;mz/=ml;}
  crouchUpdate(mx,mz,ml,h);waterInfo(P.pos.x,P.pos.z,_w);const depth=_w.level-P.pos.y;P.inWater=depth>.95;
@@ -1700,6 +1706,7 @@ function playerStep(h){
  P.pos.addScaledVector(P.vel,h);
  resolvePlayer();
  if(P.onGround&&P.gndBlock&&isSeat(P.gndBlock)&&performance.now()>=(P.seatCd||0)&&canSit(P.gndBlock)){sit(P.gndBlock);return;}
+ {const ns=touchNcSeat(P);if(ns){sit(ns);return;}}   // (a seat with Collision turned off can't be stood on, but touching it still sits you down)
  if(mode==='river'&&depth>.4){P.riverT=(P.riverT||0)+h;if(P.riverT>.25){P.riverT=0;hurtPlayer(THEMES[stageAt(P.pos.z)]?.lava?8:4);}}
  if(P.pos.y<-70){if(mode==='build')respawn();else hurtPlayer(999);}
  const hs=Math.hypot(P.vel.x,P.vel.z);P.speed=hs;P.state=P.inWater?'swim':!P.onGround?'air':hs>.8?'walk':'idle';
@@ -2362,7 +2369,7 @@ function launch(m){
  if(inPlace&&anch.length){const A=new Structure({dynamic:false,owner:'anchor'});for(const d of anch)A.addBlock(d);A.recompute();A.dirty=false;A.setGroupPose(PLOT_OFF.clone(),PLOT_Q.clone());run.anchor=A;}else run.anchor=null;
  player.hp=100;player.dead=false;updateHP();
  const f1=new V3(0,0,-1).applyQuaternion(s.quat),dyaw=Math.atan2(-f1.x,-f1.z)-Math.atan2(-f0.x,-f0.z);
- const nseat=seatI>=0?s.blocks[seatI]:(ancI>=0&&run.anchor)?run.anchor.blocks[ancI]:null;
+ const nseat=seatI>=0?[...s.blocks,...(s.subs||[]).flatMap(k=>k.blocks)].find(b=>b.nid===seatI):(ancI>=0&&run.anchor)?run.anchor.blocks[ancI]:null;
  if(player.seat){const ps=player.seat;player.seat=null;if(ps.struct.driver===player){ps.struct.driver=null;ps.struct.driverSeat=null;}}
  if(nseat&&isSeat(nseat)&&canSit(nseat)){sit(nseat);}   // (you were sitting: still in that same seat)
  else{if(inPlace)player.pos.copy(plot.localToWorld(lpP,new V3()));   // (river: the boat doesn't move, so neither do you)
@@ -2539,7 +2546,8 @@ function hazardsStep(dt){const t=performance.now()/1000,boat=run.boat&&!run.boat
    const ring=new THREE.Mesh(new THREE.RingGeometry(2.2,2.8,32),new THREE.MeshBasicMaterial({color:0xff2d2d,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-HPI;ring.position.copy(p);scene.add(ring);
    const rock=part(DG.rock,texMat(0x6f6a64,'cobble'),2.6,2.4,2.6,p.x,p.y+40,p.z);scene.add(rock);HZ.drops.push({ring,rock,p,t:1.5,r:2.8+st*.04,d:2+st*.15});}}
   // 🎯 cliff cannons aim at you and fire in an arc
-  for(const C of HZ.turrets){if(Math.abs(C.p.z-boat.pos.z)>75*RS)continue;C.bar.lookAt(_hz.copy(boat.pos).sub(C.g.position).add(C.g.position));C.bar.rotation.x-=.25;
+  if(boat.pos.z>=RIVER_END-4){for(const D of HZ.drops){scene.remove(D.ring);scene.remove(D.rock);}for(const B of HZ.balls)scene.remove(B.ball);HZ.drops.length=0;HZ.balls.length=0;}   // (the end island is safe: no more cannon shots or falling rocks once you've made it)
+  else for(const C of HZ.turrets){if(Math.abs(C.p.z-boat.pos.z)>75*RS)continue;C.bar.lookAt(_hz.copy(boat.pos).sub(C.g.position).add(C.g.position));C.bar.rotation.x-=.25;
    C.cd-=dt;if(C.cd<=0){C.cd=Math.max(2,5-(C.stage-10)*.2)*(0.8+Math.random()*.5);const to=boat.pos.clone().addScaledVector(boat.vel,1.2);to.y=riverLevel(to.z)+.5;
     const ball=part(SG.sph,plainMat(0x111111),.8,.8,.8,C.p.x,C.p.y,C.p.z);scene.add(ball);HZ.balls.push({ball,from:C.p.clone(),to,t:0,T:1.2,d:3+C.stage*.12});snd('shoot',.25);}}}
  for(let i=HZ.drops.length-1;i>=0;i--){const D=HZ.drops[i];D.t-=dt;D.ring.material.opacity=.5+.4*Math.abs(Math.sin(t*10));D.rock.position.y=D.p.y+Math.max(0,D.t/1.5)*40;D.rock.rotation.x+=dt*3;

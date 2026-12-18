@@ -10,6 +10,15 @@ import { db, ref, get, update } from "./firebase.js";
 import { esc } from "./ui.js";
 
 export const UPDATES = [
+  { v: "3.95", date: "2026-12-17", title: "Build a Boat fixes, a little better Crash odds",
+    changes: [
+      "Build a Boat: the cliff cannons and falling rocks kept shooting at you on the end island and blew your boat up before you could reach the chest. Once you make it to the island, it's safe now.",
+      "Build a Boat: a Seat with Collision turned off still sits you down when you touch it.",
+      "Build a Boat: launching while sitting now finds your seat by its block id, so you stay seated even when hinges, servos or custom wheels split the build into parts.",
+      "Build a Boat: in a Pilot Seat, W and S are swapped (W is nose up, S is nose down).",
+      "Casino Crash: slightly better odds. The rocket crashes at 1.00x a bit less often (about 1.5% of rounds instead of 2%), and cashing out still pays back a little under what you bet on average, so it can't be farmed for bricks.",
+      "The in-game menu is bigger, the button at the top left is just the three lines, and Settings now looks like the rest of the menu (cards with each setting on its own row).",
+      "Checked that hinges stay attached, don't jitter and don't fly apart, including long arms, sideways door hinges and two hinges in a row." ] },
   { v: "3.94", date: "2026-12-17", title: "A Menu button in every game",
     changes: [
       "The Leave button is now a ☰ Menu button at the top left of every game. Click it to open a pop-up with tabs.",
