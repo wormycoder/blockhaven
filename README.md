@@ -598,6 +598,11 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## SHUTDOWN (temporary)
+
+- `js/shutdown.js` has `SHUTDOWN = true`. `js/firebase.js` imports it first, so every page (home, games, Studio) shows a full-screen notice and stops before it can connect to Firebase.
+- **To open the site again:** set `SHUTDOWN = false` in `js/shutdown.js`, commit and push (it deploys by itself).
+
 ## v3.98 - Fewer Firebase connections
 
 - `js/firebase.js`: a tab hidden for 90 s calls `goOffline(db)` and `goOnline(db)` when it's visible again; 10 minutes without input shows a "You went idle" bar (click = `goOnline`). Reason: the free (Spark) plan allows only 100 simultaneous connections, one per open tab.

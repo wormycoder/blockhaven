@@ -1,5 +1,6 @@
 // Firebase setup + account, profile and presence helpers.
 // Loaded straight from Google's CDN so it works on Neocities (no build step needed).
+import "./shutdown.js";   // 🛑 the shutdown switch: while it is on, the site shows a notice and stops here (see that file)
 import "./typing-guard.js";   // ⌨️ typing in a text box never triggers game keys (see that file)
 import "./framerate.js";      // 🎞️ the Frame rate setting (vsync / uncapped / limited): loaded before any game starts drawing
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
