@@ -11,6 +11,14 @@ import { esc } from "./ui.js";
 
 export const UPDATES = [
   {
+    v: "3.93", date: "2026-12-17", title: "Build a Boat: custom wheels",
+    changes: [
+      "🛞 Wheels are motors now: stick blocks on the far side of a Wheel (the side that isn't joined to your seat's body) and they spin with it when you press W / S. Build your own big or fancy wheels!",
+      "↔️ The wheel's Screwdriver settings have Spin direction (Normal / Reversed) for rolling and custom wheels, and a new Steering option (Normal / Reversed).",
+      "⚙️ The Servo looks like a real hobby servo, and Hinges are checked: they spin freely around their pin and stay attached.",
+    ],
+  },
+  {
     v: "3.92", date: "2026-12-17", title: "Goober Grab 3D, new servo look",
     changes: [
       "🟣 New game: Goober Grab 3D! Goobers parade around a spinning belt in a round 3D plaza. Buy them, and they earn cash in your base.",

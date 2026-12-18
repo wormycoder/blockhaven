@@ -457,7 +457,7 @@ const BLOCKS={
  superthruster:{name:'Super Thruster',color:0x7c3aed,dens:0.75,hp:5,price:800,fixed:1,special:1,eng:1,pow:45,wob:.42,icon:'☄️',desc:'An even faster thruster.'},
  carseat:{name:'Car Seat',color:0x2563eb,dens:0.5,hp:3,price:40,fixed:1,special:1,seat:1,car:1,icon:'🚗',desc:'A seat with a steering wheel: W/S drive the wheels, A/D steer Wheels, Monster Wheels and Servos.'},
  wheelc:{name:'Classic Wheel',color:0xfacc15,dens:0.6,hp:4,price:30,fixed:1,special:1,wheel:1,icon:'⚪',desc:'Rolls the way it points when it touches the ground (W/S). It never steers.'},
- wheel:{name:'Wheel',color:0x9ca3af,dens:0.6,hp:5,price:60,fixed:1,special:1,wheel:1,steer:1,icon:'🛞',desc:'Rolls the way it points (W/S). Front Wheels turn the way you steer (A/D from a Car Seat), Back Wheels turn the other way.'},
+ wheel:{name:'Wheel',color:0x9ca3af,dens:0.6,hp:5,price:60,fixed:1,special:1,wheel:1,steer:1,icon:'🛞',desc:'Rolls the way it points (W/S). Stick blocks on its far side and they spin with it, so you can build your own wheels. Front Wheels turn the way you steer (A/D from a Car Seat), Back Wheels turn the other way.'},
  monster:{name:'Monster Wheel',color:0xef4444,dens:0.7,hp:10,price:150,fixed:1,fsize:8,fdim:[4,8,8],hollow:.08,special:1,wheel:1,steer:1,monster:1,icon:'🚙',desc:'A gigantic wheel (8 tall, 4 thick) with chunky treads. Comes as a Front (turns the way you steer) and a Back (turns the other way).'},
  hinge:{name:'Hinge',color:0x9ca3af,dens:0.6,hp:4,price:40,fixed:1,fsize:1/3,special:1,joint:1,pin:1,icon:'🔩',desc:'Blocks stuck to its round pin spin freely around it. Turn it so the pin points where you want.'},
  servo:{name:'Servo',color:0x6b7280,dens:0.7,hp:5,price:80,fixed:1,special:1,joint:1,pin:1,servo:1,icon:'⚙️',desc:'Blocks on its black plate turn with A / D from any seat, up to its max turn. Put wheels on it to steer!'},
@@ -1252,7 +1252,7 @@ class Structure{
    if(balF&&b.type==='balloon'&&b.on)_f.y+=balF*balPow(b);/* (a bigger balloon pulls harder) */
    const md=BLOCKS[b.type],bnd=!!(bx&&(bx.key||bx.src||bx.st)),bt=md.eng?(b.eon||(this.owner==='bot'&&thr>0)?1:0):md.motor?(bnd||pil?(b.eon?1:0):(thr!==0?thr:b.eon?1:0)):bx&&(bx.key||bx.src)?(b.act?1:0):thr;if(bt>0&&md.eng){
     if(pOv)engF+=MOTOR_F*md.pow*bt;else{_d.set(0,0,-1).applyQuaternion(b.quat).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*bt);F.add(_d);engDir.add(_d);}engines++;}   /* (🚀 jets and thrusters push dead straight along the way they point: no wobble, no spin from being off-centre) */
-   if(md.wheel){wheelForce(this,b,md,_r,q,_f);if(b.wGr)wg++;}
+   if(md.wheel&&!b.wJ){wheelForce(this,b,md,_r,q,_f);if(b.wGr)wg++;}
    if(md.motor){motors++;if(bt!==0){const pr=md.prop||[0,0,0];_e3.set(pr[0],pr[1],pr[2]).applyQuaternion(b.quat).applyQuaternion(q).add(_r).add(this.pos);waterInfo(_e3.x,_e3.z,_w2);   // (where the propeller is)
     if(_e3.y<_w2.level+.25||balOn){_d.copy(b.fwd).applyQuaternion(q).multiplyScalar(MOTOR_F*md.pow*bt);_f.add(_d);wetM++;}}}
    if(_f.x||_f.y||_f.z){F.add(_f);_t.crossVectors(_r,_f);T.add(_t);}
@@ -1304,7 +1304,7 @@ const _wc=new V3(),_wp=new V3(),_wf=new V3(),_wl=new V3(),_wv=new V3(),_wq=new Q
 function wheelForce(S,b,md,r,q,f){
  const R=.5*(md.fsize||1);_wc.copy(r).add(S.pos);
  // steering: a Car Seat's A / D turn Wheels and Monster Wheels (smoothly, up to about 30°)
- const FS=S.fam||S,car=!!(FS.driver&&FS.driverSeat&&BLOCKS[FS.driverSeat.type].car);let want=0;if(md.steer&&car){_wp.copy(FS.driverSeat.fwd).applyQuaternion(FS.quat);const fb=_wl.subVectors(_wc,FS.pos).dot(_wp);want=b.x&&b.x.wf?-FS.steer*.55:b.x&&b.x.bk?FS.steer*.4:fb>.3?-FS.steer*.55:fb<-.3?FS.steer*.3:0;}   /* (Front Wheels / Back Wheels say which they are; older wheels go by where they sit) */   /* (front wheels turn the way you steer, back wheels a little the other way, like a real car) */b.wSt=(b.wSt||0)+(want-(b.wSt||0))*.12;
+ const FS=S.fam||S,car=!!(FS.driver&&FS.driverSeat&&BLOCKS[FS.driverSeat.type].car);let want=0;if(md.steer&&car){_wp.copy(FS.driverSeat.fwd).applyQuaternion(FS.quat);const fb=_wl.subVectors(_wc,FS.pos).dot(_wp);want=b.x&&b.x.wf?-FS.steer*.55:b.x&&b.x.bk?FS.steer*.4:fb>.3?-FS.steer*.55:fb<-.3?FS.steer*.3:0;}   /* (Front Wheels / Back Wheels say which they are; older wheels go by where they sit) */   /* (front wheels turn the way you steer, back wheels a little the other way, like a real car) */if(b.x&&b.x.wr===-1)want=-want;   /* (the Screwdriver's "Reverse steering") */b.wSt=(b.wSt||0)+(want-(b.wSt||0))*.12;
  // touching the ground?
  _wp.set(_wc.x,_wc.y-R-.14,_wc.z);let gr=false;gatherStatics(_wp.x-.3,_wp.z-.3,_wp.x+.3,_wp.z+.3,_wp.y-.3,_wp.y+.3,_wn);
  for(const s of _wn)if(pointInStatic(s,_wp,_wres)){gr=true;break;}
@@ -1332,7 +1332,7 @@ function faceTouch(o,b,e){let n=0;for(const k of['x','y','z']){const d=Math.abs(
 function perp(a,t1,t2){t1.set(Math.abs(a.y)<.9?0:1,Math.abs(a.y)<.9?1:0,0).cross(a).normalize();t2.crossVectors(a,t1);}
 function makeJoints(S,data){
  joints.length=0;S.subs=[];S.fam=null;
- const bl=S.blocks,n=bl.length;if(!bl.some(b=>BLOCKS[b.type].joint))return;
+ const bl=S.blocks,n=bl.length;if(!bl.some(b=>BLOCKS[b.type].joint||BLOCKS[b.type].wheel))return;
  // which blocks touch which (grid buckets, like splitStructure)
  const C=2,map=new Map(),key=(x,y,z)=>x+','+y+','+z,e=.06,adj=[];
  const cells=(b,f,pad)=>{for(let x=Math.floor((b.pos.x-b.half.x-pad)/C);x<=Math.floor((b.pos.x+b.half.x+pad)/C);x++)for(let y=Math.floor((b.pos.y-b.half.y-pad)/C);y<=Math.floor((b.pos.y+b.half.y+pad)/C);y++)for(let z=Math.floor((b.pos.z-b.half.z-pad)/C);z<=Math.floor((b.pos.z+b.half.z+pad)/C);z++)f(key(x,y,z));};
@@ -1340,7 +1340,20 @@ function makeJoints(S,data){
  bl.forEach((b,i)=>{const set=new Set();cells(b,k=>{const l=map.get(k);if(l)for(const o of l)if(o!==b&&faceTouch(o,b,e))set.add(o._i);},e);adj[i]=[...set];});
  // (here blocks only count as glued if they share part of a face, not just an edge or a corner)
  // ...but a hinge / servo isn't glued to what's on its pin, and a suspension's two ends aren't glued to each other
- const cut=(a,b)=>{const da=BLOCKS[a.type],db=BLOCKS[b.type];return (da.pin&&onPin(a,b))||(db.pin&&onPin(b,a))||(da.susp&&db.susp&&a.x&&b.x&&a.x.lk===b.x.lk);};
+ // 🛞 wheels as motors: if a wheel has blocks on both of its sides, the side that's joined to the seat's body is its mount, and whatever is
+ // stuck to the other side (and isn't part of the body) spins with the wheel when you drive: that's how you make your own custom wheels
+ const wj=new Map(),wheelsL=bl.filter(b=>BLOCKS[b.type].wheel);
+ const sideOf=(h,o,s)=>{const a=new V3(s,0,0).applyQuaternion(h.quat);a.set(Math.round(a.x),Math.round(a.y),Math.round(a.z));return o.pos.dot(a)-projHalf(o,a)>=h.pos.dot(a)+projHalf(h,a)-.06;};
+ const isW=i=>!!BLOCKS[bl[i].type].wheel;
+ const cut=(a,b)=>{const da=BLOCKS[a.type],db=BLOCKS[b.type];return (da.pin&&onPin(a,b))||(db.pin&&onPin(b,a))||(da.susp&&db.susp&&a.x&&b.x&&a.x.lk===b.x.lk)||(wj.has(a)&&wj.get(a).ids.has(b._i))||(wj.has(b)&&wj.get(b).ids.has(a._i));};
+ if(wheelsL.length){
+  const c0=new Int32Array(n).fill(-1);let n0=0;
+  for(let i=0;i<n;i++){if(c0[i]>=0||isW(i))continue;c0[i]=n0;const st=[i];while(st.length){const a=st.pop();for(const j of adj[a])if(c0[j]<0&&!isW(j)&&!cut(bl[a],bl[j])){c0[j]=n0;st.push(j);}}n0++;}
+  const seat0=bl.find(isSeat),rc=seat0?c0[seat0._i]:-1;
+  if(rc>=0)for(const h of wheelsL){
+   const sd={1:[],'-1':[]};for(const j of adj[h._i]){if(isW(j))continue;for(const s of[1,-1])if(sideOf(h,bl[j],s))sd[s].push(j);}
+   for(const m of[1,-1]){const sp=-m;
+    if(sd[m].some(j=>c0[j]===rc)&&sd[sp].length&&sd[sp].every(j=>c0[j]!==rc)){wj.set(h,{s:sp,ids:new Set(sd[sp])});break;}}}}
  const comp=new Int32Array(n).fill(-1);let nc=0;
  for(let i=0;i<n;i++){if(comp[i]>=0)continue;comp[i]=nc;const st=[i];while(st.length){const a=st.pop();for(const j of adj[a])if(comp[j]<0&&!cut(bl[a],bl[j])){comp[j]=nc;st.push(j);}}nc++;}
  if(nc<2)return;
@@ -1351,6 +1364,10 @@ function makeJoints(S,data){
   if(d.pin){const a=blockAxis(h),seen=new Set();for(const j of adj[h._i]){const o=bl[j];if(comp[j]===comp[h._i]||seen.has(comp[j])||!onPin(h,o))continue;seen.add(comp[j]);
     const r=new V3(Math.abs(a.y)>.9?1:0,Math.abs(a.y)>.9?0:1,0);r.addScaledVector(a,-r.dot(a)).normalize();
     J.push({type:d.servo?'servo':'hinge',jb:h,cb:comp[j],p:h.pos.clone().addScaledVector(a,projHalf(h,a)),a,r,x:h.x||{}});}}
+  else if(wj.has(h)){const w=wj.get(h),a=new V3(1,0,0).applyQuaternion(h.quat);a.set(Math.round(a.x),Math.round(a.y),Math.round(a.z));a.normalize();const seen=new Set();
+   for(const j of w.ids){if(comp[j]===comp[h._i]||seen.has(comp[j]))continue;seen.add(comp[j]);
+    const r=new V3(Math.abs(a.y)>.9?1:0,Math.abs(a.y)>.9?0:1,0);r.addScaledVector(a,-r.dot(a)).normalize();
+    J.push({type:'wheelj',jb:h,cb:comp[j],p:h.pos.clone(),a,r,x:h.x||{}});h.wJ=true;}}
   else if(h.type==='susp'&&h.x&&h.x.lk){const t=bl.find(o=>o.type==='suspTop'&&o.x&&o.x.lk===h.x.lk);if(!t||comp[t._i]===comp[h._i])continue;
    const dv=t.pos.clone().sub(h.pos),L0=dv.length();if(L0<.05)continue;J.push({type:'susp',jb:h,cb:comp[t._i],p:t.pos.clone(),a:dv.divideScalar(L0),L0,x:{...(t.x||{}),...(h.x||{})}});}}
  if(!J.length)return;
@@ -1366,6 +1383,7 @@ function makeJoints(S,data){
  let fm=S.mass;for(const k of S.subs)fm+=k.mass;const nS=Math.max(1,J.filter(j=>j.type==='susp').length);
  for(const j of J){j.bs=j.cb===root?S.blocks.slice():groups.get(j.cb);const x=j.x;
   if(j.type==='servo'){j.tq=(x.st||1)*Math.max(25,fm*5);j.spd=x.ss||4;j.max=(x.sa||40)*Math.PI/180;j.dir=(x.sd===-1?-1:1)*(j.a.y<-.5?-1:1);}   /* (an upside-down servo still turns right on D) */
+  if(j.type==='wheelj'){j.tq=(x.wt||1)*Math.max(25,fm*5);j.ang=(x.ws||25)/4;j.dir=x.wd===-1?-1:1;}
   if(j.type==='susp'){j.Lmax=j.L0*(x.sm||1.2);j.Lmin=Math.max(.1,j.L0*.3);const w=fm*G/nS;j.k=(x.sp||1)*w/Math.max(.1*j.L0+.05,j.Lmax-j.L0);j.c=1.4*Math.sqrt(j.k*fm/nS);}
   joints.push(j);}
 }
@@ -1381,7 +1399,7 @@ function linRow(A,B,pa,pb,n,bias,lo,hi){_jra.subVectors(pa,A.pos);_jrb.subVector
 function angRow(A,B,ax,bias){const wr=B.angVel.dot(ax)-A.angVel.dot(ax),k=angK(A,ax)+angK(B,ax);if(k<1e-9)return;angImp(A,B,ax,-(wr+bias)/k);}
 function solveJoints(h){const beta=.25/h;
  for(let i=joints.length-1;i>=0;i--){const j=joints[i],A=j.jb.gone?null:j.jb.struct,B=jointBody(j);
-  if(!A||A.removed||!A.dynamic||!B||B===A||!B.dynamic){joints.splice(i,1);continue;}   // (a joint block broke off: that joint is gone)
+  if(!A||A.removed||!A.dynamic||!B||B===A||!B.dynamic){if(j.type==='wheelj')j.jb.wJ=false;joints.splice(i,1);continue;}   // (a joint block broke off: that joint is gone)
   j.A=A;j.B=B;j.pa=A.localToWorld(j.p,j.pa||new V3());j.pb=B.localToWorld(j.p,j.pb||new V3());
   j.aw=(j.aw||new V3()).copy(j.a).applyQuaternion(A.quat);j.t1=j.t1||new V3();j.t2=j.t2||new V3();perp(j.aw,j.t1,j.t2);
   const FD=A.fam||A;
@@ -1394,7 +1412,8 @@ function solveJoints(h){const beta=.25/h;
    _jq.copy(A.quat).invert().premultiply(B.quat);const sg=_jq.w<0?-2:2;j.re=(j.re||new V3()).set(_jq.x*sg,_jq.y*sg,_jq.z*sg);}
   else{j.bw=(j.bw||new V3()).copy(j.a).applyQuaternion(B.quat);j.err=(j.err||new V3()).crossVectors(j.aw,j.bw);
    _jA.copy(j.r).applyQuaternion(A.quat);_jB.copy(j.r).applyQuaternion(B.quat);j.jb.sAng=Math.atan2(_jx.crossVectors(_jA,_jB).dot(j.aw),_jA.dot(_jB));j.acc=0;
-   if(j.type==='servo'){const target=FD.driver?-FD.steer*j.max*j.dir:0;j.wt=clamp((target-j.jb.sAng)*10,-j.spd,j.spd);j.tmax=j.tq*h;}}}
+   if(j.type==='servo'){const target=FD.driver?-FD.steer*j.max*j.dir:0;j.wt=clamp((target-j.jb.sAng)*10,-j.spd,j.spd);j.tmax=j.tq*h;}
+   else if(j.type==='wheelj'){const thr=FD.driver?FD.throttle:0;j.mot=Math.abs(thr)>.01;j.wt=-thr*j.ang*j.dir;j.tmax=j.tq*h;j.jb.wV=-(B.angVel.dot(j.aw)-A.angVel.dot(j.aw))*.5*(BLOCKS[j.jb.type].fsize||1);}}}
  for(let it=0;it<8;it++)for(const j of joints){const A=j.A,B=j.B;
   if(j.type==='susp'){linRow(A,B,j.pa,j.pb,j.t1,beta*j.e1);linRow(A,B,j.pa,j.pb,j.t2,beta*j.e2);
    if(j.len>j.Lmax)linRow(A,B,j.pa,j.pb,j.aw,beta*(j.len-j.Lmax),-1e9,0);   // (can't stretch past max length)
@@ -1403,7 +1422,7 @@ function solveJoints(h){const beta=.25/h;
   else{for(const ax of AXES)linRow(A,B,j.pa,j.pb,ax,beta*(j.pb.dot(ax)-j.pa.dot(ax)));
    angRow(A,B,j.t1,beta*j.err.dot(j.t1));angRow(A,B,j.t2,beta*j.err.dot(j.t2));
    const wr=B.angVel.dot(j.aw)-A.angVel.dot(j.aw),k=angK(A,j.aw)+angK(B,j.aw);if(k<1e-9)continue;
-   if(j.type==='servo'){const na=clamp(j.acc+(j.wt-wr)/k,-j.tmax,j.tmax);angImp(A,B,j.aw,na-j.acc);j.acc=na;}   // (the motor: as hard as its torque lets it)
+   if(j.type==='servo'||(j.type==='wheelj'&&j.mot)){const na=clamp(j.acc+(j.wt-wr)/k,-j.tmax,j.tmax);angImp(A,B,j.aw,na-j.acc);j.acc=na;}   // (the motor: as hard as its torque lets it)
    else angImp(A,B,j.aw,-wr/k*.0003);}}   // (a hinge just has a tiny bit of friction)
 }
 // other players' boats: move their hinged / sprung parts to where their owner says they are
@@ -1987,7 +2006,7 @@ function scaleSel(v){const L=need();if(!L)return;const ok=L.filter(b=>!BLOCKS[b.
   const h=rotHalf(b.size,b.rot);b.pos.y=bottom+h.y;for(const ax of['x','y','z']){if(b.pos[ax]-h[ax]<ZONE_MIN[ax])b.pos[ax]=ZONE_MIN[ax]+h[ax];if(b.pos[ax]+h[ax]>ZONE_MAX[ax])b.pos[ax]=ZONE_MAX[ax]-h[ax];}});
  if(ok.length<L.length)toast('(Special blocks kept their size.)',1500);}
 const PROP_DEFS={
- wheel:{t:'🛞 Wheel',p:[['wt','Torque',.1,5,.1,1,'×','how hard it can push'],['ws','Speed',1,80,1,25,'','top speed when it rolls'],['wd','Spin direction','dir']]},
+ wheel:{t:'🛞 Wheel',p:[['wt','Torque',.1,5,.1,1,'×','how hard it can push'],['ws','Speed',1,80,1,25,'','top speed when it rolls'],['wd','Spin direction','dir'],['wr','Steering','dir']]},
  servo:{t:'⚙️ Servo',p:[['st','Torque',.1,5,.1,1,'×','how hard it can turn'],['ss','Speed',.5,12,.5,4,'','how fast it turns'],['sa','Max turn',5,180,5,40,'°','how far it can turn each way'],['sd','Turn direction','dir']]},
  susp:{t:'🌀 Suspension',p:[['sp','Power',.1,5,.1,1,'×','how hard the spring pushes'],['sm','Max length',1,3,.1,1.2,'×','how long it can stretch: × the length you built it']]},
 };

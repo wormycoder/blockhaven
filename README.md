@@ -598,6 +598,12 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.93: Custom wheels in Build a Boat
+
+- **`games/boat.html`**: in `makeJoints`, a wheel with blocks on both sides gets a `wheelj` joint. The side joined to the seat's body is the mount; blocks on the other side (not part of the body) become their own body that the wheel turns like a motor (W / S, torque and speed from the Screwdriver). With no throttle it free-spins. The wheel's own ground push is switched off for that wheel (`b.wJ`).
+- Screwdriver: wheels get a "Steering" Normal / Reversed option next to "Spin direction".
+- `database.rules.json` did not change.
+
 ## v3.92: Goober Grab 3D, servo look
 
 - **`games/goober.html`** (new, catalog id `goober`): a single-file Three.js game. Six bases sit on a circle around a belt; each base has its own local coordinate system (`toLocal` / `toWorld`) so walls are simple boxes. Goobers are built from three.js shapes by `makeGoober()`. Rivals are bots (shop -> steal -> run home, plus chase and bonk). Saves cash, slots and upgrades.
