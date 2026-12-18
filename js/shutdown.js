@@ -16,10 +16,21 @@ if (SHUTDOWN) {
         <p style="margin:0 0 14px;font-size:clamp(16px,3.6vw,19px);line-height:1.55;color:#c9d1e6;font-weight:600">Blockhaven is made and paid for by one person: Worm (Eli). The service that keeps the games running has hit its free limit, and keeping it online costs about $30, which Worm can't cover right now. So the site is paused for the moment instead of breaking in the middle of your games.</p>
         <p style="margin:0 0 22px;font-size:clamp(15px,3.4vw,17px);line-height:1.55;color:#aab4cc;font-weight:600">Nothing is being deleted, so your accounts, Bricks and creations should still be here if Blockhaven comes back. Thank you for playing, building and being part of it. It truly means a lot.</p>
         <p style="margin:0;display:inline-block;background:rgba(79,124,255,.16);border:1px solid rgba(125,162,255,.45);color:#dbe5ff;font-weight:800;font-size:clamp(15px,3.4vw,17px);line-height:1.5;padding:14px 22px;border-radius:14px">💙 Worm needs about $30 to bring it back.</p>
+        <div style="margin:22px 0 0;font-size:clamp(14px,3.2vw,16px);color:#aab4cc;font-weight:700">Need to reach Worm? Email
+          <div style="margin-top:8px;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center">
+            <a href="mailto:elithiessen5@gmail.com?subject=Blockhaven" style="color:#9db8ff;font-weight:900;text-decoration:underline;word-break:break-all">elithiessen5@gmail.com</a>
+            <button id="bh-copy-mail" type="button" style="border:1px solid rgba(125,162,255,.5);background:rgba(79,124,255,.18);color:#dbe5ff;font:800 13px inherit;font-family:inherit;padding:6px 12px;border-radius:10px;cursor:pointer">Copy</button>
+          </div>
+        </div>
       </div>`;
     // nothing behind the notice can be reached with the keyboard either
     addEventListener("keydown", e => { if (!e.target.closest?.("#bh-shutdown")) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     (document.body || document.documentElement).appendChild(root);
+    root.querySelector("#bh-copy-mail").onclick = e => {
+      const b = e.currentTarget, t = "elithiessen5@gmail.com", ok = () => { b.textContent = "Copied!"; setTimeout(() => b.textContent = "Copy", 1800); };
+      const fb = () => { const x = document.createElement("textarea"); x.value = t; root.appendChild(x); x.select(); try { document.execCommand("copy"); ok(); } catch (_) { b.textContent = "Select the address"; } x.remove(); };
+      navigator.clipboard?.writeText ? navigator.clipboard.writeText(t).then(ok, fb) : fb();
+    };
     document.documentElement.style.overflow = "hidden";
   };
   if (document.body) draw(); else addEventListener("DOMContentLoaded", draw);
