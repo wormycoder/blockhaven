@@ -1,7 +1,7 @@
 // 🛑 Shutdown switch. While SHUTDOWN is true, every page that loads js/firebase.js (the home page and all the games)
 // shows a full-screen notice and stops right there: nothing else runs, so nobody can click, play or open a database connection.
 // To open the site again: set SHUTDOWN to false, commit and push (it deploys by itself).
-import { OFFLINE } from "./offline-flag.js";
+import { OFFLINE, setOffline } from "./offline-flag.js";
 export const SHUTDOWN = true;
 
 // (Offline mode never opens a Firebase connection, which is the whole reason for the pause, so it stays available: see offline-flag.js)
@@ -18,6 +18,8 @@ if (SHUTDOWN && !OFFLINE) {
         <p style="margin:0 0 14px;font-size:clamp(16px,3.6vw,19px);line-height:1.55;color:#c9d1e6;font-weight:600">Blockhaven is made and paid for by one person: Worm (Eli). The service that keeps the games running has hit its free limit, and keeping it online costs about $30, which Worm can't cover right now. So the site is paused for the moment instead of breaking in the middle of your games.</p>
         <p style="margin:0 0 22px;font-size:clamp(15px,3.4vw,17px);line-height:1.55;color:#aab4cc;font-weight:600">Nothing is being deleted, so your accounts, Bricks and creations should still be here if Blockhaven comes back. Thank you for playing, building and being part of it. It truly means a lot.</p>
         <p style="margin:0;display:inline-block;background:rgba(79,124,255,.16);border:1px solid rgba(125,162,255,.45);color:#dbe5ff;font-weight:800;font-size:clamp(15px,3.4vw,17px);line-height:1.5;padding:14px 22px;border-radius:14px">💙 Worm needs about $30 to bring it back.</p>
+        <div style="margin:22px 0 0"><button id="bh-go-offline" type="button" style="border:0;background:linear-gradient(135deg,#7da2ff,#4f7cff);color:#fff;font:900 16px inherit;font-family:inherit;padding:13px 24px;border-radius:14px;cursor:pointer;box-shadow:0 8px 24px rgba(79,124,255,.35)">🔌 Play offline instead</button>
+          <div style="margin-top:8px;font-size:13px;color:#8f9ab3;font-weight:700">Works without the internet connection to Blockhaven. Progress stays on this device.</div></div>
         <div style="margin:22px 0 0;font-size:clamp(14px,3.2vw,16px);color:#aab4cc;font-weight:700">Need to reach Worm? Email
           <div style="margin-top:8px;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center">
             <a href="mailto:elithiessen5@gmail.com?subject=Blockhaven" style="color:#9db8ff;font-weight:900;text-decoration:underline;word-break:break-all">elithiessen5@gmail.com</a>
@@ -28,6 +30,7 @@ if (SHUTDOWN && !OFFLINE) {
     // nothing behind the notice can be reached with the keyboard either
     addEventListener("keydown", e => { if (!e.target.closest?.("#bh-shutdown")) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     (document.body || document.documentElement).appendChild(root);
+    root.querySelector("#bh-go-offline").onclick = () => setOffline(true);
     root.querySelector("#bh-copy-mail").onclick = e => {
       const b = e.currentTarget, t = "elithiessen5@gmail.com", ok = () => { b.textContent = "Copied!"; setTimeout(() => b.textContent = "Copy", 1800); };
       const fb = () => { const x = document.createElement("textarea"); x.value = t; root.appendChild(x); x.select(); try { document.execCommand("copy"); ok(); } catch (_) { b.textContent = "Select the address"; } x.remove(); };
