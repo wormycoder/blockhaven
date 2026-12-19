@@ -522,7 +522,7 @@ export const GAMES = [
     svg: T_CASINO,
   },
   {
-    id: "donate", title: "PLS DONATE", creator: "worm", genre: "Hangout",
+    id: "donate", title: "PLS DONATE", creator: "worm", genre: "Hangout",  online: true,   // needs other players (and the internet): it is switched off in offline mode
     url: "games/donate.html", added: "2026-12-03",
     passes: [
       { id: "goldbooth", name: "Golden Booth", desc: "Your booth shines gold (with sparkles) for everyone.", price: 60, icon: PASS_ICON.crown, color: "#eab308" },
@@ -578,7 +578,7 @@ export const GAMES = [
     svg: T_SHRED,
   },
   {
-    id: "draw", title: "Draw Me", creator: "worm", genre: "Party",
+    id: "draw", title: "Draw Me", creator: "worm", genre: "Party",  online: true,   // needs other players (and the internet): it is switched off in offline mode
     url: "games/draw.html", added: "2026-12-04",
     desc: "Take turns drawing a secret word while everyone else races to guess it in the chat. Faster guesses score more, letters get revealed as time runs out, and the drawer scores for every correct guess. 3 rounds, then the podium! (2+ players)",
     scoreLabel: "Best game", fmt: n => fmtNum(n) + " pts",

@@ -6,11 +6,13 @@
 import { db, ref, get, update, increment, serverTimestamp, query, orderByChild, limitToLast } from "./firebase.js";
 import { fixA, avatarSVG } from "./avatar.js";
 import { SITE, esc, fmtNum, toast } from "./ui.js";
+import { OFFLINE } from "./offline-flag.js";
 
 // ============================================================ 1. richest players
 let richAt = 0, richBusy = false;
 /** Loads the top 10 players by Bricks (at most once a minute) into state.rich, then calls again(). */
 export function ensureRichest(state, hidden, again) {
+  if (OFFLINE) return;   // (offline mode: there are no other players)
   if (richBusy || Date.now() - richAt < 60000) return;
   richBusy = true;
   get(query(ref(db, "users"), orderByChild("bricks"), limitToLast(40))).then(snap => {
@@ -35,6 +37,7 @@ export const EVENTS = [
     blurb: "Snow is falling on Blockhaven! Grab your free winter gift and try the picked games below.", games: ["boat", "goober", "arena", "obby"] },
 ];
 export function activeEvent(now = Date.now()) {
+  if (OFFLINE) return null;   // (offline mode: no events, no free gifts)
   return EVENTS.find(e => now >= new Date(e.start + "T00:00").getTime() && now < new Date(e.end + "T00:00").getTime()) || null;
 }
 const dayWord = ms => { const d = Math.ceil(ms / 864e5); return d <= 1 ? "ends today" : `${d} days left`; };

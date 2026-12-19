@@ -1,5 +1,5 @@
 import {
-  db, ref, set, remove, update, onValue, query, orderByChild, limitToFirst, limitToLast,
+  db, ref, get, set, remove, update, increment, onValue, query, orderByChild, limitToFirst, limitToLast,
   watchUser, startPresence, signUp, logIn, playAsGuest, upgradeGuest, logOut, friendlyError, dbProblem,
   setDisplayName, changeUsername, changePassword, nextNameChange,
 } from "./firebase.js";
@@ -10,6 +10,8 @@ import { initMarket, watchInventory, renderMarket, updateItemModal, ownedOfType,
 import { openColorWheel } from "./colorwheel.js";
 import { buyPass, ownsPass } from "./economy.js";
 import { SITE, ICON, LOGO, esc, fmtNum, toast } from "./ui.js";
+import { OFFLINE, setOffline } from "./offline-flag.js";
+import { pullForOffline } from "./offline-sync.js";   // 🔄 copies your account to this device when you go offline   // 🔌 offline mode: no Firebase at all (offline-flag.js)
 import { initGamePage, renderGamePage, leaveGamePage, gamePageClick } from "./gamepage.js";
 import { renderAvatarPage, leaveAvatarPage, initAvatarPage } from "./avatar-editor.js";
 import { initAdmin, can, canBanUid, banUser, unbanUser, banOf, BAN_TIMES } from "./admin.js";
@@ -57,6 +59,8 @@ initMarket({ state, showModal, closeModal, openAuth, refresh, dbProblem });
 initGamePage({ state, metrics: g => metrics(g), card: g => card(g), refresh: () => refresh(), openAuth: (...a) => openAuth(...a), showModal: (...a) => showModal(...a), closeModal: () => closeModal(), isOwnerAccount: () => isOwnerAccount(), ownsPass: (gid, pid) => ownsPass(state.profile, gid, pid) });
 initAvatarPage({ state, refresh: () => refresh(), openAuth: (...a) => openAuth(...a), showModal: (...a) => showModal(...a), closeModal: () => closeModal() });
 
+const loginNameOf = u => String(u?.email || "").split("@")[0];   // (the name your account was made with: part of its hidden email)
+document.documentElement.classList.toggle("offline", OFFLINE);   // (css/style.css hides the pages that need other players)
 let firstAuth = true;
 watchUser((user, profile) => {
   const justLoggedIn = !state.user && user;
@@ -70,10 +74,12 @@ watchUser((user, profile) => {
   document.body.classList.toggle("logged-out", !user);
   if (user && profile) {
     startPresence(user, profile);
-    initAdmin(user, profile, null);   // 👑 admin panel (floating button) + ban screen
-    initDMs(user, profile, null);     // ✉️ messages with friends (floating button, bottom right)
-    initAnnouncements(false);
-    loadOwner().then(() => { if (state.modal?.type === "person") updatePersonModal(); });
+    if (!OFFLINE) {   // (offline mode: no admin panel, messages or announcements: they all need other people and the internet)
+      initAdmin(user, profile, null);   // 👑 admin panel (floating button) + ban screen
+      initDMs(user, profile, null);     // ✉️ messages with friends (floating button, bottom right)
+      initAnnouncements(false);
+      loadOwner().then(() => { if (state.modal?.type === "person") updatePersonModal(); });
+    }
     initUpdates(user, profile, true); // 📰 "What's new" pop-up + "reload for the update" banner (updates.js)
     const next = params.get("next");
     if (justLoggedIn && next && /^games\/[a-z0-9_-]+(\.html)?(\?((map|id|ps)=[A-Za-z0-9_-]+&?)*)?$/i.test(next)) {
@@ -148,15 +154,16 @@ function renderTop() {
     return;
   }
   const p = state.profile;
-  tr.innerHTML = `<span class="bricks-pill" title="${SITE.currency}">${ICON.brick}<b>${fmtNum(p.bricks || 0)}</b></span>
+  tr.innerHTML = `${OFFLINE ? `<span class="bricks-pill" title="Offline mode: nothing connects to the internet and your progress stays on this device" style="background:#2a3350;color:#cfe0ff">🔌 Offline</span>` : ""}<span class="bricks-pill" title="${SITE.currency}">${ICON.brick}<b>${fmtNum(p.bricks || 0)}</b></span>
     <button class="me-btn" data-act="menu" aria-label="Account menu">${avatarSVG(p.avatar, "head")}</button>`;
-  $("#me-menu").innerHTML = `<div class="menu-head">${esc(p.username)}<small>${p.guest ? "Guest account" : "@" + esc(p.handle || p.username)}</small></div>
+  $("#me-menu").innerHTML = `<div class="menu-head">${esc(p.username)}<small>${OFFLINE ? "Offline on this device" : p.guest ? "Guest account" : "@" + esc(p.handle || p.username)}</small></div>
     <button data-act="avatar">${ICON.avatar} Edit Avatar</button>
-    <button data-act="account">${ICON.gear} Account settings</button>
-    <button data-act="ai"><span style="width:20px;text-align:center">🤖</span> Learning buddy</button>
+    ${OFFLINE ? "" : `<button data-act="account">${ICON.gear} Account settings</button>
+    <button data-act="ai"><span style="width:20px;text-align:center">🤖</span> Learning buddy</button>`}
     <button data-act="news">${ICON.chart} What's new <small style="margin-left:auto;opacity:.7">v${esc(VERSION)}</small></button>
-    ${p.guest ? `<button data-act="upgrade">${ICON.user} Save account</button>` : ""}
-    <button data-act="logout">${ICON.logout} Log Out</button>`;
+    ${p.guest && !OFFLINE ? `<button data-act="upgrade">${ICON.user} Save account</button>` : ""}
+    ${OFFLINE ? `<button data-act="online">${ICON.logout} Go online</button>` : `<button data-act="offline"><span style="width:20px;text-align:center">🔌</span> Go offline</button>
+    <button data-act="logout">${ICON.logout} Log Out</button>`}`;
 }
 
 function renderSidebar() {
@@ -166,14 +173,14 @@ function renderSidebar() {
   $("#sidebar").innerHTML = `
     <div class="side-user"><div class="h">${avatarSVG(p.avatar, "head")}</div><span>${esc(p.username)}</span></div>
     ${link("home", ICON.home, "Home")}
-    ${link("charts", ICON.chart, "Charts")}
-    <a class="side-link ${v === "friends" ? "active" : ""}" href="#friends">${ICON.friends}Friends${requestCount() ? `<span class="badge">${requestCount()}</span>` : ""}</a>
+    ${OFFLINE ? "" : `${link("charts", ICON.chart, "Charts")}
+    <a class="side-link ${v === "friends" ? "active" : ""}" href="#friends">${ICON.friends}Friends${requestCount() ? `<span class="badge">${requestCount()}</span>` : ""}</a>`}
     ${link("avatar", ICON.avatar, "Avatar")}
     <div class="side-sep"></div>
-    ${link("market", ICON.store, "Marketplace")}
+    ${OFFLINE ? "" : link("market", ICON.store, "Marketplace")}
     <a class="side-link" href="create.html">${ICON.create}Create</a>
     <div class="side-sep"></div>
-    <button class="side-link" data-act="logout">${ICON.logout}Log Out</button>
+    ${OFFLINE ? `<button class="side-link" data-act="online">${ICON.logout}Go online</button>` : `<button class="side-link" data-act="logout">${ICON.logout}Log Out</button>`}
     <div class="side-foot">A fan-made game hub</div>`;
 }
 
@@ -184,6 +191,7 @@ function render() {
   window.__bhReady = true;   // (tells rescue.js the page started fine)
   if (!state.user) { renderLanding(); return; }
   $("#landing").innerHTML = "";
+  if (OFFLINE && /^(market|friends|charts)$/.test(state.view)) { location.hash = "home"; return; }   // 🔌 these need other players
   if (state.view === "market") return renderMarket(main, state.search);
   if (state.search) return renderSearch(main);
   if (state.view.startsWith("game/")) return renderGamePage(main, decodeURIComponent(state.view.slice(5)));
@@ -219,6 +227,8 @@ function renderLanding() {
           </form>
           <div class="or">or</div>
           <button class="btn btn-ghost btn-block" data-act="guest">Play as Guest</button>
+          <button class="btn btn-ghost btn-block" data-act="offline" title="No account and no Firebase connection. Your progress stays on this device.">🔌 Play offline</button>
+          <p class="small-print" style="margin-top:6px">Offline: no account, no online features. Your progress stays on this device.</p>
           <p class="small-print">Already have an account? <a href="#" class="link" data-act="login">Log in</a></p>
         </div>
       </div></section>
@@ -316,11 +326,11 @@ function renderHome(main) {
     ${eventBanner(ev, p)}
     ${featured()}
     ${playingNow}
-    <section class="shelf-wrap">
+    ${OFFLINE ? "" : `<section class="shelf-wrap">
       ${sectionHead("Friends", friends.length ? "friends" : null, friends.length || null)}
       ${friends.length ? `<div class="friends">${friends.slice(0, 30).map(f => headButton(f.uid, f.name, f.avatar)).join("")}</div>`
         : `<p class="quiet">Add friends to see what they're playing and join them.${requestCount() ? ` You have ${requestCount()} friend request${requestCount() === 1 ? "" : "s"}.` : ""} <a class="link" href="#friends">${requestCount() ? "See requests" : "Find people"}</a></p>`}
-    </section>
+    </section>`}
     ${others.length ? `<section class="shelf-wrap">${sectionHead("Online now", "friends", others.length)}<div class="friends">${others.slice(0, 20).map(([uid, o]) => headButton(uid, o.name, o.avatar)).join("")}</div></section>` : ""}
     ${ev ? shelf(`${ev.emoji} ${ev.name} picks`, ev.games.map(gameById).filter(Boolean), "", "one-row") : ""}
     ${recent.length ? shelf("Continue playing", recent, "", "one-row") : ""}
@@ -582,6 +592,7 @@ function openAuth(mode = "login", note = "") {
       <button class="btn ${mode === "login" ? "btn-primary" : "btn-green"} btn-block" type="submit">${mode === "login" ? "Log In" : mode === "signup" ? "Sign Up" : "Save Account"}</button>
     </form>
     ${mode !== "upgrade" ? `<div class="or">or</div><button class="btn btn-ghost btn-block" data-act="guest">Play as Guest</button>
+    <button class="btn btn-ghost btn-block" data-act="offline" title="No account and no Firebase connection. Your progress stays on this device.">🔌 Play offline</button>
     <p class="small-print">${mode === "login" ? `New here? <a href="#" class="link" data-act="signup">Create an account</a>` : `Have an account? <a href="#" class="link" data-act="login">Log in</a>`}</p>` : ""}
     <p class="small-print">Your username is how you log in (if you changed it, use your new one), so write down your password. It can't be reset.</p>`, true);
   setTimeout(() => $("#auth-form input")?.focus(), 30);
@@ -739,6 +750,7 @@ document.addEventListener("click", async e => {
   if (await gamePageClick(t)) return;
   if (d.play) {
     if (!state.user) return openAuth("login", "Log in to play.");
+    if (OFFLINE && gameById(d.play)?.online) return toast(`${esc(gameById(d.play).title)} needs other players, so it's switched off in offline mode.`, "err");
     location.href = gameById(d.play).url;
     return;
   }
@@ -790,6 +802,15 @@ document.addEventListener("click", async e => {
     case "suggest": return openSuggest(state, showModal, closeModal);
     case "avatar": $("#me-menu").classList.remove("open"); closeModal(); location.hash = "avatar"; return;
     case "menu": return $("#me-menu").classList.toggle("open");
+    case "offline": {
+      if (state.user && !OFFLINE) {   // signed in: copy your Bricks, saves, avatar and projects to this device first (sent back when you sign in again)
+        t.disabled = true; toast("Copying your progress to this device…");
+        try { await pullForOffline({ db, ref, get }, state.user, loginNameOf(state.user)); }
+        catch (err) { console.warn(err); t.disabled = false; return toast("Couldn't copy your progress. Check your connection and try again.", "err"); }
+      }
+      return setOffline(true);
+    }
+    case "online": return setOffline(false);
     case "guest":
       t.disabled = true;
       try { await playAsGuest(); closeModal(); }

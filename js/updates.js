@@ -10,6 +10,13 @@ import { db, ref, get, update } from "./firebase.js";
 import { esc } from "./ui.js";
 
 export const UPDATES = [
+  { v: "3.99", date: "2026-12-18", title: "Play offline",
+    changes: [
+      "🔌 New \"Play offline\" button on the sign-in page. Offline mode never connects to Firebase: no account, and your progress stays on this device.",
+      "🔄 Signed in? \"Go offline\" in the menu first copies your Bricks, saves, avatar and Studio projects to this device. When you sign in again, what you did offline is sent to your account.",
+      "🎮 Every game works on its own, with every gamepass unlocked and a big pile of Bricks to try things. Games that need other players (Draw Me, PLS DONATE) switch off.",
+      "👥 Friends, messages, the marketplace, charts and the richest list are off while you're offline. \"Go online\" in the menu brings you back to your normal account.",
+    ] },
   { v: "3.98", date: "2026-12-17", title: "Fewer connections (keeps Blockhaven online)",
     changes: [
       "Tabs nobody is looking at now disconnect after 90 seconds and reconnect on their own when you come back.",

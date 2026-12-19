@@ -1,6 +1,7 @@
 // Money rules: Marketplace cut, gamepasses, and collecting earnings.
 import { db, ref, get, update, push, onValue, dbProblem } from "./firebase.js";
 import { SITE, ICON, esc, fmtNum, toast } from "./ui.js";
+import { OFFLINE } from "./offline-flag.js";
 
 export const OWNERS = SITE.owners.map(n => n.toLowerCase());
 
@@ -118,7 +119,8 @@ export async function spendBricks(user, profile, game, amount, what) {
   return bricks - amount;
 }
 
-export const ownsPass = (profile, gameId, passId) => !!profile?.passes?.[gameId]?.[passId];
+// (offline mode: every gamepass is unlocked, since there is no shop or other players to pay)
+export const ownsPass = (profile, gameId, passId) => OFFLINE || !!profile?.passes?.[gameId]?.[passId];
 
 /** Buy a gamepass. The game's creator gets their share (worm for built-in games), the people in the split the rest. */
 export async function buyPass(user, profile, game, pass) {

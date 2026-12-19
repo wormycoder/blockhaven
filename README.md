@@ -598,6 +598,16 @@ Since v3.36 this is Worm's Block Boat with real boat physics. See the v3.36 sect
 - The portal is 4 blocks across (`fsize: 4`, since 3.76; the model is built 3 across and scaled by 4/3), still `ghost`. Since 3.75 it matches a screenshot of the real one: an octagon frame in the paint color (white by default), 4 dark corner brackets with yellow lights, and a clear middle with a glowing dot. Pairing is by paint color (`partnerOf`). Teleport reach is a bit bigger to match.
 - `database.rules.json` did not change.
 
+## v3.99: Play offline
+
+- **What it is:** a mode where the site never touches Firebase. `js/firebase.js` is now just a switch: it loads `js/firebase-online.js` (the real Firebase code, the old `firebase.js`) or, in offline mode, `js/firebase-offline.js` (a small database kept in this browser's storage). Everything else imports `js/firebase.js` exactly as before.
+- **Turn it on:** the "🔌 Play offline" button on the sign-in page, or open the site with `?offline=1`. **Turn it off:** "Go online" in the menu, or `?offline=0`. The choice is remembered in `localStorage` (`bh.offline`, see `js/offline-flag.js`).
+- **What you get:** one local player, every gamepass unlocked (`ownsPass` in `js/economy.js`), 1,000,000 starting Bricks (`OFFLINE_START_BRICKS` in `js/firebase-offline.js`), game saves, avatar and Studio projects kept in the browser.
+- **Progress sync (`js/offline-sync.js`):** "Go offline" in the account menu (signed in) first copies `users/{uid}`, `inventory/{uid}`, `studio/{uid}` and `gear/{uid}` into the offline storage and keeps a "baseline" fingerprint of it. The offline player then *is* that account (same uid, Bricks and saves, no free Bricks). When the same account signs in online, `firebase-online.js` calls `pushFromOffline`: only things that changed offline are sent. Bricks go as `increment(+earned offline)` so Bricks earned elsewhere meanwhile aren't lost; saves, avatar and Studio projects from the offline copy win. Parts that fail are kept and retried at the next sign-in. A player who never copied an account (a fresh offline player with 1,000,000 Bricks) has no baseline, so nothing of theirs is ever sent.
+- **What is switched off:** friends, messages, announcements, admin tools, charts, the marketplace, the richest list, events, and games marked `online: true` in `js/catalog.js` (Draw Me, PLS DONATE).
+- **While the site is paused** (`SHUTDOWN = true`), offline mode still opens: it never connects to Firebase, so it doesn't use up any of the 100 connections.
+- **Note:** games still load their libraries (like Three.js) from a CDN, so the first visit needs a normal internet connection even though no Firebase is involved.
+
 ## Cheap anti-cheat fixes (rules + engage.js)
 
 - **Gift claims can't be repeated.** The Winter Fest gift and the welcome pack now write a mark to `claims/{uid}/{name}` in the same update as the Bricks. The rules only allow that mark to be created once and never erased, so a second claim is refused as a whole (the old marks in `users/{uid}` still count for gifts claimed earlier).

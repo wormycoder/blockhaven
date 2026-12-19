@@ -5,6 +5,7 @@ import {
   db, ref, get, set, update, onValue, runTransaction, query, orderByChild, limitToFirst, limitToLast,
   watchUser, startPresence, addBricks, dbProblem, GHOST,
 } from "./firebase.js";
+import { OFFLINE } from "./offline-flag.js";
 import { GAMES } from "./catalog.js";
 import { SITE, ICON, esc, fmtNum, toast } from "./ui.js";
 import { buyPass, ownsPass, watchEarnings, spendBricks as econSpend } from "./economy.js";
@@ -30,6 +31,13 @@ export function startGame(gameOrId, onReady) {
   window.__bhReady = true;   // (the game's code loaded fine; tells rescue.js not to offer a fix)
   const game = (G.game = typeof gameOrId === "string" ? GAMES.find(g => g.id === gameOrId) : gameOrId);
   const gameId = game.id;
+  if (OFFLINE && game.online) {   // 🔌 a game that needs other players: nothing to do in offline mode
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#0e1118;color:#e8ecf5;font-family:system-ui,sans-serif;text-align:center;padding:24px";
+    box.innerHTML = `<div><div style="font-size:54px">🔌</div><h1 style="margin:8px 0">${esc(game.title)} needs the internet</h1><p style="opacity:.8;max-width:420px">It's a game for several players, so it's switched off in offline mode.</p><a href="../index.html" style="display:inline-block;margin-top:14px;background:#4f7cff;color:#fff;font-weight:800;padding:12px 22px;border-radius:12px;text-decoration:none">Back to Blockhaven</a></div>`;
+    (document.body || document.documentElement).appendChild(box);
+    throw new Error(`${game.title} is switched off in offline mode`);   // (stops the rest of the page's script, so nothing of the game starts)
+  }
   // games can say no to invisible avatars (catalog entry invis: false), like Blitz Arena
   allowInvisible(game.invis !== false);
   document.title = `${game.title} | ${SITE.name}`;
@@ -81,12 +89,14 @@ export function startGame(gameOrId, onReady) {
     window.__bhUid = user.uid;
     setMenuInfo({ gameId, title: game.title, desc: game.desc || "" });   // (what the Menu's People and Help tabs show)
     mountInGame(user, profile, gameId); // chat + emotes (ingame.js)
-    initAdmin(user, profile, "#gamebar .gb-right");   // 👑 admin panel + ban screen (admin.js)
+    if (!OFFLINE) initAdmin(user, profile, "#gamebar .gb-right");   // 👑 admin panel + ban screen (admin.js)   (offline mode has no admins, messages or announcements)
     registerHacks({ gameId: game.id, saveIO: { apply: data => applyAdminSave(data, null) } });   // (🧬 Game data in the admin panel)
     listenAdminCmds();   // 🎯 an admin bringing / freezing / kicking you, or changing your stuff in this game
-    initDMs(user, profile, "#gamebar .gb-right");     // ✉️ messages with friends, with pop-ups mid-game (dms.js)
-    initAnnouncements(true);
-    loadOwner();
+    if (!OFFLINE) {
+      initDMs(user, profile, "#gamebar .gb-right");     // ✉️ messages with friends, with pop-ups mid-game (dms.js)
+      initAnnouncements(true);
+      loadOwner();
+    }
     // 🤖 the learning buddy (rl-buddy.js): shows up by itself in games built on the shared 3D engine
     if (!game.kind && !GHOST) initBuddy(user, profile, "#gamebar .gb-right", { id: gameId, title: game.title });
     initVoice(user, profile, "#gamebar .gb-right");   // 🎙️ voice chat with the people in your server, and friends' calls (voice.js)

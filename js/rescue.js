@@ -21,17 +21,18 @@
   var m = /\/games\/([\w-]+)\.html$/.exec(location.pathname);
   if (!m || /[?&]original=1/.test(location.search)) return;
   var name = m[1], DB = "https://roblox-b3883-default-rtdb.firebaseio.com/gameCode/";
-  var idx = null;
+  var idx = null, off = /[?&]offline=1/.test(location.search);   // 🔌 offline mode never touches Firebase (offline-flag.js): only what is already saved here is used
+  try { off = off || localStorage.getItem("bh.offline") === "1"; } catch (e) {}
   try { idx = JSON.parse(localStorage.getItem("bh-code-idx") || "null"); } catch (e) {}
   function getSync(url) { try { var x = new XMLHttpRequest(); x.open("GET", url, false); x.send(); return x.status === 200 ? JSON.parse(x.responseText) : null; } catch (e) { return null; } }
-  if (!idx) { idx = getSync(DB + "_index.json") || {}; try { localStorage.setItem("bh-code-idx", JSON.stringify(idx)); } catch (e) {} }
-  else fetch(DB + "_index.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (x) { try { localStorage.setItem("bh-code-idx", JSON.stringify(x || {})); } catch (e) {} }).catch(function () {});
+  if (!idx) { idx = off ? {} : getSync(DB + "_index.json") || {}; if (!off) try { localStorage.setItem("bh-code-idx", JSON.stringify(idx)); } catch (e) {} }
+  else if (!off) fetch(DB + "_index.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (x) { try { localStorage.setItem("bh-code-idx", JSON.stringify(x || {})); } catch (e) {} }).catch(function () {});
   var v = idx && idx[name];
   if (!v) return;
   var html = null;
   try { var c = JSON.parse(localStorage.getItem("bh-code:" + name) || "null"); if (c && c.v === v) html = c.html; } catch (e) {}
   if (!html) {
-    html = getSync(DB + name + "/html.json");
+    html = off ? null : getSync(DB + name + "/html.json");
     if (typeof html !== "string") return;
     try { localStorage.setItem("bh-code:" + name, JSON.stringify({ v: v, html: html })); } catch (e) {}
   }
@@ -47,7 +48,7 @@
   function files() {
     var list = [];
     try { list = performance.getEntriesByType("resource").map(function (e) { return e.name; }); } catch (e) {}
-    ["home.js", "game-common.js", "ui.js", "firebase.js", "updates.js", "avatar.js", "avatar3d.js", "gear.js", "customanim.js", "emotes.js", "economy.js", "catalog.js", "rescue.js"].forEach(function (f) { list.push(new URL(f, base).href); });
+    ["home.js", "game-common.js", "ui.js", "firebase.js", "firebase-online.js", "firebase-offline.js", "offline-flag.js", "shutdown.js", "updates.js", "avatar.js", "avatar3d.js", "gear.js", "customanim.js", "emotes.js", "economy.js", "catalog.js", "rescue.js"].forEach(function (f) { list.push(new URL(f, base).href); });
     list.push(new URL("../css/style.css", base).href, location.href.split("#")[0]);
     return list.filter(function (u, i) { return u.indexOf(location.origin) === 0 && /\.(js|css|json|html?)(\?|$)|\/(\?|$)/.test(u) && list.indexOf(u) === i; });
   }

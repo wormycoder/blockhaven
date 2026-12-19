@@ -1,9 +1,11 @@
 // 🛑 Shutdown switch. While SHUTDOWN is true, every page that loads js/firebase.js (the home page and all the games)
 // shows a full-screen notice and stops right there: nothing else runs, so nobody can click, play or open a database connection.
 // To open the site again: set SHUTDOWN to false, commit and push (it deploys by itself).
+import { OFFLINE } from "./offline-flag.js";
 export const SHUTDOWN = true;
 
-if (SHUTDOWN) {
+// (Offline mode never opens a Firebase connection, which is the whole reason for the pause, so it stays available: see offline-flag.js)
+if (SHUTDOWN && !OFFLINE) {
   const draw = () => {
     if (document.getElementById("bh-shutdown")) return;
     const root = document.createElement("div");
